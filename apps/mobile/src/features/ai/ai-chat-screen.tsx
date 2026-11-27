@@ -464,10 +464,6 @@ export default function AiChatScreen() {
           {selected ? <SymbolView name={{ android: 'check', ios: 'checkmark', web: 'check' }} size={16} tintColor={colors.life} type="hierarchical" /> : null}
         </Pressable>;
       })}
-      <Pressable accessibilityRole="button" accessibilityState={{ disabled: effortOverride === null }} disabled={effortOverride === null} onPress={() => { setEffortOverride(null); setEffortOpen(false); }} style={({ pressed }) => [styles.effortReset, effortOverride === null && styles.effortResetDisabled, pressed && styles.pressed]}>
-        <Text style={styles.effortResetText}>恢复服务商默认（{AI_REASONING_EFFORT_LABELS[defaultEffort]}）</Text>
-      </Pressable>
-      <Text style={styles.effortNote}>部分模型不支持「最高」；请求报错时切回「高」或「关闭」。</Text>
     </DraggableBottomSheet>
 
     <DraggableBottomSheet accessibilityLabel="历史对话" onClose={() => setHistoryOpen(false)} open={historyOpen} sheetStyle={styles.sheet}>
@@ -592,10 +588,6 @@ const styles = createThemedStyles(() => ({
   effortRowLabel: { color: colors.ink, fontSize: typography.size.bodyLarge },
   effortRowHint: { marginTop: 2, color: colors.inkFaint, fontSize: typography.size.meta },
   effortDefaultBadge: { overflow: 'hidden', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, backgroundColor: colors.lifeLight, color: colors.life, fontSize: typography.size.caption, fontWeight: '600' },
-  effortReset: { minHeight: 40, alignItems: 'center', justifyContent: 'center', marginTop: spacing.sm },
-  effortResetDisabled: { opacity: 0.4 },
-  effortResetText: { color: colors.inkSoft, fontSize: typography.size.body, fontWeight: '600' },
-  effortNote: { marginTop: spacing.xs, color: colors.inkFaint, fontSize: typography.size.label, lineHeight: 17 },
   sendButton: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: colors.life },
   disabled: { opacity: 0.35 },
   pressed: { opacity: 0.6 },
