@@ -940,10 +940,10 @@ export default function EditorScreen() {
           </View>
         </DraggableBottomSheet>
 
-        <DraggableBottomSheet accessibilityLabel="AI 生成结果" onClose={() => setAiPreview(null)} open={Boolean(aiPreview)} sheetStyle={styles.aiSheet}>
+        <DraggableBottomSheet accessibilityLabel="AI 生成结果" onClose={() => setAiPreview(null)} open={Boolean(aiPreview)} sheetStyle={[styles.aiSheet, styles.aiPreviewSheet]}>
           <Text style={styles.aiSheetTitle}>{aiPreview?.action === 'title' ? 'AI 标题' : aiPreview?.action === 'generate' ? 'AI 写的记录' : 'AI 草稿'}</Text>
           <Text style={styles.aiSheetHint}>请确认后再写入正文；写入后仍可用撤销恢复。</Text>
-          <ScrollView style={styles.aiPreviewScroll}><Text selectable style={styles.aiPreviewText}>{aiPreview?.text ?? ''}</Text></ScrollView>
+          <ScrollView alwaysBounceVertical contentContainerStyle={styles.aiPreviewContent} keyboardShouldPersistTaps="handled" nestedScrollEnabled persistentScrollbar showsVerticalScrollIndicator style={styles.aiPreviewScroll}><Text style={styles.aiPreviewText}>{aiPreview?.text ?? ''}</Text></ScrollView>
           <View style={styles.aiPreviewActions}>
             <Pressable accessibilityRole="button" onPress={() => applyAiPreview('replace')} style={({ pressed }) => [styles.aiPrimary, pressed && styles.pressed]}><Text style={styles.aiPrimaryText}>替换正文</Text></Pressable>
             <Pressable accessibilityRole="button" onPress={() => applyAiPreview('append')} style={({ pressed }) => [styles.aiSecondary, pressed && styles.pressed]}><Text style={styles.aiSecondaryText}>追加到末尾</Text></Pressable>
@@ -1192,7 +1192,9 @@ const styles = createThemedStyles(() => ({
   aiActionLabel: { color: colors.ink, fontSize: 14, fontWeight: '700' },
   aiActionHint: { marginTop: 3, color: colors.inkFaint, fontSize: typography.size.meta },
   aiActionChevron: { marginLeft: spacing.md, color: colors.inkFaint, fontSize: 20 },
-  aiPreviewScroll: { maxHeight: 240, marginHorizontal: spacing.lg, padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.paper },
+  aiPreviewSheet: { maxHeight: '86%' },
+  aiPreviewScroll: { flexGrow: 0, flexShrink: 1, marginHorizontal: spacing.lg, borderRadius: radius.md, backgroundColor: colors.paper },
+  aiPreviewContent: { padding: spacing.md },
   aiPreviewText: { color: colors.ink, fontSize: typography.size.body, lineHeight: 22 },
   aiPreviewActions: { marginTop: spacing.md, marginHorizontal: spacing.lg, flexDirection: 'row', gap: spacing.sm },
   aiPrimary: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm, backgroundColor: colors.life },
