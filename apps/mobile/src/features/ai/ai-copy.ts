@@ -1,5 +1,5 @@
-import type { AiBalance, AiProviderProfile, AiReasoningEffort, AiUsageRecord } from '../../infrastructure/ai/ai-types';
-import { AI_REASONING_EFFORTS } from '../../infrastructure/ai/ai-types';
+import type { AiBalance, AiContextTier, AiProviderProfile, AiReasoningEffort, AiUsageRecord } from '../../infrastructure/ai/ai-types';
+import { AI_CONTEXT_TIERS, AI_REASONING_EFFORTS } from '../../infrastructure/ai/ai-types';
 import { isAiRequestError } from '../../infrastructure/ai/ai-types';
 import { providerKindLabel } from '../../infrastructure/ai/ai-adapters';
 
@@ -7,6 +7,11 @@ export function aiErrorMessage(cause: unknown): string {
   if (isAiRequestError(cause)) return cause.message;
   if (cause instanceof Error && cause.message) return cause.message;
   return 'AI 请求失败，请稍后重试';
+}
+
+/** OpenAI 系返回 length，Anthropic 返回 max_tokens；两者都表示输出被上限截断。 */
+export function isOutputTruncated(finishReason: string | null): boolean {
+  return finishReason === 'length' || finishReason === 'max_tokens';
 }
 
 export function providerStatusText(profile: AiProviderProfile): { text: string; tone: 'ok' | 'warn' | 'muted' } {
@@ -32,6 +37,10 @@ export const AI_REASONING_EFFORT_HINTS: Record<AiReasoningEffort, string> = {
 };
 
 export const AI_REASONING_EFFORT_OPTIONS = AI_REASONING_EFFORTS.map((value) => ({ value, label: AI_REASONING_EFFORT_LABELS[value] }));
+
+export const AI_CONTEXT_TIER_LABELS: Record<AiContextTier, string> = { auto: '自动', small: '小', medium: '中', large: '大' };
+
+export const AI_CONTEXT_TIER_OPTIONS = AI_CONTEXT_TIERS.map((value) => ({ value, label: AI_CONTEXT_TIER_LABELS[value] }));
 
 export function providerSubtitle(profile: AiProviderProfile): string {
   const effort = profile.kind !== 'anthropic' && profile.reasoningEffort !== 'off' ? ` · 推理${AI_REASONING_EFFORT_LABELS[profile.reasoningEffort]}` : '';

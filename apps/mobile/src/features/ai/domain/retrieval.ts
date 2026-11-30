@@ -83,19 +83,22 @@ export function packKnowledgeHits(input: {
   const hits: KnowledgeHit[] = [];
   let usedTokens = 0;
   let truncated = false;
-  const seenSources = new Set<string>();
+  // 同一条记录最多带两块，且第二块必须与已带入的块相邻：长记录能连贯多读一段，又不让单条记录吃掉整份预算。
+  const packedSources = new Map<string, number[]>();
   for (const item of input.scored) {
     if (hits.length >= (input.limit ?? 8)) {
       truncated = true;
       break;
     }
     const sourceKey = `${item.chunk.sourceKind}:${item.chunk.sourceId}`;
-    if (seenSources.has(sourceKey)) continue;
+    const packedIndexes = packedSources.get(sourceKey) ?? [];
+    if (packedIndexes.length >= 2) continue;
+    if (packedIndexes.length && !packedIndexes.some((index) => Math.abs(index - item.chunk.chunkIndex) === 1)) continue;
     if (usedTokens + item.chunk.tokenEstimate > input.tokenBudget) {
       truncated = true;
       continue;
     }
-    seenSources.add(sourceKey);
+    packedSources.set(sourceKey, [...packedIndexes, item.chunk.chunkIndex]);
     usedTokens += item.chunk.tokenEstimate;
     hits.push({
       id: item.chunk.id,
@@ -121,7 +124,7 @@ export function formatHitsForPrompt(hits: KnowledgeHit[]): string {
   return hits.map((hit) => {
     const meta = [hit.dayKey?.replaceAll('-', '.'), hit.persons.map((person) => person.name).join('、')].filter(Boolean).join(' · ');
     const origin = hit.sourceKind === 'person' || hit.sourceKind === 'person_event' ? '人物资料' : '我的记录';
-    return `[${hit.citationId}]（${origin}${meta ? ` · ${meta}` : ''}）${hit.title}\n${hit.snippet}`;
+    return `[${hit.citationId}]（${origin}${meta ? ` · ${meta}` : ''}）${hit.title}\n${hit.bodyText || hit.snippet}`;
   }).join('\n\n');
 }
 

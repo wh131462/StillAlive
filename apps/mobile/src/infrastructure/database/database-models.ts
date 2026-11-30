@@ -30,6 +30,7 @@ export interface AiProviderProfileRow {
   supports_stream: number; supports_balance: number; enabled: number; is_default: number;
   last_probe_at: string | null; last_probe_status: string | null; last_probe_latency_ms: number | null; last_probe_message: string | null; models_json: string | null;
   reasoning_effort: string | null;
+  context_tier: string | null;
   created_at: string; updated_at: string;
 }
 export interface AiUsageRecordRow {

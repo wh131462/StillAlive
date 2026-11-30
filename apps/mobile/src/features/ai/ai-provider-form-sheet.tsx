@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { colors, spacing, typography } from '@still-alive/tokens';
 import { AI_PROVIDER_KIND_META, AI_PROVIDER_KINDS } from '../../infrastructure/ai/ai-adapters';
-import type { AiProviderKind, AiProviderProfile, AiReasoningEffort } from '../../infrastructure/ai/ai-types';
+import type { AiContextTier, AiProviderKind, AiProviderProfile, AiReasoningEffort } from '../../infrastructure/ai/ai-types';
 import type { AiProviderInput } from '../../application/ai/ai-provider';
 import { createThemedStyles } from '../../shared/theme/app-theme';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
 import { AiSegmentedControl } from './ai-segmented-control';
-import { AI_REASONING_EFFORT_OPTIONS, aiErrorMessage } from './ai-copy';
+import { AI_CONTEXT_TIER_LABELS, AI_CONTEXT_TIER_OPTIONS, AI_REASONING_EFFORT_OPTIONS, aiErrorMessage } from './ai-copy';
+import { resolveContextBudget, resolveContextTier } from './domain/context-budget';
 
 interface AiProviderFormSheetProps {
   open: boolean;
@@ -22,6 +23,7 @@ export function AiProviderFormSheet({ open, editing, onClose, onSubmit }: AiProv
   const [label, setLabel] = useState(editing?.label ?? '');
   const [baseUrl, setBaseUrl] = useState(editing?.baseUrl ?? AI_PROVIDER_KIND_META[initialKind].defaultBaseUrl);
   const [modelId, setModelId] = useState(editing?.modelId ?? '');
+  const [contextTier, setContextTier] = useState<AiContextTier>(editing?.contextTier ?? 'auto');
   const [reasoningEffort, setReasoningEffort] = useState<AiReasoningEffort>(editing?.reasoningEffort ?? 'off');
   const [apiKey, setApiKey] = useState('');
   const [saving, setSaving] = useState(false);
@@ -33,6 +35,7 @@ export function AiProviderFormSheet({ open, editing, onClose, onSubmit }: AiProv
     setLabel(editing?.label ?? '');
     setBaseUrl(editing?.baseUrl ?? AI_PROVIDER_KIND_META[nextKind].defaultBaseUrl);
     setModelId(editing?.modelId ?? '');
+    setContextTier(editing?.contextTier ?? 'auto');
     setReasoningEffort(editing?.reasoningEffort ?? 'off');
     setApiKey('');
     setSaving(false);
@@ -45,12 +48,15 @@ export function AiProviderFormSheet({ open, editing, onClose, onSubmit }: AiProv
     if (!editing || baseUrl === AI_PROVIDER_KIND_META[kind].defaultBaseUrl) setBaseUrl(AI_PROVIDER_KIND_META[next].defaultBaseUrl);
   };
 
+  const resolvedTier = resolveContextTier({ modelId, tier: contextTier });
+  const budget = resolveContextBudget({ modelId, tier: contextTier });
+
   const submit = async () => {
     if (saving) return;
     setSaving(true);
     setError(null);
     try {
-      await onSubmit({ kind, label, baseUrl, modelId, reasoningEffort: kind === 'anthropic' ? 'off' : reasoningEffort, apiKey });
+      await onSubmit({ kind, label, baseUrl, modelId, reasoningEffort: kind === 'anthropic' ? 'off' : reasoningEffort, contextTier, apiKey });
       onClose();
     } catch (cause) {
       setError(aiErrorMessage(cause));
@@ -77,6 +83,10 @@ export function AiProviderFormSheet({ open, editing, onClose, onSubmit }: AiProv
 
         <Text style={styles.fieldLabel}>模型</Text>
         <TextInput autoCapitalize="none" autoCorrect={false} onChangeText={setModelId} placeholder="可以先留空，保存后再选择" placeholderTextColor={colors.inkFaint} style={styles.input} value={modelId} />
+
+        <Text style={styles.fieldLabel}>上下文预算</Text>
+        <AiSegmentedControl onChange={(next: AiContextTier) => setContextTier(next)} options={AI_CONTEXT_TIER_OPTIONS} value={contextTier} />
+        <Text style={styles.kindHint}>决定一次带多少记录进上下文、回答最多写多长。自动会按模型名判断，认不出来按小档；当前生效：{AI_CONTEXT_TIER_LABELS[resolvedTier]}档 · 资料约 {Math.round(budget.recordTokens / 1000)}k token · 输出上限 {budget.outputCeiling}。</Text>
 
         {kind !== 'anthropic' ? <>
           <Text style={styles.fieldLabel}>深度思考</Text>

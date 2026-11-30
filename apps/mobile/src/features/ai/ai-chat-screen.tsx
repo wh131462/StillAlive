@@ -13,8 +13,9 @@ import { useAppState } from '../../application/state/app-state';
 import type { KnowledgeHit } from '../../features/ai/domain/knowledge-types';
 import type { AiChatMessage, AiConversationSource, AiMessage, AiReasoningEffort } from '../../infrastructure/ai/ai-types';
 import { AI_REASONING_EFFORTS, isAiRequestError } from '../../infrastructure/ai/ai-types';
-import { AI_REASONING_EFFORT_HINTS, AI_REASONING_EFFORT_LABELS, aiErrorMessage, formatRelativeTime } from '../ai/ai-copy';
+import { AI_REASONING_EFFORT_HINTS, AI_REASONING_EFFORT_LABELS, aiErrorMessage, formatRelativeTime, isOutputTruncated } from '../ai/ai-copy';
 import { parseActionProposals, prepareAction } from '../../features/ai/domain/app-actions';
+import { resolveContextBudget } from '../../features/ai/domain/context-budget';
 import type { PreparedAiAction } from '../../features/ai/domain/app-actions';
 import { personDisplayName } from '../people/person-profile';
 import type { LedgerTransaction } from '@still-alive/types';
@@ -70,7 +71,7 @@ function createMessage(input: Pick<AiChatMessage, 'conversationId' | 'role' | 't
   };
 }
 
-/** 只展示回答里真正引用到的来源；模型没写编号时退回展示全部检索来源。 */
+/** 只展示回答里真正引用到的来源；模型没写编号时最多退回展示前 8 条检索来源。 */
 function citedSourceIds(text: string): Set<string> {
   const ids = new Set<string>();
   const groups = text.match(/[\[（(][SKC]\d+(?:[、,，\s]+[SKC]\d+)*[\]）)]/gu) ?? [];
@@ -115,13 +116,14 @@ export default function AiChatScreen() {
   const defaultEffort: AiReasoningEffort = effortProvider?.reasoningEffort ?? 'off';
   const activeEffort: AiReasoningEffort = effortOverride ?? defaultEffort;
   const effortActive = activeEffort !== 'off';
+  const pinnedChars = resolveContextBudget({ modelId: effortProvider?.modelId ?? '', tier: effortProvider?.contextTier ?? 'auto' }).pinnedChars;
 
   const pinnedContext = useMemo(() => {
     if (!params.postId) return undefined;
     const post = posts.find((item) => item.id === params.postId);
     if (!post) return undefined;
-    return `[${post.dayKey}] ${post.bodyMarkdown.slice(0, 1500)}`;
-  }, [params.postId, posts]);
+    return `[${post.dayKey}] ${post.bodyMarkdown.slice(0, pinnedChars)}`;
+  }, [params.postId, pinnedChars, posts]);
 
   useEffect(() => {
     if (params.ask?.trim()) setInput(params.ask);
@@ -161,6 +163,7 @@ export default function AiChatScreen() {
       scrollToEnd();
       const { messages: promptMessages, result, coreMemories, recalledMemories } = await knowledge.buildChatMessages({ question: trimmed, history, now: new Date(), ...(pinnedContext ? { pinnedContext } : {}) });
       const answer = await ai.chat(promptMessages, { taskId: 'chat.answer', maxOutputTokens: 1200, temperature: 0.65, ...(supportsReasoningEffort ? { reasoningEffort: activeEffort } : {}), signal: controller.signal });
+      if (isOutputTruncated(answer.finishReason)) feedback.notice('回答被输出上限截断，可能没写完');
       const memoryCount = coreMemories.length + recalledMemories.length;
       const structuredSources: AiConversationSource[] = result.structured.facts.map((fact) => ({
         citationId: fact.citationId,
@@ -170,7 +173,7 @@ export default function AiChatScreen() {
         personNames: [],
         origin: fact.source?.kind === 'person' ? 'people' : 'me',
       }));
-      const sources = [...structuredSources, ...result.hits.slice(0, 5).map(toSource)];
+      const sources = [...structuredSources, ...result.hits.map(toSource)];
       await chat.append(createMessage({ conversationId: conversation.id, role: 'assistant', text: answer.text.trim(), question: trimmed, memoryCount, sources }));
       scrollToEnd();
       void knowledge.markMemoriesUsed([...coreMemories.map((item) => item.id), ...recalledMemories.map((hit) => hit.item.id)]).catch(() => undefined);
@@ -208,6 +211,7 @@ export default function AiChatScreen() {
     try {
       const { messages: promptMessages, result, coreMemories, recalledMemories } = await knowledge.buildChatMessages({ question, history, now: new Date(), ...(pinnedContext ? { pinnedContext } : {}) });
       const answer = await ai.chat(promptMessages, { taskId: 'chat.answer', maxOutputTokens: 1200, temperature: 0.65, ...(supportsReasoningEffort ? { reasoningEffort: activeEffort } : {}), signal: controller.signal });
+      if (isOutputTruncated(answer.finishReason)) feedback.notice('回答被输出上限截断，可能没写完');
       const memoryCount = coreMemories.length + recalledMemories.length;
       const structuredSources: AiConversationSource[] = result.structured.facts.map((fact) => ({
         citationId: fact.citationId,
@@ -217,7 +221,7 @@ export default function AiChatScreen() {
         personNames: [],
         origin: fact.source?.kind === 'person' ? 'people' : 'me',
       }));
-      const sources = [...structuredSources, ...result.hits.slice(0, 5).map(toSource)];
+      const sources = [...structuredSources, ...result.hits.map(toSource)];
       await chat.update({ ...message, text: answer.text.trim(), question, failed: false, memoryCount, sources });
       scrollToEnd();
       void knowledge.markMemoriesUsed([...coreMemories.map((item) => item.id), ...recalledMemories.map((hit) => hit.item.id)]).catch(() => undefined);
@@ -376,7 +380,7 @@ export default function AiChatScreen() {
           : (() => {
             const parsed = parseActionProposals(message.text);
             const cited = citedSourceIds(parsed.visibleText);
-            const visibleSources = cited.size ? message.sources.filter((source) => cited.has(source.citationId)) : message.sources;
+            const visibleSources = cited.size ? message.sources.filter((source) => cited.has(source.citationId)) : message.sources.slice(0, 8);
             const canRegenerate = lastMessage?.id === message.id && lastMessage.role === 'assistant' && !thinking;
             return <View key={message.id} style={styles.answerBlock}>
             {parsed.visibleText.trim()

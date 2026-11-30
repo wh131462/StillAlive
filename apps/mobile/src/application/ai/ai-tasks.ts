@@ -183,9 +183,9 @@ export function buildAggregateSummaryMessages(input: { aggregateMarkdown: string
 export type EditorAiAction = 'generate' | 'polish' | 'continue' | 'title' | 'organize';
 
 const EDITOR_INSTRUCTIONS: Record<EditorAiAction, string> = {
-  generate: '根据用户给的提示，直接写一条完整的记录。像用户自己写的日记：第一人称、具体、有场景，长度由内容决定；没有提示时就写写今天。直接给正文。',
-  polish: '润色这段记录：保持原意和第一人称，让句子更顺、更具体，保留原来的细节。直接给正文。',
-  continue: '顺着这段记录再写两三句，保持同样的语气和场景。直接给正文。',
+  generate: '按下面的提示生成能直接放进正文的内容。',
+  polish: '润色这段内容：保持原意，把表达改顺。直接给正文。',
+  continue: '接着这段内容往下写，保持原来的语气。直接给正文。',
   title: '给这段记录起一个标题：14 个字以内，具体、平实。只给标题。',
   organize: '把这段零散的想法整理成一条更清楚的记录：人物和事实保留，顺序理顺，删掉重复。直接给正文。',
 };
@@ -206,7 +206,7 @@ export function buildEditorMessages(input: {
     return [
       {
         role: 'system',
-        content: '你是用户的写作搭子，可以帮 ta 起头、写一段新的记录。像 ta 自己写的日记，第一人称，具体，不空洞。直接给能放进日记的正文，不解释。中文。',
+        content: '你是日记应用里的写作助手。用户给的提示就是这次的需求：写什么、什么文体、多长，都按提示来；不要把提示当成日记题目，也不要默认写成第一人称日记。提示里没有的个人经历、感受、时间地点，不要编造。编辑器支持 Markdown，需要时可以用标题、列表、代码块。用简体中文，只给正文，不解释。',
       },
       {
         role: 'user',

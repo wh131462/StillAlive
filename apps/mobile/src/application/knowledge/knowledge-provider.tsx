@@ -26,6 +26,7 @@ import type {
   MemorySubject,
 } from '../../features/ai/domain/knowledge-types';
 import { writePersistentError } from '../../infrastructure/platform/persistent-log';
+import { resolveContextBudget } from '../../features/ai/domain/context-budget';
 
 export interface KnowledgeSearchResult {
   hits: KnowledgeHit[];
@@ -388,7 +389,8 @@ export function KnowledgeProvider({ children }: PropsWithChildren) {
 
   const buildChatMessages = useCallback(async (input: { question: string; history: ChatPromptInput['history']; scopeLabel?: string; pinnedContext?: string; now?: Date }): Promise<{ messages: ReturnType<typeof buildChatAnswerMessages>; result: KnowledgeSearchResult; coreMemories: MemoryItem[]; recalledMemories: MemoryHit[] }> => {
     const now = input.now ?? new Date();
-    const result = await search({ text: input.question, tokenBudget: 5200, now: now.toISOString() });
+    const budget = resolveContextBudget({ modelId: ai.defaultProvider?.modelId ?? '', tier: ai.defaultProvider?.contextTier ?? 'auto' });
+    const result = await search({ text: input.question, tokenBudget: budget.recordTokens, limit: budget.recordLimit, now: now.toISOString() });
     const { core, recalled } = await recallMemories(input.question);
     const messages = buildChatAnswerMessages({
       question: input.question,
@@ -403,7 +405,7 @@ export function KnowledgeProvider({ children }: PropsWithChildren) {
       now,
     });
     return { messages, result, coreMemories: core, recalledMemories: recalled };
-  }, [recallMemories, search]);
+  }, [ai.defaultProvider?.contextTier, ai.defaultProvider?.modelId, recallMemories, search]);
 
   const value = useMemo<KnowledgeContextValue>(() => ({
     knowledgeEnabled,

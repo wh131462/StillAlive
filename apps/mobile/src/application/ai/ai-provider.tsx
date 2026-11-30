@@ -6,6 +6,7 @@ import { AI_PROVIDER_KIND_META, adapterForProvider } from '../../infrastructure/
 import type {
   AiBalance,
   AiChatResult,
+  AiContextTier,
   AiErrorCode,
   AiModelOption,
   AiProbeResult,
@@ -15,6 +16,7 @@ import type {
   AiUsageRecord,
   AiUsageTaskId,
 } from '../../infrastructure/ai/ai-types';
+import { resolveContextBudget, resolveMaxOutputTokens } from '../../features/ai/domain/context-budget';
 import { AiRequestError } from '../../infrastructure/ai/ai-types';
 import { createAiProviderId, deleteAiKey, readAiKey, saveAiKey } from '../../infrastructure/ai/ai-key-store';
 import { normalizeHttpsBaseUrl } from '../../infrastructure/ai/ai-http';
@@ -28,6 +30,8 @@ export interface AiProviderInput {
   modelId: string;
   /** 供应商默认推理强度；缺省保持现状。 */
   reasoningEffort?: AiReasoningEffort;
+  /** 上下文预算档位；缺省保持现状（新建为 auto）。 */
+  contextTier?: AiContextTier;
   /** 新建必填；编辑时留空表示不修改 Key */
   apiKey?: string;
 }
@@ -123,6 +127,7 @@ export function AiProvider({ children }: PropsWithChildren) {
       baseUrl,
       modelId: input.modelId.trim(),
       reasoningEffort: input.reasoningEffort ?? 'off',
+      contextTier: input.contextTier ?? 'auto',
       keyHint,
       supportsStream: true,
       supportsBalance: meta.supportsBalance,
@@ -160,6 +165,7 @@ export function AiProvider({ children }: PropsWithChildren) {
       baseUrl,
       modelId: input.modelId.trim(),
       reasoningEffort: input.reasoningEffort ?? existing.reasoningEffort,
+      contextTier: input.contextTier ?? existing.contextTier,
       keyHint,
       supportsBalance: meta.supportsBalance,
       updatedAt: new Date().toISOString(),
@@ -244,6 +250,8 @@ export function AiProvider({ children }: PropsWithChildren) {
 
   const chat = useCallback(async (messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>, options?: AiChatOptions): Promise<AiChatResult> => {
     const { profile, key } = await requireProvider(options?.providerId);
+    const contextBudget = resolveContextBudget({ modelId: profile.modelId, tier: profile.contextTier });
+    const reasoning = (options?.reasoningEffort ?? profile.reasoningEffort) !== 'off';
     const startedAt = Date.now();
     const baseUsage = {
       id: `ai_usage_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
@@ -263,7 +271,7 @@ export function AiProvider({ children }: PropsWithChildren) {
         profile,
         key,
         messages,
-        maxOutputTokens: options?.maxOutputTokens,
+        maxOutputTokens: options?.maxOutputTokens === undefined ? undefined : resolveMaxOutputTokens(options.maxOutputTokens, contextBudget, reasoning),
         temperature: options?.temperature,
         reasoningEffort: options?.reasoningEffort ?? profile.reasoningEffort,
         signal: options?.signal,

@@ -8,6 +8,15 @@ export function parseAiReasoningEffort(value: unknown): AiReasoningEffort {
   return typeof value === 'string' && (AI_REASONING_EFFORTS as readonly string[]).includes(value) ? value as AiReasoningEffort : 'off';
 }
 
+export const AI_CONTEXT_TIERS = ['auto', 'small', 'medium', 'large'] as const;
+
+/** 上下文档位：auto 按模型名判断，其余为手动覆盖。 */
+export type AiContextTier = (typeof AI_CONTEXT_TIERS)[number];
+
+export function parseAiContextTier(value: unknown): AiContextTier {
+  return typeof value === 'string' && (AI_CONTEXT_TIERS as readonly string[]).includes(value) ? value as AiContextTier : 'auto';
+}
+
 export type AiProviderProbeStatus = 'ok' | 'auth_failed' | 'network_failed' | 'model_missing' | 'unsupported' | 'unknown';
 
 export type AiErrorCode =
@@ -31,6 +40,8 @@ export interface AiProviderProfile {
   modelId: string;
   /** 供应商默认推理强度；off 表示不发送 reasoning_effort。 */
   reasoningEffort: AiReasoningEffort;
+  /** 上下文预算档位；auto 表示按模型名自动判断。 */
+  contextTier: AiContextTier;
   keyHint: string;
   supportsStream: boolean;
   supportsBalance: boolean;

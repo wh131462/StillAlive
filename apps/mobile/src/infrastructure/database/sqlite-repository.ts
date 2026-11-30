@@ -5,7 +5,7 @@ import type { MemoryNotificationExposure, MemoryNotificationSchedule } from '../
 import type { AppPreferences, BackupSnapshot, BookExcerptRow, BookListEntryRow, BookListRow, BookRow, CheckInRow, DraftRow, HomeMemory, LedgerTransactionRow, MediaRow, MusicCollectionEntryRow, MusicPlaylistEntryRow, MusicPlaylistRow, MusicTrackRow, PersonBookRow, PersonEventRow, PersonRelationshipNodeRow, PersonRelationshipRow, PersonRow, PostRow, ProfileCollectionRequestRow, AiProviderProfileRow, AiUsageRecordRow, AiConversationRow, AiChatMessageRow, KnowledgeAggregateRow, KnowledgeChunkRow, KnowledgeSourceRow, MemoryItemRow, MemoryRevisionRowModel, MemorySourceRowModel } from './database-models';
 import { createLocalId, defaultTagSystemSettings, mapBook, mapBookExcerpt, mapCheckIn, mapDraft, mapLedgerTransaction, mapMedia, mapMusicTrack, mapPerson, mapPersonEvent, mapPost, mapProfileCollectionRequest, parseAppTheme, parseGender, parseNameStyle, parseQuoteSnapshots, parseStringList } from './sqlite-mappers';
 import { writePersistentError } from '../platform/persistent-log';
-import { AI_USAGE_TASK_IDS, parseAiReasoningEffort } from '../ai/ai-types';
+import { AI_USAGE_TASK_IDS, parseAiContextTier, parseAiReasoningEffort } from '../ai/ai-types';
 import type { AggregateGenerator, KnowledgeAggregate, KnowledgeChunk, KnowledgeSourceKind, KnowledgeSourceSignature, MemoryItem, MemoryKind, MemoryOrigin, MemoryRevision, MemorySourceRef, MemorySourceRow, MemoryStatus, MemorySubjectType } from '../../features/ai/domain/knowledge-types';
 import type { AiChatMessage, AiConversation, AiConversationSource, AiProviderProfile, AiUsageRecord, AiUsageTaskId } from '../ai/ai-types';
 
@@ -1202,13 +1202,13 @@ export class SQLiteStillAliveRepository implements StillAliveRepository {
     await this.withTransaction(async (transaction) => {
       if (provider.isDefault) await transaction.runAsync('UPDATE ai_provider_profiles SET is_default = 0 WHERE id <> ?', provider.id);
       await transaction.runAsync(
-        `INSERT INTO ai_provider_profiles (id, label, kind, base_url, model_id, reasoning_effort, key_hint, supports_stream, supports_balance, enabled, is_default, last_probe_at, last_probe_status, last_probe_latency_ms, last_probe_message, models_json, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET label = excluded.label, kind = excluded.kind, base_url = excluded.base_url, model_id = excluded.model_id, reasoning_effort = excluded.reasoning_effort, key_hint = excluded.key_hint,
+        `INSERT INTO ai_provider_profiles (id, label, kind, base_url, model_id, reasoning_effort, context_tier, key_hint, supports_stream, supports_balance, enabled, is_default, last_probe_at, last_probe_status, last_probe_latency_ms, last_probe_message, models_json, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET label = excluded.label, kind = excluded.kind, base_url = excluded.base_url, model_id = excluded.model_id, reasoning_effort = excluded.reasoning_effort, context_tier = excluded.context_tier, key_hint = excluded.key_hint,
            supports_stream = excluded.supports_stream, supports_balance = excluded.supports_balance, enabled = excluded.enabled, is_default = excluded.is_default,
            last_probe_at = excluded.last_probe_at, last_probe_status = excluded.last_probe_status, last_probe_latency_ms = excluded.last_probe_latency_ms,
            last_probe_message = excluded.last_probe_message, models_json = excluded.models_json, updated_at = excluded.updated_at`,
-        provider.id, provider.label, provider.kind, provider.baseUrl, provider.modelId, provider.reasoningEffort, provider.keyHint,
+        provider.id, provider.label, provider.kind, provider.baseUrl, provider.modelId, provider.reasoningEffort, provider.contextTier, provider.keyHint,
         provider.supportsStream ? 1 : 0, provider.supportsBalance ? 1 : 0, provider.enabled ? 1 : 0, provider.isDefault ? 1 : 0,
         provider.lastProbeAt, provider.lastProbeStatus, provider.lastProbeLatencyMs, provider.lastProbeMessage, provider.modelsJson,
         provider.createdAt, provider.updatedAt,
@@ -1685,6 +1685,7 @@ function mapAiProviderProfile(row: AiProviderProfileRow): AiProviderProfile {
     baseUrl: row.base_url,
     modelId: row.model_id,
     reasoningEffort: parseAiReasoningEffort(row.reasoning_effort),
+    contextTier: parseAiContextTier(row.context_tier),
     keyHint: row.key_hint,
     supportsStream: row.supports_stream === 1,
     supportsBalance: row.supports_balance === 1,
