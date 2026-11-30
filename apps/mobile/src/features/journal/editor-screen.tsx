@@ -31,7 +31,7 @@ import { useAppState } from '../../application/state/app-state';
 import { useAi } from '../../application/ai/ai-provider';
 import { buildEditorMessages } from '../../application/ai/ai-tasks';
 import type { EditorAiAction } from '../../application/ai/ai-tasks';
-import { aiErrorMessage } from '../ai/ai-copy';
+import { aiErrorMessage, isOutputTruncated } from '../ai/ai-copy';
 import { isAiRequestError } from '../../infrastructure/ai/ai-types';
 import * as Clipboard from 'expo-clipboard';
 import { createThemedStyles, editorTheme } from '../../shared/theme/app-theme';
@@ -722,6 +722,7 @@ export default function EditorScreen() {
         signal: controller.signal,
       });
       setAiPreview({ action, text: result.text.trim() });
+      if (isOutputTruncated(result.finishReason)) feedback.notice('生成内容被输出上限截断，可能不完整');
     } catch (cause) {
       if (!(isAiRequestError(cause) && cause.code === 'cancelled')) feedback.alert('AI 生成失败', aiErrorMessage(cause));
     } finally {
