@@ -1,6 +1,6 @@
 {
-  "versionCode": 33,
-  "versionName": "1.1.24",
-  "apkUrl": "https://github.com/wh131462/StillAlive/releases/latest/download/still-alive-pro-v1.1.24.apk",
-  "releaseNotes": "AI 服务商可设置上下文预算，按模型能力决定带入资料与输出长度，长记录引用更完整，相对时间按当天推算。\n记忆页可彻底删除已遗忘条目；AI 结果预览支持放大与一键复制，深度思考可按对话调整，生成被截断时会提示。\n修复农历生日跨年、引用角标标点与标签栏缝隙，备份恢复不再残留资料收集私钥。"
+  "versionCode": 34,
+  "versionName": "1.1.25",
+  "apkUrl": "https://github.com/wh131462/StillAlive/releases/latest/download/still-alive-pro-v1.1.25.apk",
+  "releaseNotes": "AI 长对话会自动把较早内容压缩成摘要，仍能接着聊；每条回复显示本次带入的 token 用量，服务商设置里可查看模型声明的上下文窗口。\n界面说明文字整体精简，操作按钮更直接，空态与弹窗样式统一，页头与主题更一致。"
 }
