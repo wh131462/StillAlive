@@ -42,7 +42,6 @@ export function RelationshipPicker({ onChange, value }: RelationshipPickerProps)
 
       <DraggableBottomSheet keyboardAvoiding onClose={() => setOpen(false)} open={open} sheetStyle={styles.sheet}>
               <Text style={styles.sheetTitle}>选择关系</Text>
-              <Text style={styles.sheetHint}>选择一个常用关系，或写下更准确的称呼。</Text>
 
               <View style={styles.presets}>
                 {RELATION_PRESETS.map((preset) => {
@@ -98,7 +97,6 @@ const styles = createThemedStyles(() => ({
   sheet: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, backgroundColor: colors.sheet },
   handle: { width: 38, height: 4, alignSelf: 'center', marginVertical: spacing.md, borderRadius: 2, backgroundColor: colors.line },
   sheetTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 25 },
-  sheetHint: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: typography.size.caption, lineHeight: 18 },
   presets: { marginTop: spacing.lg, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   preset: { minHeight: 36, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderRadius: 18, backgroundColor: colors.sheet },
   presetSelected: { borderColor: colors.life, backgroundColor: colors.life },

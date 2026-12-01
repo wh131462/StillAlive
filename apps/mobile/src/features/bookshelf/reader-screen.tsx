@@ -424,7 +424,7 @@ export default function ReaderScreen() {
       </Animated.View>
 
       <ReaderSheetShell onClose={() => setSheet(null)} open={sheet === 'jump'} palette={palette} paddingBottom={Math.max(spacing.lg, insets.bottom + spacing.md)} title="跳转页码">
-        <Text style={[styles.sheetHint, { color: palette.muted }]}>{location?.type === 'pdf-page' && location.pageCount ? `全书共 ${location.pageCount} 页` : '页数载入后将自动校验范围'}</Text>
+        {location?.type === 'pdf-page' && location.pageCount ? <Text style={[styles.sheetHint, { color: palette.muted }]}>全书共 {location.pageCount} 页</Text> : null}
         <TextInput autoFocus keyboardType="number-pad" maxLength={6} onChangeText={setJumpDraft} onSubmitEditing={jumpToPage} placeholder="输入页码" placeholderTextColor={palette.muted} returnKeyType="done" selectTextOnFocus style={[styles.sheetInput, { backgroundColor: palette.background, color: palette.text }]} value={jumpDraft} />
         <Pressable onPress={jumpToPage} style={({ pressed }) => [styles.primaryAction, { backgroundColor: palette.accent }, pressed && styles.pressed]}><Text style={styles.primaryActionText}>前往该页</Text></Pressable>
       </ReaderSheetShell>

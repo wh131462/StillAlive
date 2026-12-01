@@ -324,14 +324,9 @@ export default function EditPersonScreen() {
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <View style={styles.avatarCard}>
             <Pressable accessibilityLabel={avatarUri ? '更换头像' : '添加头像'} accessibilityRole="button" onPress={() => setAvatarSourcePickerOpen(true)} style={({ pressed }) => [styles.avatarButton, pressed && styles.avatarPressed]}><View style={styles.avatar}>{avatarUri && !avatarFailed ? <Image accessibilityLabel="人物头像预览" onError={() => setAvatarFailed(true)} resizeMode="cover" source={{ uri: avatarUri }} style={styles.avatarImage} /> : <Text style={styles.avatarText}>{name.trim().slice(0, 1) || '人'}</Text>}<View style={styles.cameraBadge}><SymbolView name={{ android: 'photo_camera', ios: 'camera.fill', web: 'photo_camera' }} size={14} tintColor={colors.onLife} type="hierarchical" /></View></View></Pressable>
-            <View style={styles.avatarCopy}>
-              <Text style={styles.avatarTitle}>人物头像</Text>
-              <Text style={styles.avatarHint}>选择一张容易认出的照片，也可以只保留名字首字。</Text>
-              <Text style={styles.avatarAction}>{avatarUri ? '轻点更换' : '轻点添加'}</Text>
-            </View>
           </View>
 
-          <SectionHeader description="记录最常用的信息，之后仍可随时修改。" index="01" title="基本资料" />
+          <SectionHeader index="01" title="基本资料" />
           <View style={styles.fieldRow}>
             <Field label="名字 必填" maxLength={40} onChangeText={setName} placeholder="例如：小满" value={name} wrapperStyle={styles.fieldRowItem} />
             <Field label="昵称" maxLength={30} onChangeText={setNickname} placeholder="常用称呼，可选" value={nickname} wrapperStyle={styles.fieldRowItem} />
@@ -341,7 +336,7 @@ export default function EditPersonScreen() {
           <Field label="一句话印象" maxLength={100} multiline onChangeText={setImpression} placeholder="不必完整，写下此刻最自然的一句话。" value={impression} />
           <Field label="个人简介" maxLength={500} multiline onChangeText={setBio} placeholder="介绍一下这个人，可选" value={bio} />
 
-          <SectionHeader description="可以记录手机号、微信、QQ 或其他联系方式。" index="02" title="联系方式" />
+          <SectionHeader index="02" title="联系方式" />
           {contacts.map((contact, index) => {
             const pickerOpen = contactTypePickerId === contact.id;
             const customType = CONTACT_TYPE_OPTIONS.includes(contact.type as typeof CONTACT_TYPE_OPTIONS[number]) ? '' : contact.type;
@@ -369,7 +364,7 @@ export default function EditPersonScreen() {
           })}
           <Pressable accessibilityRole="button" onPress={() => { const contact = createEmptyContact(); setContacts((current) => [...current, contact]); setContactTypePickerId(contact.id); }} style={styles.addContact}><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={18} tintColor={colors.life} type="hierarchical" /><Text style={styles.addContactText}>添加联系方式</Text></Pressable>
 
-          <SectionHeader description="补充固定资料之外的内容，内容支持长文本。" index="03" title="自定义资料" />
+          <SectionHeader index="03" title="自定义资料" />
           {customFields.length ? <View style={styles.customFieldList}>
             {customFields.map((item, index) => <View key={`custom-${index}`}>
               {index > 0 ? <View style={styles.customFieldListDivider} /> : null}
@@ -385,7 +380,7 @@ export default function EditPersonScreen() {
           </View> : <Text style={styles.customFieldEmpty}>还没有添加自定义资料</Text>}
           <Pressable accessibilityRole="button" onPress={() => openCustomFieldEditor()} style={({ pressed }) => [styles.dateAddButton, pressed && styles.importantDateListActionPressed]}><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={18} tintColor={colors.life} type="hierarchical" /><Text style={styles.dateAddButtonText}>添加资料字段</Text></Pressable>
 
-          <SectionHeader description="记录值得记住的日子，便于日后回顾和提醒。" index="04" title="重要日期" />
+          <SectionHeader index="04" title="重要日期" />
           {importantDates.length ? <View style={styles.importantDateList}>
             {importantDates.map((item, index) => {
               const parts = parseImportantDate(item.date);
@@ -408,7 +403,7 @@ export default function EditPersonScreen() {
           </View> : <Text style={styles.importantDateEmpty}>还没有添加重要日期</Text>}
           <Pressable accessibilityRole="button" onPress={() => openImportantDateEditor()} style={({ pressed }) => [styles.dateAddButton, pressed && styles.importantDateListActionPressed]}><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={18} tintColor={colors.life} type="hierarchical" /><Text style={styles.dateAddButtonText}>添加重要日期</Text></Pressable>
 
-          <SectionHeader description="选择生日历法和日期，提醒会按该历法计算。" index="05" title="生日与提醒" />
+          <SectionHeader index="05" title="生日与提醒" />
           <View style={styles.field}>
             <Text style={styles.fieldLabel}>生日历法</Text>
             <View style={styles.segmented}>{(['solar', 'lunar'] as const).map((calendar) => <Pressable key={calendar} accessibilityRole="button" accessibilityState={{ selected: birthdayCalendar === calendar }} onPress={() => changeBirthdayCalendar(calendar)} style={[styles.segment, birthdayCalendar === calendar && styles.segmentActive]}><Text style={[styles.segmentText, birthdayCalendar === calendar && styles.segmentTextActive]}>{calendar === 'solar' ? '公历' : '农历'}</Text></Pressable>)}</View>
@@ -435,7 +430,7 @@ export default function EditPersonScreen() {
             </> : null}
           </> : null}
 
-          <SectionHeader description="用 MBTI 和自定义标签，更快找到关于 ta 的记录。" index="06" title="人物标签" />
+          <SectionHeader index="06" title="人物标签" />
           {tagSystemSettings.find((item) => item.system === 'mbti')?.enabled !== false ? <MbtiPickerField onChange={setMbti} value={mbti} /> : null}
           {tagSystemSettings.find((item) => item.system === 'custom')?.enabled !== false ? <><View style={styles.field}><Text style={styles.fieldLabel}>单条标签 / 可多选</Text><View style={styles.chips}>{tagDefinitions.filter((tag) => !tag.groupId).map((tag) => <Pressable key={tag.id} onPress={() => setCustomTagIds((current) => current.includes(tag.id) ? current.filter((id) => id !== tag.id) : [...current, tag.id])} style={[styles.chip, customTagIds.includes(tag.id) && styles.chipActive]}><Text style={[styles.chipText, customTagIds.includes(tag.id) && styles.chipTextActive]}>{tag.name}</Text></Pressable>)}</View><View style={styles.inlineCreate}><TextInput maxLength={24} onChangeText={setNewTagName} placeholder="输入新标签" placeholderTextColor={colors.inkFaint} style={styles.inlineInput} value={newTagName} /><Pressable onPress={() => void createTag(newTagName).then((tag) => { setCustomTagIds((current) => [...current, tag.id]); setNewTagName(''); }, (cause: unknown) => feedback.alert('创建失败', cause instanceof Error ? cause.message : '请稍后重试。'))} style={styles.inlineButton}><Text style={styles.inlineButtonText}>添加</Text></Pressable></View></View>{tagGroups.map((group) => { const options = tagDefinitions.filter((tag) => tag.groupId === group.id); if (!options.length) return null; return <View key={group.id} style={styles.field}><Text style={styles.fieldLabel}>{group.name} / 单选</Text><View style={styles.chips}>{options.map((option) => <Pressable key={option.id} onPress={() => setCustomTagIds((current) => { const groupOptionIds = options.map((item) => item.id); const withoutGroup = current.filter((id) => !groupOptionIds.includes(id)); return current.includes(option.id) ? withoutGroup : [...withoutGroup, option.id]; })} style={[styles.chip, customTagIds.includes(option.id) && styles.chipActive]}><Text style={[styles.chipText, customTagIds.includes(option.id) && styles.chipTextActive]}>{option.name}</Text></Pressable>)}</View></View>; })}</> : null}
           <View style={styles.privacyCard}>
@@ -465,7 +460,7 @@ export default function EditPersonScreen() {
             <TextInput autoFocus={!importantDates.some((item) => item.id === editingImportantDate.id)} maxLength={30} onChangeText={(value) => updateImportantDateDraft({ name: value })} placeholder="例如：认识日" placeholderTextColor={colors.inkFaint} style={styles.input} value={editingImportantDate.name} />
             <ImportantDatePickerField value={editingImportantDate.date} onChange={(value) => updateImportantDateDraft({ date: value })} />
             <Pressable accessibilityRole="switch" accessibilityState={{ checked: editingImportantDate.reminderEnabled }} onPress={() => updateImportantDateDraft({ reminderEnabled: !editingImportantDate.reminderEnabled })} style={({ pressed }) => [styles.dateReminderRow, pressed && styles.importantDateListActionPressed]}>
-              <View style={styles.dateReminderCopy}><Text style={styles.dateReminderLabel}>年度提醒</Text><Text style={styles.dateReminderHint}>{editingImportantDate.reminderEnabled ? '每年自动提醒一次' : '已关闭年度提醒'}</Text></View>
+              <View style={styles.dateReminderCopy}><Text style={styles.dateReminderLabel}>年度提醒</Text></View>
               <View style={[styles.switchTrack, editingImportantDate.reminderEnabled && styles.switchTrackOn]}><View style={[styles.switchThumb, editingImportantDate.reminderEnabled && styles.switchThumbOn]} /></View>
             </Pressable>
             <Text style={styles.importantDateModalLabel}>备注</Text>
@@ -513,13 +508,12 @@ function AvatarSourceOption({ label, onPress }: { label: string; onPress(): void
   return <Pressable accessibilityRole="menuitem" onPress={onPress} style={({ pressed }) => [styles.sourceOption, pressed && styles.sourceOptionPressed]}><Text style={styles.sourceOptionText}>{label}</Text></Pressable>;
 }
 
-function SectionHeader({ description, index, title }: { description: string; index: string; title: string }) {
+function SectionHeader({ index, title }: { index: string; title: string }) {
   return (
     <View style={styles.sectionHeader}>
       <Text style={styles.sectionIndex}>{index}</Text>
       <View style={styles.sectionCopy}>
         <Text style={styles.sectionTitle}>{title}</Text>
-        <Text style={styles.sectionDescription}>{description}</Text>
       </View>
     </View>
   );
@@ -529,17 +523,13 @@ const styles = createThemedStyles(() => ({
   flex: { flex: 1 },
   safeArea: { flex: 1, backgroundColor: colors.paper },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl },
-  avatarCard: { padding: spacing.lg, flexDirection: 'row', alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderTopRightRadius: radius.xl, borderBottomLeftRadius: radius.xl, backgroundColor: colors.sheet },
+  avatarCard: { padding: spacing.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderTopRightRadius: radius.xl, borderBottomLeftRadius: radius.xl, backgroundColor: colors.sheet },
   avatarButton: { alignItems: 'center' },
   avatarPressed: { opacity: 0.72 },
   avatar: { width: 86, height: 86, alignItems: 'center', justifyContent: 'center', borderRadius: 43, backgroundColor: colors.life },
   avatarImage: { width: '100%', height: '100%', borderRadius: 43 },
   avatarText: { color: colors.onLife, fontFamily: typography.display, fontSize: 32 },
   cameraBadge: { position: 'absolute', right: 0, bottom: 0, width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: colors.sheet, borderRadius: 14, backgroundColor: colors.life },
-  avatarCopy: { flex: 1, marginLeft: spacing.lg },
-  avatarTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 18 },
-  avatarHint: { marginTop: spacing.xs, color: colors.inkSoft, fontSize: typography.size.meta, lineHeight: 17 },
-  avatarAction: { marginTop: spacing.sm, color: colors.life, fontSize: typography.size.meta, fontWeight: '700' },
   modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.backdrop },
   sourceSheet: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, backgroundColor: colors.sheet },
   sheetHandle: { width: 38, height: 4, alignSelf: 'center', marginVertical: spacing.md, borderRadius: 2, backgroundColor: colors.line },
@@ -552,7 +542,6 @@ const styles = createThemedStyles(() => ({
   sectionIndex: { width: 30, height: 24, paddingTop: 0, borderRadius: 6, backgroundColor: colors.lifeLight, color: colors.life, fontFamily: typography.mono, fontSize: typography.size.meta, letterSpacing: 1, lineHeight: 24, textAlign: 'center', textAlignVertical: 'center' },
   sectionCopy: { flex: 1 },
   sectionTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 21, letterSpacing: -0.2 },
-  sectionDescription: { marginTop: spacing.xs, color: colors.inkFaint, fontSize: typography.size.meta, lineHeight: 17 },
   field: { marginTop: spacing.lg },
   fieldRow: { marginTop: spacing.md, flexDirection: 'row', gap: spacing.sm },
   fieldRowItem: { flex: 1, marginTop: 0 },
@@ -608,7 +597,6 @@ const styles = createThemedStyles(() => ({
   dateReminderRow: { minHeight: 58, marginTop: spacing.md, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft },
   dateReminderCopy: { flex: 1, paddingRight: spacing.md },
   dateReminderLabel: { color: colors.ink, fontSize: 12, fontWeight: '600' },
-  dateReminderHint: { marginTop: 3, color: colors.inkFaint, fontSize: 10 },
   importantDateSheet: { maxHeight: '92%', paddingHorizontal: spacing.lg, paddingBottom: spacing.lg },
   importantDateSheetHeader: { minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   importantDateSheetEyebrow: { color: colors.life, fontFamily: typography.mono, fontSize: 9, letterSpacing: 1.1 },

@@ -84,12 +84,11 @@ export default function PersonMusicScreen() {
             </Pressable>
             <Pressable accessibilityLabel={`从喜欢的音乐中移除 ${track.title}`} onPress={() => person && void removeMusicCollectionEntry(track.id, 'person', person.id)} style={styles.removeButton}><SymbolView name={{ android: 'remove_circle_outline', ios: 'minus.circle', web: 'remove_circle_outline' }} size={19} tintColor={colors.inkFaint} type="hierarchical" /></Pressable>
           </View>
-        )) : <Pressable disabled={!person} onPress={() => setPickerVisible(true)} style={({ pressed }) => [styles.empty, pressed && styles.pressed]}><MusicCover size={96} style={styles.emptyCover} /><Text style={styles.emptyTitle}>还没有喜欢的音乐</Text><Text style={styles.emptyText}>从音乐盒选择，或导入本机音乐。</Text><Text style={styles.emptyAction}>添加音乐</Text></Pressable>}
+        )) : <Pressable disabled={!person} onPress={() => setPickerVisible(true)} style={({ pressed }) => [styles.empty, pressed && styles.pressed]}><MusicCover size={96} style={styles.emptyCover} /><Text style={styles.emptyTitle}>还没有喜欢的音乐</Text><Text style={styles.emptyAction}>添加音乐</Text></Pressable>}
       </ScrollView>
 
       <DraggableBottomSheet backdropStyle={styles.backdrop} onClose={() => setPickerVisible(false)} open={pickerVisible} sheetStyle={styles.sheet}>
             <Text style={styles.sheetTitle}>添加喜欢的音乐</Text>
-            <Text style={styles.sheetHint}>可连续选择多首音乐</Text>
             <Pressable disabled={importing} onPress={() => void importMusic()} style={({ pressed }) => [styles.importButton, importing && styles.disabled, pressed && styles.pressed]}><SymbolView name={{ android: 'upload_file', ios: 'square.and.arrow.down', web: 'upload_file' }} size={18} tintColor={colors.life} type="hierarchical" /><Text style={styles.importText}>{importing ? '正在导入' : '导入新音乐'}</Text></Pressable>
             <ScrollView style={styles.musicList}>{availableTracks.map((track) => <Pressable key={track.id} accessibilityRole="button" onPress={() => void addExistingMusic(track.id)} style={({ pressed }) => [styles.musicChoice, pressed && styles.pressed]}><MusicCover media={media.find((item) => item.id === track.coverMediaId)} size={46} style={styles.musicChoiceCover} /><View style={styles.musicChoiceCopy}><View style={styles.trackTitleRow}><Text numberOfLines={1} style={styles.trackTitle}>{track.title}</Text><MusicQualityBadge quality={track.quality} /></View><View style={styles.trackMetaRow}><Text numberOfLines={1} style={styles.trackMeta}>{track.artist || '未知艺术家'}{track.album ? ` / ${track.album}` : ''}</Text><MusicPlayCount count={track.playCount} /></View></View><View style={styles.musicChoiceAction}><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={18} tintColor={colors.life} type="hierarchical" /></View></Pressable>)}{availableTracks.length === 0 ? <Text style={styles.musicEmpty}>音乐盒中没有可添加的其他音乐</Text> : null}</ScrollView>
       </DraggableBottomSheet>
@@ -115,13 +114,11 @@ const styles = createThemedStyles(() => ({
   empty: { marginTop: spacing.xl, paddingVertical: spacing.xxl, alignItems: 'center' },
   emptyCover: { marginBottom: spacing.sm, borderRadius: 48 },
   emptyTitle: { marginTop: spacing.lg, color: colors.ink, fontFamily: typography.display, fontSize: 17 },
-  emptyText: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 11 },
   emptyAction: { marginTop: spacing.lg, color: colors.life, fontSize: 11, fontWeight: '700' },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.backdropStrong },
   sheet: { maxHeight: '72%', padding: spacing.lg, paddingBottom: spacing.xxl, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, backgroundColor: colors.sheet },
   handle: { width: 36, height: 4, marginBottom: spacing.lg, alignSelf: 'center', borderRadius: 2, backgroundColor: colors.line },
   sheetTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 18 },
-  sheetHint: { marginTop: spacing.xs, color: colors.inkFaint, fontSize: 10 },
   importButton: { minHeight: 52, marginTop: spacing.md, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: 6, backgroundColor: colors.lifeLight },
   importText: { color: colors.life, fontSize: 11, fontWeight: '700' },
   musicList: { marginTop: spacing.sm },

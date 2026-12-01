@@ -76,23 +76,20 @@ export default function PeopleScreen() {
             </View>
           )}
           eyebrow="PEOPLE"
-          subtitle="有些日子，因为有人而记得。"
           title="人物"
         />
 
         {people.length === 0 ? (
           <Pressable accessibilityRole="button" onPress={() => setCreating(true)} style={styles.emptyCard}>
             <Text style={styles.emptyTitle}>还没有人物</Text>
-            <Text style={styles.emptyText}>写记录时使用 @人物，或在这里先记下一个名字。</Text>
             <Text style={styles.emptyAction}>添加第一个人物 →</Text>
           </Pressable>
         ) : (
           <>
             <Pressable accessibilityLabel="打开我的关系树" accessibilityRole="button" onPress={() => router.push('/relationship-tree' as RelativePathString)} style={({ pressed }) => [styles.relationshipTreeCard, pressed && styles.relationshipTreeCardPressed]}>
               <View style={styles.relationshipTreeCopy}>
-                <Text style={styles.relationshipTreeEyebrow}>RELATIONSHIP TREE</Text>
                 <Text style={styles.relationshipTreeTitle}>我的关系树</Text>
-                <Text style={styles.relationshipTreeHint}>{personRelationships.length ? `已经建立 ${personRelationships.length} 条人物关系` : '从自己出发，看见家人与重要的人'}</Text>
+                {personRelationships.length ? <Text style={styles.relationshipTreeHint}>已经建立 {personRelationships.length} 条人物关系</Text> : null}
               </View>
               <View pointerEvents="none" style={styles.relationshipTreeMark}>
                 <View style={[styles.relationshipTreeBranch, styles.relationshipTreeBranchTop]} />
@@ -101,7 +98,7 @@ export default function PeopleScreen() {
                 <View style={[styles.relationshipTreeDot, styles.relationshipTreeDotTop]} />
                 <View style={[styles.relationshipTreeDot, styles.relationshipTreeDotBottom]} />
               </View>
-              <View style={styles.relationshipTreeAction}><Text style={styles.relationshipTreeActionText}>进入关系树</Text><SymbolView name={{ android: 'arrow_forward', ios: 'arrow.right', web: 'arrow_forward' }} pointerEvents="none" size={14} tintColor={colors.onLife} type="hierarchical" /></View>
+              <View style={styles.relationshipTreeAction}><SymbolView name={{ android: 'arrow_forward', ios: 'arrow.right', web: 'arrow_forward' }} pointerEvents="none" size={16} tintColor={colors.onLife} type="hierarchical" /></View>
             </Pressable>
             <View style={styles.controls}>
               <View style={[styles.searchField, searchFocused && styles.searchFieldFocused]}>
@@ -198,7 +195,6 @@ const styles = createThemedStyles(() => ({
   relationshipTreeCard: { minHeight: 154, position: 'relative', marginBottom: spacing.md, padding: spacing.lg, overflow: 'hidden', borderTopLeftRadius: radius.sm, borderTopRightRadius: radius.xl, borderBottomLeftRadius: radius.sm, borderBottomRightRadius: radius.xl, backgroundColor: colors.life },
   relationshipTreeCardPressed: { opacity: 0.82, transform: [{ scale: 0.992 }] },
   relationshipTreeCopy: { zIndex: 2, maxWidth: '62%' },
-  relationshipTreeEyebrow: { color: colors.onLifeMuted, fontFamily: typography.mono, fontSize: 8, letterSpacing: 1.3 },
   relationshipTreeTitle: { marginTop: spacing.md, color: colors.onLife, fontFamily: typography.display, fontSize: 24 },
   relationshipTreeHint: { marginTop: 6, color: colors.onLifeMuted, fontSize: 10, lineHeight: 16 },
   relationshipTreeMark: { width: 112, height: 118, position: 'absolute', right: 8, top: 12, opacity: 0.34 },
@@ -210,8 +206,7 @@ const styles = createThemedStyles(() => ({
   relationshipTreeDotTop: { right: 8, top: 14 },
   relationshipTreeDotBottom: { right: 8, bottom: 12 },
   relationshipTreeDotText: { color: colors.onLife, fontFamily: typography.display, fontSize: 10 },
-  relationshipTreeAction: { height: 32, position: 'absolute', left: spacing.lg, bottom: 16, zIndex: 3, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.onLifeLine, borderRadius: 16, backgroundColor: colors.lifeDeep },
-  relationshipTreeActionText: { color: colors.onLife, fontSize: 9, fontWeight: '700', letterSpacing: 0.6 },
+  relationshipTreeAction: { width: 32, height: 32, position: 'absolute', left: spacing.lg, bottom: 16, zIndex: 3, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.onLifeLine, borderRadius: 16, backgroundColor: colors.lifeDeep },
   searchField: { height: 50, paddingLeft: spacing.md, paddingRight: 6, flexDirection: 'row', alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderRadius: 6, backgroundColor: colors.sheet },
   searchFieldFocused: { borderColor: colors.life },
   searchInput: { flex: 1, height: '100%', paddingHorizontal: spacing.sm, paddingVertical: 0, color: colors.ink, fontSize: 13 },
@@ -228,7 +223,6 @@ const styles = createThemedStyles(() => ({
   sortOptionTextActive: { color: colors.onLife, fontWeight: '700' },
   emptyCard: { marginTop: 0, padding: spacing.lg, borderRadius: 6, backgroundColor: colors.sheet },
   emptyTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 19 },
-  emptyText: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 12, lineHeight: 21 },
   emptyAction: { marginTop: spacing.lg, color: colors.life, fontSize: 11, fontWeight: '700' },
   list: { marginTop: 0, paddingHorizontal: spacing.md, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderRadius: 6, backgroundColor: colors.sheet },
   personRow: { minHeight: 100, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },

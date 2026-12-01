@@ -76,7 +76,7 @@ export default function PersonBooksScreen() {
           <Pressable disabled={!person || !books.length} onPress={() => setPickerVisible(true)} style={({ pressed }) => [styles.empty, pressed && styles.pressed]}>
             <View style={styles.emptyIcon}><SymbolView name={{ android: 'auto_stories', ios: 'books.vertical', web: 'auto_stories' }} size={30} tintColor={colors.life} type="hierarchical" /></View>
             <Text style={styles.emptyTitle}>还没有喜欢的书籍</Text>
-            <Text style={styles.emptyText}>{books.length ? '从书架中选择，记录 ta 喜欢读的书。' : '先去书架导入书籍，再回来添加。'}</Text>
+            {books.length ? null : <Text style={styles.emptyText}>先去书架导入书籍，再回来添加。</Text>}
             {books.length ? <Text style={styles.emptyAction}>选择书籍</Text> : null}
           </Pressable>
         )}

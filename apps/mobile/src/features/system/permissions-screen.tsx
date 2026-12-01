@@ -3,7 +3,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import type { AndroidSymbol, SFSymbol } from 'expo-symbols';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import { createThemedStyles } from '../../shared/theme/app-theme';
 import { ToolPageHeader } from '../../shared/components/tool-page-header';
@@ -16,7 +16,7 @@ type PermissionState = AppPermissionStatus | { canAskAgain: boolean; granted: bo
 
 interface PermissionGuide {
   androidIcon: AndroidSymbol;
-  description: string;
+  description?: string;
   icon: SFSymbol;
   key: PermissionKey;
   title: string;
@@ -25,15 +25,14 @@ interface PermissionGuide {
 const permissionGuides: PermissionGuide[] = [
   {
     androidIcon: 'notifications',
-    description: Platform.OS === 'android' ? '生日、回忆和常驻快捷栏提醒。' : '生日和回忆提醒。',
     icon: 'bell.badge',
     key: 'notifications',
     title: '通知',
   },
-  { androidIcon: 'location_on', description: '保存你主动添加的城市，不保存经纬度。', icon: 'location', key: 'location', title: '位置' },
-  { androidIcon: 'photo_camera', description: '拍摄头像或记录中的图片。', icon: 'camera', key: 'camera', title: '相机' },
-  { androidIcon: 'photo_library', description: '选择头像、图片或视频。', icon: 'photo.on.rectangle', key: 'photos', title: '照片' },
-  { androidIcon: 'mic', description: '在记录中录制语音。', icon: 'mic', key: 'microphone', title: '麦克风' },
+  { androidIcon: 'location_on', description: '只保存城市，不保存经纬度。', icon: 'location', key: 'location', title: '位置' },
+  { androidIcon: 'photo_camera', icon: 'camera', key: 'camera', title: '相机' },
+  { androidIcon: 'photo_library', icon: 'photo.on.rectangle', key: 'photos', title: '照片' },
+  { androidIcon: 'mic', icon: 'mic', key: 'microphone', title: '麦克风' },
 ];
 
 export default function PermissionsScreen() {
@@ -69,17 +68,8 @@ export default function PermissionsScreen() {
   return <SafeAreaView style={styles.safeArea}>
     <ToolPageHeader onBack={() => router.back()} title="系统权限" />
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      <View style={styles.intro}>
-        <View style={styles.introIcon}><SymbolView name={{ android: 'verified_user', ios: 'checkmark.shield', web: 'verified_user' }} size={25} tintColor={colors.life} type="hierarchical" /></View>
-        <View style={styles.introCopy}>
-          <Text style={styles.introTitle}>用到哪项，再开启哪项</Text>
-          <Text style={styles.introText}>不需要一次全部允许。拒绝某项权限，不影响其他记录功能。</Text>
-        </View>
-      </View>
-
       <View style={styles.sectionHeader}>
         <View>
-          <Text style={styles.eyebrow}>STATUS</Text>
           <Text style={styles.sectionTitle}>当前状态</Text>
         </View>
         <Text style={styles.summary}>{loading ? '正在检查…' : summary}</Text>
@@ -94,10 +84,9 @@ export default function PermissionsScreen() {
 
       {failed ? <Pressable accessibilityRole="button" onPress={() => void refresh()} style={({ pressed }) => [styles.retry, pressed && styles.pressed]}><Text style={styles.retryText}>重新检查权限</Text></Pressable> : null}
 
-      <Text style={styles.eyebrow}>PRIVACY</Text>
       <View style={styles.note}>
         <SymbolView name={{ android: 'info', ios: 'info.circle', web: 'info' }} size={17} tintColor={colors.inkFaint} type="hierarchical" />
-        <Text style={styles.noteText}>这些权限只服务于对应功能。记录、人物和媒体默认只保存在这台设备。</Text>
+        <Text style={styles.noteText}>记录、人物和媒体默认只保存在这台设备。</Text>
       </View>
     </ScrollView>
   </SafeAreaView>;
@@ -110,7 +99,7 @@ function PermissionRow({ guide, state }: { guide: PermissionGuide; state?: Permi
     <View style={styles.permissionIcon}><SymbolView name={{ android: guide.androidIcon, ios: guide.icon, web: guide.androidIcon }} size={21} tintColor={colors.life} type="hierarchical" /></View>
     <View style={styles.permissionCopy}>
       <View style={styles.permissionTitleRow}><Text style={styles.permissionTitle}>{guide.title}</Text><Text style={[styles.permissionStatus, styles[`status_${status.tone}`]]}>{status.label}</Text></View>
-      <Text style={styles.permissionDescription}>{guide.description}</Text>
+      {guide.description ? <Text style={styles.permissionDescription}>{guide.description}</Text> : null}
     </View>
     {action ? <View style={styles.permissionAction}><Text style={styles.permissionActionText}>{action}</Text><SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} size={16} tintColor={colors.life} type="hierarchical" /></View> : null}
   </>;
@@ -140,13 +129,7 @@ function summarizePermissions(states: Partial<Record<PermissionKey, PermissionSt
 const styles = createThemedStyles(() => ({
   safeArea: { flex: 1, backgroundColor: colors.paper },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl },
-  intro: { padding: spacing.lg, flexDirection: 'row', alignItems: 'center', borderRadius: 6, backgroundColor: colors.lifeLight },
-  introIcon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: colors.sheet },
-  introCopy: { flex: 1, marginLeft: spacing.md },
-  introTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 19 },
-  introText: { marginTop: 5, color: colors.inkSoft, fontSize: typography.size.caption, lineHeight: 18 },
-  sectionHeader: { marginTop: spacing.xl, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
-  eyebrow: { marginTop: spacing.xl, marginBottom: spacing.sm, color: colors.life, fontFamily: typography.mono, fontSize: typography.size.meta, letterSpacing: 1.3 },
+  sectionHeader: { marginTop: spacing.md, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
   sectionTitle: { marginTop: spacing.sm, color: colors.ink, fontFamily: typography.display, fontSize: 24 },
   summary: { maxWidth: '48%', color: colors.inkFaint, fontSize: typography.size.meta, lineHeight: 17, textAlign: 'right' },
   permissionList: { marginTop: spacing.lg, overflow: 'hidden', borderRadius: 6, backgroundColor: colors.sheet },
@@ -166,7 +149,7 @@ const styles = createThemedStyles(() => ({
   separator: { height: StyleSheet.hairlineWidth, marginLeft: 72, backgroundColor: colors.line },
   retry: { minHeight: 44, marginTop: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.sheet },
   retryText: { color: colors.life, fontSize: typography.size.caption, fontWeight: '700' },
-  note: { padding: spacing.md, flexDirection: 'row', alignItems: 'flex-start', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderRadius: 6 },
-  noteText: { flex: 1, marginLeft: spacing.sm, color: colors.inkFaint, fontSize: typography.size.meta, lineHeight: 17 },
+  note: { marginTop: spacing.xl, padding: spacing.md, flexDirection: 'row', alignItems: 'flex-start', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderRadius: 6 },
+  noteText: { flex: 1, marginLeft: spacing.sm, color: colors.inkFaint, fontSize: typography.size.caption, lineHeight: 18 },
   pressed: { opacity: 0.7 },
 }));

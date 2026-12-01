@@ -302,24 +302,24 @@ export default function PersonScreen() {
             <View style={styles.sectionHeading}><Text style={styles.sectionEyebrow}>收藏与回忆</Text></View>
             <View style={styles.featureCard}>
               <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/person/music', params: { personId: person.id } })} style={({ pressed }) => [styles.featureRow, pressed && styles.featureRowPressed]}>
-                <View style={styles.featureCopy}><Text style={styles.featureTitle}>喜欢的音乐</Text><Text style={styles.featureHint}>收藏 {displayName} 喜欢的音乐</Text></View>
+                <View style={styles.featureCopy}><Text style={styles.featureTitle}>喜欢的音乐</Text></View>
                 <View style={styles.featureMeta}><Text style={styles.albumCount}>{personMusicCount} 首</Text><SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} pointerEvents="none" size={16} tintColor={colors.inkFaint} type="hierarchical" /></View>
               </Pressable>
               <View style={styles.featureDivider} />
               <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/person/books', params: { personId: person.id } })} style={({ pressed }) => [styles.featureRow, pressed && styles.featureRowPressed]}>
-                <View style={styles.featureCopy}><Text style={styles.featureTitle}>喜欢的书籍</Text><Text style={styles.featureHint}>收藏 {displayName} 喜欢的书籍</Text></View>
+                <View style={styles.featureCopy}><Text style={styles.featureTitle}>喜欢的书籍</Text></View>
                 <View style={styles.featureMeta}><Text style={styles.albumCount}>{personBookCount} 本</Text><SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} pointerEvents="none" size={16} tintColor={colors.inkFaint} type="hierarchical" /></View>
               </Pressable>
               <View style={styles.featureDivider} />
               <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/person/albums', params: { personId: person.id } })} style={({ pressed }) => [styles.featureRow, pressed && styles.featureRowPressed]}>
-                <View style={styles.featureCopy}><Text style={styles.featureTitle}>人物相册</Text><Text style={styles.featureHint}>按文件夹整理只属于 {displayName} 的照片和视频</Text></View>
+                <View style={styles.featureCopy}><Text style={styles.featureTitle}>人物相册</Text></View>
                 <View style={styles.featureMeta}><Text style={styles.albumCount}>{albums.filter((album) => album.personId === person.id).length} 个</Text><SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} pointerEvents="none" size={16} tintColor={colors.inkFaint} type="hierarchical" /></View>
               </Pressable>
               <View style={styles.featureDivider} />
               <Pressable accessibilityRole="switch" accessibilityState={{ checked: person.memoryEnabled }} onPress={() => void setPersonMemoryEnabled(person.id, !person.memoryEnabled)} style={({ pressed }) => [styles.featureRow, pressed && styles.featureRowPressed]}>
                 <View style={styles.featureCopy}>
                   <Text style={styles.featureTitle}>空间回忆</Text>
-                  <Text style={styles.featureHint}>{person.memoryEnabled ? `会偶尔在空间里想起 ${displayName}` : '已关闭，记录仍会完整保留'}</Text>
+                  {person.memoryEnabled ? null : <Text style={styles.featureHint}>记录仍会完整保留</Text>}
                 </View>
                 <View style={[styles.memorySwitch, person.memoryEnabled && styles.memorySwitchOn]}><View style={[styles.memoryThumb, person.memoryEnabled && styles.memoryThumbOn]} /></View>
               </Pressable>
@@ -328,19 +328,19 @@ export default function PersonScreen() {
                 <Pressable accessibilityRole="button" onPress={() => router.push(pendingInvite
                   ? { pathname: '/profile-collection/invite', params: { personId: person.id, requestId: pendingInvite.id } }
                   : { pathname: '/profile-collection/invite', params: { personId: person.id } })} style={({ pressed }) => [styles.featureRow, pressed && styles.featureRowPressed]}>
-                  <View style={styles.featureCopy}><Text style={styles.featureTitle}>邀请本人补充</Text><Text style={styles.featureHint}>{pendingInvite ? `待回信 · ${formatInviteRemaining(pendingInvite.expiresAt)}` : `生成 7 天有效的一次性邀请，由 ${displayName} 本人填写`}</Text></View>
+                  <View style={styles.featureCopy}><Text style={styles.featureTitle}>邀请本人补充</Text><Text style={styles.featureHint}>{pendingInvite ? `待回信 · ${formatInviteRemaining(pendingInvite.expiresAt)}` : '7 天有效 · 由本人填写'}</Text></View>
                   <View style={styles.featureMeta}><Text style={styles.albumCount}>{pendingInvite ? '待回信' : '生成'}</Text><SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} pointerEvents="none" size={16} tintColor={colors.inkFaint} type="hierarchical" /></View>
                 </Pressable>
               </> : null}
               <View style={styles.featureDivider} />
-              <Pressable accessibilityRole="button" onPress={openMergePicker} style={({ pressed }) => [styles.featureRow, pressed && styles.featureRowPressed]}><View style={styles.featureCopy}><Text style={styles.featureTitle}>合并重复人物</Text><Text style={styles.featureHint}>从人物列表中选择要合并到这里的重复记录</Text></View><SymbolView name={{ android: 'merge_type', ios: 'arrow.triangle.merge', web: 'merge_type' }} size={16} tintColor={colors.inkFaint} type="hierarchical" /></Pressable>
+              <Pressable accessibilityRole="button" onPress={openMergePicker} style={({ pressed }) => [styles.featureRow, pressed && styles.featureRowPressed]}><View style={styles.featureCopy}><Text style={styles.featureTitle}>合并重复人物</Text></View><SymbolView name={{ android: 'merge_type', ios: 'arrow.triangle.merge', web: 'merge_type' }} size={16} tintColor={colors.inkFaint} type="hierarchical" /></Pressable>
             </View>
 
             <View style={styles.sectionLine}><View><Text style={styles.sectionTitle}>共同留下的日子</Text><Text style={styles.count}>{timelineItems.length} 条</Text></View><Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/person/event', params: { id: person.id } })} style={({ pressed }) => [styles.writeEventButton, pressed && styles.featureRowPressed]}><Text style={styles.writeEventText}>写经历</Text><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={16} tintColor={colors.onLife} type="hierarchical" /></Pressable></View>
             <View style={styles.timelineControls}><View style={styles.controlRow}>{(['all', 'posts', 'events'] as const).map((filter) => <Pressable key={filter} onPress={() => setTimelineFilter(filter)} style={[styles.controlChip, timelineFilter === filter && styles.controlChipActive]}><Text style={[styles.controlChipText, timelineFilter === filter && styles.controlChipTextActive]}>{filter === 'all' ? '全部' : filter === 'posts' ? '记录' : '经历'}</Text></Pressable>)}</View><View style={styles.controlRow}>{(['date', 'time'] as const).map((group) => <Pressable key={group} onPress={() => setTimelineGroup(group)} style={[styles.controlChip, timelineGroup === group && styles.controlChipActive]}><Text style={[styles.controlChipText, timelineGroup === group && styles.controlChipTextActive]}>{group === 'date' ? '按日期' : '按模糊时间'}</Text></Pressable>)}</View></View>
             {timelineItems.length === 0 ? (
               <View style={styles.emptyCard}>
-                <Text style={styles.emptyTitle}>记忆还没有落到纸上</Text>
+                <Text style={styles.emptyTitle}>还没有共同记录</Text>
                 <Text style={styles.emptyText}>{todayCheckIn ? '写下一条记录，它会自动留在这里。' : '今天打卡后，就可以写下第一条共同记忆。'}</Text>
               </View>
             ) : timelineItems.map((item, index) => {
@@ -372,7 +372,7 @@ export default function PersonScreen() {
       </View></> : null}
       <DraggableBottomSheet accessibilityLabel="选择要合并的人物，向下拖动关闭" onClose={() => setMergePickerOpen(false)} open={mergePickerOpen} sheetStyle={styles.mergeSheet}>
         <Text style={styles.mergeTitle}>选择重复人物</Text>
-        <Text style={styles.mergeHint}>勾选一个或多个重复记录，它们的资料和关联内容会归入“{displayName}”。</Text>
+        <Text style={styles.mergeHint}>资料和关联内容会归入“{displayName}”。</Text>
         <ScrollView contentContainerStyle={styles.mergeListContent} style={styles.mergeList} showsVerticalScrollIndicator={false}>
           {people.filter((item) => item.id !== person?.id).map((member) => {
             const selected = mergeSelection.includes(member.id);
@@ -382,6 +382,7 @@ export default function PersonScreen() {
               <View style={[styles.mergeCheckbox, selected && styles.mergeCheckboxSelected]}>{selected ? <SymbolView name={{ android: 'check', ios: 'checkmark', web: 'check' }} size={15} tintColor={colors.onLife} type="hierarchical" /> : null}</View>
             </Pressable>;
           })}
+          {people.filter((item) => item.id !== person?.id).length ? null : <Text style={styles.mergeEmpty}>没有其他人物可以合并。</Text>}
         </ScrollView>
         <Pressable accessibilityRole="button" disabled={!mergeSelection.length} onPress={confirmMerge} style={[styles.mergeConfirm, !mergeSelection.length && styles.disabled]}><Text style={styles.mergeConfirmText}>{mergeSelection.length ? `继续合并（${mergeSelection.length}）` : '请选择人物'}</Text></Pressable>
         <Pressable accessibilityRole="button" onPress={() => setMergePickerOpen(false)} style={styles.mergeCancel}><Text style={styles.mergeCancelText}>取消</Text></Pressable>
@@ -415,7 +416,6 @@ function EventCard({ event, onPress }: { event: PersonEvent; onPress(): void }) 
     <View style={styles.eventCardHead}><View style={styles.eventMarker}><SymbolView name={{ android: 'auto_awesome', ios: 'sparkles', web: 'auto_awesome' }} size={16} tintColor={colors.life} type="hierarchical" /></View><View style={styles.eventCardMeta}><Text style={styles.eventEyebrow}>经历{event.pinned ? ' / 已置顶' : ''}</Text><Text numberOfLines={1} style={styles.eventTime}>{event.timeText || '时间待补充'}</Text></View><SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} size={18} tintColor={colors.inkFaint} type="hierarchical" /></View>
     <Text style={styles.eventTitle}>{event.title}</Text>
     {event.description ? <Text numberOfLines={4} style={styles.eventBody}>{event.description}</Text> : <Text style={styles.eventEmpty}>还没有补充更多细节</Text>}
-    <Text style={styles.eventOpenHint}>进入详情查看</Text>
   </Pressable>;
 }
 
@@ -566,10 +566,9 @@ const styles = createThemedStyles(() => ({
   eventTime: { marginTop: spacing.xs, color: colors.life, fontFamily: typography.mono, fontSize: 10 },
   eventBody: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 12, lineHeight: 20 },
   eventEmpty: { marginTop: spacing.sm, color: colors.inkFaint, fontSize: 11 },
-  eventOpenHint: { marginTop: spacing.md, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9, letterSpacing: 0.6 },
   mergeSheet: { maxHeight: '86%', paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
   mergeTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 22 },
-  mergeHint: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 11, lineHeight: 18 },
+  mergeHint: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 11, lineHeight: 18 }, mergeEmpty: { paddingVertical: spacing.lg, color: colors.inkFaint, fontSize: 12, textAlign: 'center' },
   mergeList: { marginTop: spacing.md },
   mergeListContent: { paddingBottom: spacing.xs },
   mergeCandidate: { minHeight: 68, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },

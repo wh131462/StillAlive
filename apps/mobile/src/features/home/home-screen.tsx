@@ -186,7 +186,6 @@ export default function SpaceScreen() {
       <TabPageHeader
         action={<Text style={styles.date}>{formatDisplayDate(new Date())}</Text>}
         eyebrow="STILL ALIVE / SPACE"
-        subtitle="所有留下的片段，都在这里慢慢生长。"
         title="空间"
       />
 
@@ -210,7 +209,6 @@ export default function SpaceScreen() {
         </View>
         {showMemoryTrace ? (
           <View style={styles.cardBody}>
-            <Text style={styles.memoryTraceTitle}>这些日子，正在慢慢长大</Text>
             <Text style={styles.memoryTraceDescription}>{latestRecordedDay ? `最近一次留下在 ${formatChineseDate(latestRecordedDay)}。` : '从今天开始，留下第一段属于你的时间。'}</Text>
             <View style={styles.memoryTraceStats}>
               <View style={styles.memoryTraceStat}><Text style={styles.memoryTraceValue}>{recordedDays}</Text><Text style={styles.memoryTraceLabel}>记录天数</Text></View>
@@ -229,9 +227,6 @@ export default function SpaceScreen() {
                 ? returningAfterBreak ? '欢迎回来，今天也可以重新开始' : '为今天留一个坐标'
                 : hasWritten ? `今天已记下 ${todayPosts.length} 条` : todayCheckIn.city ? `今天，已经在${todayCheckIn.city}留下坐标` : '今天，已经留下了坐标'}
             </Text>
-            <Text style={styles.cardDescription}>
-              {!todayCheckIn ? '不需要写什么，点一下就好。' : hasWritten ? '还想记下什么，可以继续写。' : '就这样也很好。或者，留下一点今天。'}
-            </Text>
             <Pressable
               accessibilityRole="button"
               disabled={!ready || Boolean(error) || checkingIn}
@@ -239,7 +234,7 @@ export default function SpaceScreen() {
               style={({ pressed }) => [styles.primaryButton, todayCheckIn && styles.secondaryButton, (!ready || Boolean(error) || checkingIn) && styles.disabled, pressed && styles.pressed]}
             >
               <Text style={[styles.primaryButtonText, todayCheckIn && styles.secondaryButtonText]}>
-                {checkingIn ? '正在打卡…' : !todayCheckIn ? '今天也在' : '写一条记录'}
+                {checkingIn ? '正在打卡…' : !todayCheckIn ? '打卡' : '写一条记录'}
               </Text>
             </Pressable>
           </View>
@@ -250,9 +245,8 @@ export default function SpaceScreen() {
         <Pressable accessibilityRole="button" onPress={() => router.push(`/person/${upcomingBirthday.person.id}`)} style={({ pressed }) => [styles.birthdayCard, pressed && styles.pressed]}>
           <View style={styles.birthdayAvatar}><Text style={styles.birthdayAvatarText}>{personDisplayName(upcomingBirthday.person).slice(0, 1)}</Text></View>
           <View style={styles.birthdayContent}>
-            <Text style={styles.promptLabel}>生日提示</Text>
             <Text style={styles.birthdayTitle}>{birthdayPromptTitle(upcomingBirthday)}</Text>
-            <Text style={styles.promptFoot}>去看看关于 {personDisplayName(upcomingBirthday.person)} 的记录　›</Text>
+            <Text style={styles.promptFoot}>去看看　›</Text>
           </View>
         </Pressable>
       ) : null}
@@ -270,16 +264,13 @@ export default function SpaceScreen() {
             {memoryImage ? <MediaThumbnail accessibilityLabel="回忆媒体" item={memoryImage} style={styles.memoryImage} /> : null}
             <Text numberOfLines={4} style={styles.memoryText}>{memoryExcerpt(homeMemory.post.bodyMarkdown, memoryReadingSource)}</Text>
             <PostCommentPreview post={homeMemory.post} />
-        <Text style={styles.memoryFoot}>{homeMemory.kind === 'person' ? `与 ${personDisplayName(homeMemory.person)} 有关的一段过去` : '那一天留下的坐标'}　›</Text>
           </Pressable>
         </View>
       ) : null}
 
       {showBackupReminder ? (
         <View style={styles.backupReminder}>
-          <Text style={styles.backupLabel}>A COPY OF YOUR OWN</Text>
           <Text style={styles.backupTitle}>已经留下不少内容了。</Text>
-          <Text style={styles.backupText}>可以找一个合适的位置，保存一份属于自己的完整备份。</Text>
           <View style={styles.backupActions}>
             <Pressable accessibilityRole="button" onPress={() => router.push('/backup')} style={styles.backupPrimary}><Text style={styles.backupPrimaryText}>现在备份</Text></Pressable>
             <Pressable accessibilityRole="button" onPress={() => void dismissBackupReminder()} style={styles.backupLater}><Text style={styles.backupLaterText}>以后再说</Text></Pressable>
@@ -289,7 +280,6 @@ export default function SpaceScreen() {
 
       <View style={styles.timelineHeading}>
         <View>
-          <Text style={styles.timelineLabel}>MY MOMENTS</Text>
           <Text style={styles.timelineTitle}>我的动态</Text>
         </View>
         <Text style={styles.timelineCount}>{posts.length + checkIns.length} ITEMS</Text>
@@ -369,7 +359,7 @@ function CheckInRow({ checkIn }: { checkIn: CheckIn }) {
     <View accessibilityLabel={`${checkIn.dayKey} ${checkIn.city ? `${checkIn.city} ` : ''}${formatTime(checkIn.createdAt)} 留下坐标`} style={styles.checkInRow}>
       <View style={styles.checkInMarker}><View style={styles.checkInDot}><View style={styles.checkInDotCore} /></View></View>
       <View style={styles.checkInContent}>
-        <Text style={styles.checkInTitle}>在{checkIn.city || '这里'}留下记录</Text>
+        <Text style={styles.checkInTitle}>留下坐标</Text>
         <Text style={styles.checkInMeta}>{checkIn.city ? `${checkIn.city} / ` : ''}{formatTime(checkIn.createdAt)}</Text>
       </View>
     </View>
@@ -399,7 +389,7 @@ function PostCard({ authorName, avatarUri, mediaById, nameStyle, onComment, onIm
         {renderPostPreviewSegments({ displayMarkdown: orderedMarkdown, mediaById, onImagePress, onOverflowChange: setBodyOverflowed })}
         {readingSource ? <View style={styles.readingShare}><ReadingShareCard source={readingSource} /></View> : null}
         {musicShare ? <View style={styles.musicShare}><MusicShareCard share={musicShare} /></View> : null}
-        {hasHiddenContent ? <><Text style={styles.postOverflowMark}>…</Text><Pressable accessibilityLabel="查看更多记录内容" accessibilityRole="button" onPress={(event) => { event.stopPropagation(); onPress(); }} style={({ pressed }) => [styles.postMoreButton, pressed && styles.feedPressed]}><Text style={styles.postMoreText}>查看更多</Text></Pressable></> : null}
+        {hasHiddenContent ? <Text style={styles.postOverflowMark}>…</Text> : null}
         <View style={[styles.postFooter, hasHiddenContent && styles.postFooterAfterMore]}>
           <Text numberOfLines={1} style={styles.postTime}>{post.locationName ? `${post.locationName} / ` : ''}{formatTime(post.createdAt)}{post.updatedAt !== post.createdAt ? ' / 修改过' : ''}</Text>
           <PostCommentMenu onComment={() => onComment()} />
@@ -647,13 +637,11 @@ const styles = createThemedStyles(() => ({
   memoryPageDotActive: { width: 13, backgroundColor: colors.life },
   cardBody: { flex: 1 },
   cardTitle: { marginTop: spacing.xl, color: colors.ink, fontFamily: typography.display, fontSize: 26, lineHeight: 36 },
-  cardDescription: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 12, lineHeight: 20 },
   primaryButton: { minHeight: 48, marginTop: 'auto', alignItems: 'center', justifyContent: 'center', borderTopRightRadius: radius.md, borderBottomLeftRadius: radius.md, backgroundColor: colors.life },
   secondaryButton: { backgroundColor: colors.lifeLight },
   primaryButtonText: { color: colors.onLife, fontWeight: '600', letterSpacing: 1 },
   secondaryButtonText: { color: colors.life },
-  memoryTraceTitle: { marginTop: spacing.xl, color: colors.ink, fontFamily: typography.display, fontSize: 23, lineHeight: 32 },
-  memoryTraceDescription: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 11, lineHeight: 19 },
+  memoryTraceDescription: { marginTop: spacing.xl, color: colors.inkSoft, fontSize: 15, lineHeight: 26 },
   memoryTraceStats: { marginTop: 'auto', paddingTop: spacing.md, flexDirection: 'row', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.lifeLine },
   memoryTraceStat: { flex: 1, alignItems: 'center' },
   memoryTraceValue: { color: colors.life, fontFamily: typography.display, fontSize: 22 },
@@ -665,7 +653,6 @@ const styles = createThemedStyles(() => ({
   birthdayAvatar: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: colors.sunLight },
   birthdayAvatarText: { color: colors.life, fontFamily: typography.display, fontSize: 20 },
   birthdayContent: { flex: 1, marginLeft: spacing.md },
-  promptLabel: { color: colors.sunInk, fontFamily: typography.mono, fontSize: typography.size.meta, letterSpacing: 1.2 },
   birthdayTitle: { marginTop: 5, color: colors.ink, fontFamily: typography.display, fontSize: 17 },
   promptFoot: { marginTop: 6, color: colors.inkFaint, fontSize: typography.size.meta },
   memory: { marginTop: spacing.lg },
@@ -678,18 +665,14 @@ const styles = createThemedStyles(() => ({
   memoryCard: { marginTop: spacing.sm, padding: spacing.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, backgroundColor: colors.sheet },
   memoryImage: { width: '100%', height: 180, marginBottom: spacing.md, borderRadius: 4, backgroundColor: colors.lifeLight },
   memoryText: { color: colors.ink, fontFamily: typography.display, fontSize: 17, lineHeight: 29 },
-  memoryFoot: { marginTop: spacing.md, color: colors.inkFaint, fontSize: 10 },
   backupReminder: { marginTop: spacing.lg, padding: spacing.lg, borderTopRightRadius: radius.xl, borderBottomLeftRadius: radius.xl, backgroundColor: colors.sunLight },
-  backupLabel: { color: colors.life, fontFamily: typography.mono, fontSize: typography.size.meta, letterSpacing: 1.2 },
   backupTitle: { marginTop: spacing.md, color: colors.ink, fontFamily: typography.display, fontSize: 20 },
-  backupText: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: typography.size.caption, lineHeight: 18 },
   backupActions: { marginTop: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   backupPrimary: { minWidth: 88, minHeight: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.life },
   backupPrimaryText: { color: colors.onLife, fontSize: 10, fontWeight: '700' },
   backupLater: { minWidth: 88, minHeight: 42, alignItems: 'center', justifyContent: 'center' },
   backupLaterText: { color: colors.inkSoft, fontSize: 10 },
   timelineHeading: { marginTop: spacing.xxl, paddingBottom: spacing.sm, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
-  timelineLabel: { color: colors.life, fontFamily: typography.mono, fontSize: 9, letterSpacing: 1.3 },
   timelineTitle: { marginTop: 4, color: colors.ink, fontFamily: typography.display, fontSize: 25 },
   timelineCount: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9, letterSpacing: 1 },
   dayHeader: { marginTop: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xs, flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.paper },
@@ -735,9 +718,7 @@ const styles = createThemedStyles(() => ({
   audioMetaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   audioLabel: { color: colors.life, fontFamily: typography.mono, fontSize: 9, letterSpacing: 0.7 },
   audioDuration: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9 },
-  postMoreButton: { minWidth: 64, minHeight: 44, marginTop: spacing.xs, alignSelf: 'flex-start', alignItems: 'flex-start', justifyContent: 'center' },
   postOverflowMark: { marginTop: spacing.xs, color: colors.inkFaint, fontSize: 14 },
-  postMoreText: { color: colors.life, fontFamily: typography.mono, fontSize: 9, fontWeight: '700', letterSpacing: 0.6 },
   feed: { flex: 1 },
   postFooter: { marginTop: spacing.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   postFooterAfterMore: { marginTop: 0 },

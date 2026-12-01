@@ -389,7 +389,7 @@ export default function BookshelfScreen() {
   const listHeader = <>
     <Pressable accessibilityLabel="查看全部书摘" accessibilityRole="button" onPress={() => router.push('/excerpts' as never)} style={({ pressed }) => [styles.excerptEntry, pressed && styles.pressed]}>
       <View style={styles.excerptEntryIcon}><SymbolView name={{ android: 'format_quote', ios: 'quote.bubble', web: 'format_quote' }} size={19} tintColor={colors.life} type="hierarchical" /></View>
-      <View style={styles.excerptEntryCopy}><Text style={styles.excerptEntryTitle}>全部书摘</Text><Text style={styles.excerptEntryHint}>按书籍归拢所有摘抄与备注</Text></View>
+      <View style={styles.excerptEntryCopy}><Text style={styles.excerptEntryTitle}>全部书摘</Text></View>
       <Text style={styles.excerptEntryCount}>{bookExcerpts.length} 条</Text>
       <SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} size={18} tintColor={colors.inkFaint} type="hierarchical" />
     </Pressable>
@@ -401,7 +401,7 @@ export default function BookshelfScreen() {
       {bookLists.length ? <ScrollView horizontal contentContainerStyle={styles.bookListContent} showsHorizontalScrollIndicator={false}>{bookLists.map((list) => {
         const listBooks = bookListEntries.filter((entry) => entry.listId === list.id).map((entry) => books.find((book) => book.id === entry.bookId)).filter((book): book is Book => Boolean(book));
         return <Pressable key={list.id} accessibilityRole="button" onPress={() => openList(list)} style={({ pressed }) => [styles.bookListCard, pressed && styles.pressed]}><BookListCover books={listBooks} media={media} size={86} /><Text numberOfLines={1} style={styles.bookListName}>{list.name}</Text><Text style={styles.bookListMeta}>{listBooks.length} 本书</Text></Pressable>;
-      })}</ScrollView> : <Pressable onPress={() => setCreateListVisible(true)} style={({ pressed }) => [styles.bookListEmpty, pressed && styles.pressed]}><View><Text style={styles.bookListEmptyTitle}>创建第一张书单</Text><Text style={styles.bookListEmptyText}>按主题整理你的私人藏书</Text></View><Text style={styles.bookListEmptyAction}>创建</Text></Pressable>}
+      })}</ScrollView> : <Pressable onPress={() => setCreateListVisible(true)} style={({ pressed }) => [styles.bookListEmpty, pressed && styles.pressed]}><View><Text style={styles.bookListEmptyTitle}>创建第一张书单</Text></View><Text style={styles.bookListEmptyAction}>创建</Text></Pressable>}
     </View>
 
     <View style={styles.controls}>
@@ -579,7 +579,6 @@ const styles = createThemedStyles(() => ({
   excerptEntryIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: colors.lifeLight },
   excerptEntryCopy: { flex: 1, minWidth: 0 },
   excerptEntryTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 16 },
-  excerptEntryHint: { marginTop: 4, color: colors.inkFaint, fontSize: 10 },
   excerptEntryCount: { color: colors.life, fontFamily: typography.mono, fontSize: 9 },
   safe: { flex: 1, backgroundColor: colors.paper },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl + 96 },
@@ -607,7 +606,6 @@ const styles = createThemedStyles(() => ({
   bookListMeta: { marginTop: 3, color: colors.inkFaint, fontSize: 10 },
   bookListEmpty: { minHeight: 66, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 6, backgroundColor: colors.sheet },
   bookListEmptyTitle: { color: colors.ink, fontSize: 13, fontWeight: '600' },
-  bookListEmptyText: { marginTop: 4, color: colors.inkFaint, fontSize: 11 },
   bookListEmptyAction: { color: colors.life, fontSize: 12, fontWeight: '700' },
   controls: { marginTop: spacing.xl, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   searchBar: { flex: 1, minHeight: 46, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderRadius: 6, backgroundColor: colors.sheet },

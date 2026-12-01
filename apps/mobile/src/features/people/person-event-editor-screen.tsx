@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { PersonEvent } from '@still-alive/types';
-import { colors, radius, spacing, typography } from '@still-alive/tokens';
+import { colors, spacing, typography } from '@still-alive/tokens';
 import { useAppState } from '../../application/state/app-state';
 import { personDisplayName } from './person-profile';
 import { createThemedStyles, nameTextStyle } from '../../shared/theme/app-theme';
@@ -78,12 +78,6 @@ export default function PersonEventEditorScreen() {
     <ToolPageHeader backAccessibilityLabel="返回人物详情" onBack={handleBack} right={<ToolPageHeaderTextAction accessibilityLabel="保存经历" disabled={saving} emphasized label={saving ? '保存中' : '保存'} onPress={() => void save()} />} title={event ? '编辑经历' : '写一段经历'} />
     <AppKeyboardAvoidingView mode="active" style={styles.flex}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <View style={styles.hero}>
-          <Text style={styles.heroEyebrow}>{event ? 'REVISIT A MEMORY' : 'A MEMORY TO KEEP'}</Text>
-          <Text style={styles.heroTitle}>{event ? '把这段经历写得更完整' : '从一个瞬间开始'}</Text>
-          <Text style={styles.heroText}>{event ? '可以补充细节，或修正当时留下的时间和参与人物。' : '不需要一次写完。先记下最重要的那句话，其他细节以后再补。'}</Text>
-        </View>
-
         <View style={styles.formCard}>
           <View style={styles.field}>
             <Text style={styles.fieldLabel}>这段经历是</Text>
@@ -125,10 +119,6 @@ const styles = createThemedStyles(() => ({
   flex: { flex: 1 },
   safeArea: { flex: 1, backgroundColor: colors.paper },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl },
-  hero: { padding: spacing.lg, borderTopRightRadius: radius.xl, borderBottomLeftRadius: radius.xl, backgroundColor: colors.lifeDeep },
-  heroEyebrow: { color: colors.sunInk, fontFamily: typography.mono, fontSize: 9, letterSpacing: 1.3 },
-  heroTitle: { marginTop: spacing.sm, color: colors.onLife, fontFamily: typography.display, fontSize: 27, lineHeight: 34 },
-  heroText: { marginTop: spacing.sm, color: colors.onLifeMuted, fontSize: 11, lineHeight: 19 },
   formCard: { marginTop: spacing.lg, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm, borderRadius: 6, backgroundColor: colors.sheet },
   field: { paddingVertical: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   fieldLabel: { color: colors.inkSoft, fontSize: 11, fontWeight: '800' },

@@ -196,7 +196,6 @@ export default function MusicPlayerScreen() {
         <View style={styles.empty}>
           <MusicCover size={96} style={styles.emptyDisc} />
           <Text style={styles.emptyTitle}>还没有正在播放的音乐</Text>
-          <Text style={styles.emptyText}>从播放队列选择一首，或返回音乐盒开始播放。</Text>
           <View style={styles.emptyActions}><Pressable onPress={() => setQueueOpen(true)} style={styles.emptyPrimary}><Text style={styles.emptyPrimaryText}>打开队列</Text></Pressable><Pressable onPress={() => router.replace('/music-box' as RelativePathString)} style={styles.emptySecondary}><Text style={styles.emptySecondaryText}>返回音乐盒</Text></Pressable></View>
         </View>
       )}
@@ -297,7 +296,7 @@ function QueueSheet({ currentTrackId, onClose, onSelect, open }: { currentTrackI
     <DraggableBottomSheet accessibilityLabel="播放队列，向下拖动关闭" backdropStyle={styles.backdrop} onClose={onClose} open={open} sheetStyle={[styles.queueSheet, { paddingBottom: Math.max(spacing.lg, insets.bottom + spacing.md) }]}>
             <View style={styles.queueHeader}>
               {selectingPerson ? <Pressable accessibilityLabel="返回播放队列" onPress={() => setSelectingPerson(false)} style={styles.queueBack}><SymbolView name={{ android: 'arrow_back', ios: 'chevron.left', web: 'arrow_back' }} size={20} tintColor={colors.inkSoft} type="hierarchical" /></Pressable> : null}
-              <View style={styles.queueHeaderCopy}><Text style={styles.queueTitle}>{selectingPerson ? '选择人物' : selectedPerson && player.queueSource === 'person' ? `${selectedPerson.name}喜欢的音乐` : '播放队列'}</Text><Text style={styles.queueCount}>{selectingPerson ? `${peopleWithMusic.length} 个人物有收藏` : `${player.queue.length} 首`}</Text></View>
+              <View style={styles.queueHeaderCopy}><Text style={styles.queueTitle}>{selectingPerson ? '选择人物' : selectedPerson && player.queueSource === 'person' ? `${selectedPerson.name}喜欢的音乐` : '播放队列'}</Text><Text style={styles.queueCount}>{selectingPerson ? peopleWithMusic.length ? `${peopleWithMusic.length} 个人物有收藏` : '' : `${player.queue.length} 首`}</Text></View>
             </View>
             {selectingPerson ? (
               <ScrollView contentContainerStyle={styles.peopleContent} style={styles.queueList}>

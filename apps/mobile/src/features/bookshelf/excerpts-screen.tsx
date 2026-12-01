@@ -117,8 +117,6 @@ export default function ExcerptsScreen() {
     <ToolPageHeader onBack={() => router.back()} title="全部书摘" />
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       <View style={styles.intro}>
-        <Text style={styles.eyebrow}>HIGHLIGHTS / {total}</Text>
-        <Text style={styles.title}>把喜欢的句子，留在这里。</Text>
         <Text style={styles.subtitle}>摘抄按书籍归拢。原书删除后，书摘和引用快照仍会保留。</Text>
       </View>
       <View style={styles.searchField}>
@@ -146,7 +144,7 @@ export default function ExcerptsScreen() {
         </Pressable>)}
       </View>)}
     </ScrollView>
-    <AiResultSheet actionLabel="写入备注" error={aiSheet.error} hint="基于这条摘抄生成，可先预览再决定是否写入备注。" loading={aiSheet.loading} onAction={saveAiExplanation} onClose={() => setAiSheet((current) => ({ ...current, open: false }))} open={aiSheet.open} text={aiSheet.text} title="AI 解读" />
+    <AiResultSheet actionLabel="写入备注" error={aiSheet.error} hint="基于这条摘抄生成。" loading={aiSheet.loading} onAction={saveAiExplanation} onClose={() => setAiSheet((current) => ({ ...current, open: false }))} open={aiSheet.open} text={aiSheet.text} title="AI 解读" />
   </SafeAreaView>;
 }
 
@@ -160,9 +158,7 @@ const styles = createThemedStyles(() => ({
   safeArea: { flex: 1, backgroundColor: colors.paper },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl },
   intro: { paddingBottom: spacing.lg },
-  eyebrow: { color: colors.life, fontFamily: typography.mono, fontSize: 9, letterSpacing: 1.2 },
-  title: { marginTop: spacing.sm, color: colors.ink, fontFamily: typography.display, fontSize: 30, lineHeight: 38 },
-  subtitle: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 11, lineHeight: 18 },
+  subtitle: { color: colors.inkSoft, fontSize: 12, lineHeight: 19 },
   searchField: { minHeight: 48, paddingLeft: spacing.md, paddingRight: spacing.xs, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderRadius: 6, backgroundColor: colors.sheet },
   searchInput: { flex: 1, height: '100%', paddingVertical: 0, color: colors.ink, fontSize: 13 },
   clearButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },

@@ -35,7 +35,6 @@ export default function DataScreen() {
       <TabPageHeader
         action={<Pressable accessibilityLabel="设置" onPress={() => router.push('/settings')} style={styles.settingsButton}><SymbolView name={{ android: 'settings', ios: 'gearshape', web: 'settings' }} size={23} tintColor={colors.inkSoft} type="hierarchical" /></Pressable>}
         eyebrow="PROFILE"
-        subtitle="你的记录、收藏与私人空间。"
         title="我的"
       />
 
@@ -46,7 +45,7 @@ export default function DataScreen() {
         <View style={styles.editIcon}><SymbolView name={{ android: 'edit', ios: 'pencil', web: 'edit' }} size={18} tintColor={colors.life} type="hierarchical" /></View>
       </Pressable>
 
-      <Text style={styles.sectionLabel}>我的记录</Text>
+      <Text style={styles.sectionLabel}>统计</Text>
       <View style={styles.recordPanel}>
         <View style={styles.stats}>
           <Stat label="记录" value={posts.length} />
@@ -67,7 +66,7 @@ export default function DataScreen() {
           accessibilityLabel="打开我的相册"
           icon={{ android: 'photo_library', ios: 'photo.on.rectangle', web: 'photo_library' }}
           index="01"
-          meta={selfAlbums.length ? `${selfAlbums.length} 个相册，${selfPhotos.length} 个媒体` : '照片、视频与生活片段'}
+          meta={selfAlbums.length ? `${selfAlbums.length} 个相册，${selfPhotos.length} 个媒体` : undefined}
           onPress={() => router.push('/person/albums')}
           title="相册"
         />
@@ -75,7 +74,7 @@ export default function DataScreen() {
           accessibilityLabel="打开我的音乐盒"
           icon={{ android: 'music_note', ios: 'music.note', web: 'music_note' }}
           index="02"
-          meta={selfMusicCount || musicPlaylists.length ? `${selfMusicCount} 首音乐，${musicPlaylists.length} 个歌单` : '喜欢的声音与歌单'}
+          meta={selfMusicCount || musicPlaylists.length ? `${selfMusicCount} 首音乐，${musicPlaylists.length} 个歌单` : undefined}
           onPress={() => router.push('/music-box' as RelativePathString)}
           title="音乐盒"
         />
@@ -83,7 +82,7 @@ export default function DataScreen() {
           accessibilityLabel="打开我的书架"
           icon={{ android: 'menu_book', ios: 'book.closed.fill', web: 'menu_book' }}
           index="03"
-          meta={books.length ? `${books.length} 本书` : '书籍、书摘与阅读进度'}
+          meta={books.length ? `${books.length} 本书` : undefined}
           onPress={() => router.push('/bookshelf' as RelativePathString)}
           title="书架"
           warm
@@ -92,7 +91,7 @@ export default function DataScreen() {
           accessibilityLabel="打开我的账本"
           icon={{ android: 'account_balance_wallet', ios: 'wallet.pass', web: 'account_balance_wallet' }}
           index="04"
-          meta={ledgerTransactions.length ? `${ledgerTransactions.length} 笔账单` : '记录日常支出与收入'}
+          meta={ledgerTransactions.length ? `${ledgerTransactions.length} 笔账单` : undefined}
           onPress={() => router.push('/ledger' as RelativePathString)}
           title="账本"
         />
@@ -192,8 +191,8 @@ function activityCellColor(count: number): string {
   return colors.life;
 }
 
-function SpaceEntry({ accessibilityLabel, icon, index, last = false, meta, onPress, title, warm = false }: { accessibilityLabel: string; icon: ComponentProps<typeof SymbolView>['name']; index: string; last?: boolean; meta: string; onPress(): void; title: string; warm?: boolean }) {
-  return <Pressable accessibilityLabel={accessibilityLabel} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.spaceEntry, last && styles.spaceEntryLast, pressed && styles.pressed]}><Text style={[styles.spaceIndex, warm && styles.spaceIndexWarm]}>{index}</Text><View style={[styles.spaceIcon, warm && styles.spaceIconWarm]}><SymbolView name={icon} pointerEvents="none" size={21} tintColor={warm ? colors.sunInk : colors.life} type="hierarchical" /></View><Text style={styles.spaceTitle}>{title}</Text><Text numberOfLines={1} style={styles.spaceMeta}>{meta}</Text><SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} pointerEvents="none" size={18} tintColor={colors.inkFaint} type="hierarchical" /></Pressable>;
+function SpaceEntry({ accessibilityLabel, icon, index, last = false, meta, onPress, title, warm = false }: { accessibilityLabel: string; icon: ComponentProps<typeof SymbolView>['name']; index: string; last?: boolean; meta?: string; onPress(): void; title: string; warm?: boolean }) {
+  return <Pressable accessibilityLabel={accessibilityLabel} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.spaceEntry, last && styles.spaceEntryLast, pressed && styles.pressed]}><Text style={[styles.spaceIndex, warm && styles.spaceIndexWarm]}>{index}</Text><View style={[styles.spaceIcon, warm && styles.spaceIconWarm]}><SymbolView name={icon} pointerEvents="none" size={21} tintColor={warm ? colors.sunInk : colors.life} type="hierarchical" /></View><Text style={styles.spaceTitle}>{title}</Text>{meta ? <Text numberOfLines={1} style={styles.spaceMeta}>{meta}</Text> : null}<SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} pointerEvents="none" size={18} tintColor={colors.inkFaint} type="hierarchical" /></Pressable>;
 }
 
 const styles = createThemedStyles(() => ({
@@ -208,7 +207,7 @@ const styles = createThemedStyles(() => ({
   spaceIndexWarm: { color: colors.sunInk },
   spaceIcon: { width: 30, height: 30, marginRight: spacing.sm, alignItems: 'center', justifyContent: 'center', borderTopRightRadius: radius.sm, borderBottomLeftRadius: radius.sm, backgroundColor: colors.lifeLight },
   spaceIconWarm: { backgroundColor: colors.sunLight },
-  spaceTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 17 },
-  spaceMeta: { flexShrink: 1, marginLeft: 'auto', marginRight: spacing.xs, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9, textAlign: 'right' },
+  spaceTitle: { flex: 1, color: colors.ink, fontFamily: typography.display, fontSize: 17 },
+  spaceMeta: { flexShrink: 1, marginRight: spacing.xs, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 10, textAlign: 'right' },
   pressed: { opacity: 0.68, transform: [{ scale: 0.985 }] },
 }));

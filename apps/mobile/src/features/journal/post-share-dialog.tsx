@@ -64,11 +64,9 @@ export function PostShareDialog({ centerContent = false, children, contentReady,
     <FeedbackDialog onRequestClose={() => { if (!sharing) onClose(); }}>
       <View style={styles.dialogHeader}>
         <View>
-          <Text style={styles.dialogEyebrow}>SHARE AS IMAGE</Text>
           <Text style={styles.dialogTitle}>分享完整长图</Text>
         </View>
       </View>
-      <Text style={styles.dialogHint}>预览可上下滚动，分享时会生成一张包含全部内容的图片。</Text>
 
       <View style={[styles.previewFrame, { height: previewHeight }]}>
         <ScrollView
@@ -124,9 +122,7 @@ function formatTime(iso: string): string {
 
 const styles = createThemedStyles(() => ({
   dialogHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  dialogEyebrow: { color: colors.life, fontFamily: typography.mono, fontSize: 8, fontWeight: '700', letterSpacing: 1.2 },
   dialogTitle: { marginTop: 4, color: colors.ink, fontFamily: typography.display, fontSize: 21 },
-  dialogHint: { marginTop: spacing.sm, color: colors.inkFaint, fontSize: typography.size.meta, lineHeight: 17 },
   previewFrame: { height: 430, marginTop: spacing.md, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, backgroundColor: colors.sheet },
   preview: { flex: 1, minHeight: 0, backgroundColor: colors.sheet },
   shareCanvas: { padding: spacing.xl, backgroundColor: colors.paper },

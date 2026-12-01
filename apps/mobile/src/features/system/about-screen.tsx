@@ -44,16 +44,16 @@ export default function AboutScreen() {
     try {
       const result = await checkForAndroidUpdate();
       if (result.status === 'not-configured') {
-        setUpdateNotice({ title: '更新服务未配置', status: '不可用', message: '请先填写 Android 更新清单地址。' });
+        setUpdateNotice({ title: '更新服务未配置', message: '请先填写 Android 更新清单地址。' });
       } else if (result.status === 'unsupported') {
-        setUpdateNotice({ title: '当前平台不支持', status: '不可用', message: '应用内更新仅支持 Android 正式安装包。' });
+        setUpdateNotice({ title: '当前平台不支持', message: '应用内更新仅支持 Android 正式安装包。' });
       } else if (result.status === 'current') {
-        setUpdateNotice({ title: '已是最新版本', status: '最新', message: `当前版本 v${currentVersion.versionName}，暂无可用更新。` });
+        setUpdateNotice({ title: '已是最新版本', message: `当前版本 v${currentVersion.versionName}。` });
       } else {
         setUpdateManifest(result.manifest);
       }
     } catch (cause) {
-      setUpdateNotice({ title: '检查更新失败', status: '失败', message: errorMessage(cause), error: true });
+      setUpdateNotice({ title: '检查更新失败', message: errorMessage(cause), error: true });
     } finally {
       setCheckingUpdate(false);
     }
@@ -71,17 +71,12 @@ export default function AboutScreen() {
         <Text style={styles.tagline}>把日子留下来，也把自己留在时间里。</Text>
       </View>
 
-      <View style={styles.aboutCard}>
-        <Text style={styles.aboutEyebrow}>ABOUT STILL ALIVE</Text>
-        <Text style={styles.aboutTitle}>记录当下，也能回望过去</Text>
-        <Text style={styles.aboutText}>“仍在”是一款面向个人的生活记录应用。你可以用打卡、记录、人物和相册，留下值得记住的日子。</Text>
-      </View>
       <View style={styles.links}>
         <Pressable accessibilityRole="button" disabled={checkingUpdate} onPress={() => void checkUpdate()} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
           <View style={styles.linkIcon}><SymbolView name={{ android: 'system_update', ios: 'arrow.down.circle', web: 'system_update' }} size={20} tintColor={colors.life} type="hierarchical" /></View>
           <View style={styles.linkCopy}>
             <Text style={styles.linkText}>{checkingUpdate ? '正在检查更新…' : '检查更新'}</Text>
-            <Text style={styles.linkHint}>{checkingUpdate ? '正在连接更新服务' : Platform.OS === 'android' ? '启动时也会自动检查' : '仅 Android 支持'}</Text>
+            <Text style={styles.linkHint}>{Platform.OS === 'android' ? '启动时也会自动检查' : '仅 Android 支持'}</Text>
           </View>
           {checkingUpdate ? <ActivityIndicator color={colors.life} size="small" /> : <SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} size={18} tintColor={colors.inkFaint} type="hierarchical" />}
         </Pressable>
@@ -109,10 +104,6 @@ const styles = createThemedStyles(() => ({
   name: { marginTop: spacing.lg, color: colors.ink, fontFamily: typography.display, fontSize: 26 },
   version: { marginTop: spacing.sm, color: colors.life, fontFamily: typography.mono, fontSize: typography.size.meta, letterSpacing: 1.2 },
   tagline: { marginTop: spacing.md, color: colors.inkSoft, fontSize: typography.size.caption },
-  aboutCard: { padding: spacing.lg, borderRadius: 6, backgroundColor: colors.sheet },
-  aboutEyebrow: { color: colors.life, fontFamily: typography.mono, fontSize: typography.size.meta, letterSpacing: 1.1 },
-  aboutTitle: { marginTop: spacing.sm, color: colors.ink, fontFamily: typography.display, fontSize: 20 },
-  aboutText: { marginTop: spacing.md, color: colors.inkSoft, fontSize: typography.size.caption, lineHeight: 20 },
   links: { marginTop: spacing.md, overflow: 'hidden', borderRadius: 6, backgroundColor: colors.sheet },
   link: { minHeight: 64, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center' },
   linkIcon: { width: 36, height: 36, marginRight: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: colors.lifeLight },

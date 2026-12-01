@@ -24,7 +24,6 @@ interface AndroidUpdateDialogProps {
 export interface AndroidUpdateNotice {
   error?: boolean;
   message: string;
-  status: string;
   title: string;
 }
 
@@ -132,14 +131,14 @@ export function AndroidUpdateDialog({ checking = false, manifest, notice = null,
     <DraggableBottomSheet accessibilityLabel="更新面板，向下拖动关闭" dismissDisabled={checking || phase === 'downloading'} onClose={dismiss} onRequestClose={dismiss} open={Boolean(manifest || checking || notice)} sheetStyle={[styles.updateSheet, { maxHeight: surfaceMaxHeight, paddingBottom: sheetPaddingBottom }]}>
           {checking ? (
             <>
-              <View style={styles.downloadHeader}><Text style={styles.title}>正在检查更新</Text><Text style={styles.progressPercent}>检查中</Text></View>
-              <View style={styles.checkingStatus}><ActivityIndicator color={colors.life} size="small" /><Text style={styles.checkingText}>正在连接更新服务，请稍候。</Text></View>
+              <View style={styles.downloadHeader}><Text style={styles.title}>正在检查更新</Text></View>
+              <View style={styles.checkingStatus}><ActivityIndicator color={colors.life} size="small" /></View>
             </>
           ) : null}
 
           {!checking && notice ? (
             <>
-              <View style={styles.downloadHeader}><Text style={styles.title}>{notice.title}</Text><Text style={[styles.progressPercent, notice.error && styles.noticeStatusError]}>{notice.status}</Text></View>
+              <View style={styles.downloadHeader}><Text style={styles.title}>{notice.title}</Text></View>
               <ScrollView bounces={false} contentContainerStyle={styles.longTextContent} nestedScrollEnabled persistentScrollbar showsVerticalScrollIndicator style={[styles.longTextScroll, { maxHeight: longTextMaxHeight }]}><Text style={styles.phaseText}>{notice.message}</Text></ScrollView>
               <PrimaryButton label="知道了" onPress={onDismiss} />
             </>
@@ -251,7 +250,6 @@ const styles = createThemedStyles(() => ({
   buttonPressed: { opacity: 0.76, transform: [{ scale: 0.98 }] },
   downloadHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   progressPercent: { color: colors.life, fontFamily: typography.mono, fontSize: 16, fontWeight: '700' },
-  noticeStatusError: { color: colors.danger },
   progressMeta: { flexShrink: 1, color: colors.inkFaint, fontFamily: typography.mono, fontSize: typography.size.meta },
   progressMetaEnd: { textAlign: 'right' },
   progressTrack: { height: 8, marginTop: spacing.lg, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderRadius: 4, backgroundColor: colors.lifeLight },
@@ -259,7 +257,6 @@ const styles = createThemedStyles(() => ({
   progressUnknown: { width: '34%', opacity: 0.72 },
   downloadStats: { marginTop: spacing.sm, flexDirection: 'row', gap: spacing.sm, justifyContent: 'space-between' },
   checkingStatus: { marginTop: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  checkingText: { flex: 1, color: colors.inkSoft, fontSize: typography.size.caption, lineHeight: 19 },
   phaseText: { color: colors.inkSoft, fontSize: typography.size.caption, lineHeight: 19 },
   errorText: { color: colors.danger, fontSize: typography.size.caption, lineHeight: 18 },
 }));

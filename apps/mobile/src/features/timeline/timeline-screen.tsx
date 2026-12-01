@@ -56,7 +56,7 @@ export default function CalendarScreen() {
   return (
     <SafeAreaView edges={['top']} style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
-        <TabPageHeader eyebrow="CALENDAR" subtitle="每一个圆点，都是生活的痕迹。" title="日历" />
+        <TabPageHeader eyebrow="CALENDAR" title="日历" />
         <CalendarView
           activeMonth={activeMonth}
           checkInDays={checkInDays}
@@ -227,7 +227,7 @@ function CalendarView({ activeMonth, checkInDays, ledgerTransactions, onChangeMo
           <View style={styles.selectedDateBlock}>
             <Text style={styles.selectedDate}>{selectedDay.replaceAll('-', '.')} {chineseWeekdayLabel(selectedDay)}</Text>
             {selectedLunarDate ? <Text style={styles.selectedLunar}>农历 {selectedLunarDate.fullLabel}{selectedLunarDate.term ? ` ${selectedLunarDate.term}` : ''}</Text> : null}
-            <Text style={styles.selectedHint}>{selectedItemCount ? `这一天留下了 ${selectedItemCount} 个片段${selectedEcho ? `，还有 ${Number(selectedDay.slice(0, 4)) - Number(selectedEcho.dayKey.slice(0, 4))} 年前的今天` : ''}` : selectedEcho ? `没有新的内容，但遇见了 ${Number(selectedDay.slice(0, 4)) - Number(selectedEcho.dayKey.slice(0, 4))} 年前的今天` : selectedLedger.length ? '这一天有账本记录' : '这一天还没有内容'}</Text>
+            {!selectedBirthdays.length && !selectedItemCount && !selectedLedger.length && !selectedEcho ? <Text style={styles.selectedHint}>这一天还没有内容</Text> : null}
           </View>
           {selectedDay <= today ? <Pressable accessibilityRole="button" onPress={() => onWrite(selectedDay)} style={styles.writeButton}><Text style={styles.writeButtonText}>{selectedDay === today ? '写一条' : '补写一条'}</Text></Pressable> : null}
         </View>

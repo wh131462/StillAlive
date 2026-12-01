@@ -874,14 +874,14 @@ export default function EditorScreen() {
                 })}
               </ScrollView>
               <View style={styles.quickCreate}>
-                <TextInput onChangeText={setNewPersonName} onSubmitEditing={() => void handleCreatePerson()} placeholder="输入名字，快速创建人物" placeholderTextColor={colors.inkFaint} returnKeyType="done" style={styles.personInput} value={newPersonName} />
+                <TextInput onChangeText={setNewPersonName} onSubmitEditing={() => void handleCreatePerson()} placeholder="名字" placeholderTextColor={colors.inkFaint} returnKeyType="done" style={styles.personInput} value={newPersonName} />
                 <Pressable accessibilityRole="button" disabled={!newPersonName.trim()} onPress={() => void handleCreatePerson()} style={styles.createButton}><Text style={styles.createButtonText}>创建</Text></Pressable>
               </View>
         </DraggableBottomSheet>
 
         <DraggableBottomSheet keyboardAvoiding onClose={closeLocationPicker} open={locationPickerOpen} sheetStyle={styles.locationSheet}>
               <Text style={styles.locationSheetTitle}>所在位置</Text>
-              <Text style={styles.locationSheetHint}>默认记录城市，详细地址需主动选择。</Text>
+              <Text style={styles.locationSheetHint}>默认只记录城市。</Text>
               <LocationOption androidIcon="location_off" icon="location.slash" label="不记录位置" onPress={() => { setLocationName(null); closeLocationPicker(); }} />
               <LocationOption androidIcon="location_city" disabled={Boolean(locating)} icon="building.2.fill" label={locating === 'city' ? '正在获取当前城市…' : '使用当前城市'} onPress={() => void useCurrentLocation('city')} />
               <LocationOption androidIcon="my_location" disabled={Boolean(locating)} icon="location.fill" label={locating === 'address' ? '正在获取详细地址…' : '使用详细地址'} onPress={() => void useCurrentLocation('address')} />
@@ -905,12 +905,12 @@ export default function EditorScreen() {
         </DraggableBottomSheet>
 
         <DraggableBottomSheet accessibilityLabel="AI 生成中" onClose={cancelAiGeneration} open={Boolean(aiRunningAction) && !aiPreview} sheetStyle={styles.aiSheet}>
-          <View style={styles.aiGenerating}><ActivityIndicator color={colors.life} size="small" /><Text style={styles.aiGeneratingTitle}>AI 正在写</Text><Text style={styles.aiGeneratingHint}>生成完成后会先给你预览，不会自动写入正文。</Text><Pressable accessibilityRole="button" onPress={cancelAiGeneration} style={({ pressed }) => [styles.aiGeneratingCancel, pressed && styles.pressed]}><Text style={styles.aiGeneratingCancelText}>取消</Text></Pressable></View>
+          <View style={styles.aiGenerating}><ActivityIndicator color={colors.life} size="small" /><Text style={styles.aiGeneratingTitle}>AI 正在写</Text><Pressable accessibilityRole="button" onPress={cancelAiGeneration} style={({ pressed }) => [styles.aiGeneratingCancel, pressed && styles.pressed]}><Text style={styles.aiGeneratingCancelText}>取消</Text></Pressable></View>
         </DraggableBottomSheet>
 
         <DraggableBottomSheet accessibilityLabel="AI 写作" keyboardAvoiding onClose={() => setAiActionSheetOpen(false)} open={aiActionSheetOpen} sheetStyle={styles.aiSheet}>
           <Text style={styles.aiSheetTitle}>AI 写作</Text>
-          <Text style={styles.aiSheetHint}>可以直接生成一条新记录；结果先预览，不会自动保存。</Text>
+          <Text style={styles.aiSheetHint}>结果先预览，不会自动保存。</Text>
           <AiActionOption label="直接生成一条" hint="自己写一句提示，AI 据此写一条新记录" onPress={() => { setAiActionSheetOpen(false); setAiGenerateSheetOpen(true); }} />
           <View style={styles.aiDividerRow}><View style={styles.aiDivider} /><Text style={styles.aiDividerText}>基于当前草稿</Text><View style={styles.aiDivider} /></View>
           <AiActionOption disabled={!body.trim()} label="润色这段" hint="更顺、更具体，保留原意" onPress={() => void runAiAction('polish')} />
@@ -921,7 +921,7 @@ export default function EditorScreen() {
 
         <DraggableBottomSheet accessibilityLabel="直接生成" keyboardAvoiding onClose={() => setAiGenerateSheetOpen(false)} open={aiGenerateSheetOpen} sheetStyle={styles.aiSheet}>
           <Text style={styles.aiSheetTitle}>直接生成一条</Text>
-          <Text style={styles.aiSheetHint}>写下想写的事，生成结果会先预览。</Text>
+          <Text style={styles.aiSheetHint}>生成结果会先预览。</Text>
           <View style={styles.aiGenerateBlock}>
             <TextInput
               autoFocus
@@ -942,7 +942,7 @@ export default function EditorScreen() {
 
         <DraggableBottomSheet accessibilityLabel="AI 生成结果" onClose={() => setAiPreview(null)} open={Boolean(aiPreview)} sheetStyle={[styles.aiSheet, styles.aiPreviewSheet]}>
           <Text style={styles.aiSheetTitle}>{aiPreview?.action === 'title' ? 'AI 标题' : aiPreview?.action === 'generate' ? 'AI 写的记录' : 'AI 草稿'}</Text>
-          <Text style={styles.aiSheetHint}>请确认后再写入正文；写入后仍可用撤销恢复。</Text>
+          <Text style={styles.aiSheetHint}>写入后仍可用撤销恢复。</Text>
           <ScrollView alwaysBounceVertical contentContainerStyle={styles.aiPreviewContent} keyboardShouldPersistTaps="handled" nestedScrollEnabled persistentScrollbar showsVerticalScrollIndicator style={styles.aiPreviewScroll}><Text style={styles.aiPreviewText}>{aiPreview?.text ?? ''}</Text></ScrollView>
           <View style={styles.aiPreviewActions}>
             <Pressable accessibilityRole="button" onPress={() => applyAiPreview('replace')} style={({ pressed }) => [styles.aiPrimary, pressed && styles.pressed]}><Text style={styles.aiPrimaryText}>替换正文</Text></Pressable>
@@ -1203,7 +1203,6 @@ const styles = createThemedStyles(() => ({
   aiSecondaryText: { color: colors.inkSoft, fontSize: typography.size.caption, fontWeight: '700' },
   aiGenerating: { minHeight: 180, padding: spacing.lg, alignItems: 'center', justifyContent: 'center' },
   aiGeneratingTitle: { marginTop: spacing.md, color: colors.ink, fontFamily: typography.display, fontSize: 20 },
-  aiGeneratingHint: { marginTop: 6, color: colors.inkFaint, fontSize: typography.size.meta, textAlign: 'center' },
   aiGeneratingCancel: { minHeight: 42, marginTop: spacing.lg, paddingHorizontal: spacing.xl, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm, backgroundColor: colors.paper },
   aiGeneratingCancelText: { color: colors.inkSoft, fontSize: typography.size.caption, fontWeight: '700' },
   pressed: { opacity: 0.7 },

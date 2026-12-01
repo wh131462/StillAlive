@@ -17,14 +17,14 @@ import { createThemedStyles } from '../../shared/theme/app-theme';
 import { ToolPageHeader } from '../../shared/components/tool-page-header';
 import { executeProfileCollectionCrypto, isNativeProfileCollectionCryptoAvailable } from './profile-collection-crypto';
 
-const FIELD_COPY: Record<ProfileCollectionField, { label: string; hint: string }> = {
-  name: { label: '姓名', hint: '对方平时希望被怎样称呼' },
-  nickname: { label: '昵称', hint: '对方更常使用的称呼' },
-  bio: { label: '个人简介', hint: '由对方补充自己的介绍' },
-  gender: { label: '性别', hint: '由对方自己选择' },
+const FIELD_COPY: Record<ProfileCollectionField, { label: string; hint?: string }> = {
+  name: { label: '姓名', hint: '对方希望的称呼' },
+  nickname: { label: '昵称' },
+  bio: { label: '个人简介' },
+  gender: { label: '性别' },
   birthday: { label: '生日', hint: '公历或农历都可以' },
-  mbti: { label: 'MBTI', hint: '由对方选择自己的类型' },
-  customTags: { label: '人物标签', hint: '由对方选择已有标签或创建新标签' },
+  mbti: { label: 'MBTI' },
+  customTags: { label: '人物标签', hint: '可选已有标签或新建' },
 };
 const FIELD_OPTIONS = PROFILE_COLLECTION_FIELDS.map((id) => ({ id, ...FIELD_COPY[id] }));
 
@@ -163,7 +163,7 @@ export default function ProfileCollectionInviteScreen() {
           const selected = selectedFields.includes(option.id);
           return <Pressable key={option.id} accessibilityRole="checkbox" accessibilityState={{ checked: selected }} onPress={() => toggleField(option.id)} style={[styles.fieldRow, index === availableFields.length - 1 && styles.fieldRowLast]}>
             <View style={[styles.checkbox, selected && styles.checkboxSelected]}>{selected ? <SymbolView name={{ android: 'check', ios: 'checkmark', web: 'check' }} size={14} tintColor={colors.onLife} type="hierarchical" /> : null}</View>
-            <View style={styles.fieldCopy}><Text style={styles.fieldTitle}>{option.label}</Text><Text style={styles.fieldHint}>{option.hint}</Text></View>
+            <View style={styles.fieldCopy}><Text style={styles.fieldTitle}>{option.label}</Text>{option.hint ? <Text style={styles.fieldHint}>{option.hint}</Text> : null}</View>
           </Pressable>;
         })}
       </View>

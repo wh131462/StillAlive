@@ -107,7 +107,7 @@ export default function BookListScreen() {
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.summary}><BookListCover books={listBooks} media={media} size={86} /><View style={styles.summaryCopy}><Text numberOfLines={2} style={styles.summaryTitle}>{list.name}</Text><Text style={styles.summaryMeta}>{listBooks.length} 本书</Text></View></View>
       <View style={styles.listHeader}><View style={styles.listTitleRow}><Text style={styles.listTitle}>书籍</Text><Text style={styles.listCount}>{listBooks.length}</Text></View><Pressable accessibilityLabel="添加书籍" onPress={openPicker} style={styles.addButton}><SymbolView name={{ android: 'library_add', ios: 'books.vertical.fill', web: 'library_add' }} size={20} tintColor={colors.life} type="hierarchical" /></Pressable></View>
-      {listBooks.length ? listBooks.map((book) => <BookRow key={book.id} book={book} media={media} onPress={() => openBook(book)} onRemove={() => confirmRemove(book)} />) : <View style={styles.empty}><Text style={styles.emptyTitle}>书单还是空的</Text><Text style={styles.emptyText}>从书架里挑几本书放进来。</Text><Pressable accessibilityRole="button" onPress={openPicker} style={({ pressed }) => [styles.emptyAction, pressed && styles.pressed]}><SymbolView name={{ android: 'library_add', ios: 'books.vertical.fill', web: 'library_add' }} size={18} tintColor={colors.life} type="hierarchical" /><Text style={styles.emptyActionText}>添加书籍</Text></Pressable></View>}
+      {listBooks.length ? listBooks.map((book) => <BookRow key={book.id} book={book} media={media} onPress={() => openBook(book)} onRemove={() => confirmRemove(book)} />) : <View style={styles.empty}><Text style={styles.emptyTitle}>书单还是空的</Text><Pressable accessibilityRole="button" onPress={openPicker} style={({ pressed }) => [styles.emptyAction, pressed && styles.pressed]}><SymbolView name={{ android: 'library_add', ios: 'books.vertical.fill', web: 'library_add' }} size={18} tintColor={colors.life} type="hierarchical" /><Text style={styles.emptyActionText}>添加书籍</Text></Pressable></View>}
     </ScrollView>
 
     <DraggableBottomSheet onClose={() => setPickerVisible(false)} open={pickerVisible} sheetStyle={[styles.pickerSheet, { paddingBottom: Math.max(spacing.lg, insets.bottom + spacing.md) }]}>
@@ -124,7 +124,7 @@ export default function BookListScreen() {
     </DraggableBottomSheet>
 
     <DraggableBottomSheet keyboardAvoiding onClose={() => setRenameVisible(false)} open={renameVisible} sheetStyle={[styles.editSheet, { paddingBottom: Math.max(spacing.lg, insets.bottom + spacing.md) }]}>
-      <Text style={styles.sheetTitle}>重命名书单</Text><Text style={styles.inputLabel}>书单名称</Text><TextInput autoFocus maxLength={40} onChangeText={setListName} onSubmitEditing={() => void saveName()} placeholder="输入书单名称" placeholderTextColor={colors.inkFaint} returnKeyType="done" selectTextOnFocus style={styles.editInput} value={listName} /><Pressable disabled={!listName.trim()} onPress={() => void saveName()} style={[styles.confirmButton, !listName.trim() && styles.disabled]}><Text style={styles.confirmButtonText}>保存</Text></Pressable>
+      <Text style={styles.sheetTitle}>重命名书单</Text><TextInput autoFocus maxLength={40} onChangeText={setListName} onSubmitEditing={() => void saveName()} placeholder="输入书单名称" placeholderTextColor={colors.inkFaint} returnKeyType="done" selectTextOnFocus style={styles.editInput} value={listName} /><Pressable disabled={!listName.trim()} onPress={() => void saveName()} style={[styles.confirmButton, !listName.trim() && styles.disabled]}><Text style={styles.confirmButtonText}>保存</Text></Pressable>
     </DraggableBottomSheet>
   </SafeAreaView>;
 }
@@ -202,8 +202,7 @@ const styles = createThemedStyles(() => ({
   cancelAction: { minHeight: 48, marginTop: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.paper },
   cancelText: { color: colors.inkSoft, fontSize: 11, fontWeight: '600' },
   editSheet: { paddingHorizontal: spacing.lg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, backgroundColor: colors.sheet },
-  inputLabel: { marginTop: spacing.lg, marginBottom: spacing.sm, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9 },
-  editInput: { minHeight: 50, paddingHorizontal: spacing.md, borderRadius: 6, backgroundColor: colors.paper, color: colors.ink, fontSize: 14 },
+  editInput: { minHeight: 50, marginTop: spacing.lg, paddingHorizontal: spacing.md, borderRadius: 6, backgroundColor: colors.paper, color: colors.ink, fontSize: 14 },
   disabled: { opacity: 0.4 },
   pressed: { opacity: 0.64 },
 }));

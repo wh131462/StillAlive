@@ -324,7 +324,6 @@ export default function RelationshipTreeScreen() {
               <View style={styles.emptyBlock}>
                 <View style={styles.emptySprout}><View style={styles.emptyStem} /><View style={[styles.emptyLeaf, styles.emptyLeafLeft]} /><View style={[styles.emptyLeaf, styles.emptyLeafRight]} /></View>
                 <Text style={styles.emptyTitle}>关系从自己开始</Text>
-                <Text style={styles.emptyText}>可以先留下关系位置，暂时不填写具体人物。</Text>
                 <Pressable accessibilityRole="button" onPress={() => openNewRelationship()} style={({ pressed }) => [styles.emptyButton, pressed && styles.pressed]}><Text style={styles.emptyButtonText}>建立第一条关系</Text></Pressable>
               </View>
             ) : null}
@@ -353,7 +352,7 @@ export default function RelationshipTreeScreen() {
               {selectedMember.person ? <View style={styles.memoryCount}><Text style={styles.memoryCountValue}>{selectedPostCount}</Text><Text style={styles.memoryCountLabel}>共同记录</Text></View> : null}
             </View>
             {selectedMember.directRelationships.length ? <View style={styles.directRelations}>
-              <View style={styles.directRelationsHeader}><Text style={styles.directRelationsTitle}>直接关系</Text><Text style={styles.directRelationsHint}>点击关系可编辑</Text></View>
+              <View style={styles.directRelationsHeader}><Text style={styles.directRelationsTitle}>直接关系</Text></View>
               {selectedMember.directRelationships.map((relationship) => {
                 const otherNodeId = relationship.sourceNodeId === selectedMember.node.id ? relationship.targetNodeId : relationship.sourceNodeId;
                 const otherMember = members.find((member) => member.node.id === otherNodeId);
@@ -385,9 +384,7 @@ export default function RelationshipTreeScreen() {
 
       <DraggableBottomSheet dismissDisabled={saving} onClose={() => setEditorOpen(false)} open={editorOpen} sheetStyle={styles.editorSheet}>
         <ScrollView contentContainerStyle={styles.editorContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          <Text style={styles.editorEyebrow}>{editingId ? 'EDIT RELATIONSHIP' : 'NEW RELATIONSHIP'}</Text>
           <Text style={styles.editorTitle}>{editingId ? '编辑关系' : `从${sourceDisplayName}建立关系`}</Text>
-          <Text style={styles.editorHint}>{editingId ? '修改这两个节点之间的关系类型。' : '先选择对方与当前节点的关系，再决定如何创建或连接。'}</Text>
 
           <Text style={styles.fieldLabel}>对方是{sourceNodeId === SELF_KEY ? '我' : sourceDisplayName}的</Text>
           <View style={styles.kindGrid}>
@@ -413,9 +410,7 @@ export default function RelationshipTreeScreen() {
       </DraggableBottomSheet>
 
       <DraggableBottomSheet onClose={() => setBindingNodeId(null)} open={Boolean(bindingNodeId)} sheetStyle={styles.bindingSheet}>
-        <Text style={styles.editorEyebrow}>BIND PERSON</Text>
         <Text style={styles.editorTitle}>绑定已有人物</Text>
-        <Text style={styles.editorHint}>人物资料和共同记录会显示在这个关系节点中。</Text>
         <View style={[styles.targetList, styles.bindingList]}>
           {people.filter((person) => !personRelationshipNodes.some((node) => node.personId === person.id)).map((person, index, available) => <Pressable key={person.id} accessibilityRole="button" onPress={() => bindingNodeId && void bindExistingPerson(bindingNodeId, person.id)} style={({ pressed }) => [styles.targetRow, index === available.length - 1 && styles.targetRowLast, pressed && styles.pressed]}><PersonAvatar media={media} person={person} size={40} /><Text numberOfLines={1} style={[styles.targetName, nameTextStyle(preferences.friendNameStyle)]}>{personDisplayName(person)}</Text><SymbolView name={{ android: 'arrow_forward', ios: 'arrow.right', web: 'arrow_forward' }} size={16} tintColor={colors.life} /></Pressable>)}
           {!people.some((person) => !personRelationshipNodes.some((node) => node.personId === person.id)) ? <Text style={styles.noTarget}>没有尚未绑定的人物，可以返回后选择“新建并绑定”。</Text> : null}
@@ -768,7 +763,6 @@ const styles = createThemedStyles(() => ({
   emptyLeafLeft: { top: 16, left: 4, transform: [{ rotate: '20deg' }] },
   emptyLeafRight: { top: 5, right: 3, transform: [{ rotate: '-18deg' }] },
   emptyTitle: { marginTop: spacing.md, color: colors.ink, fontFamily: typography.display, fontSize: 21 },
-  emptyText: { maxWidth: 250, marginTop: spacing.sm, color: colors.inkSoft, fontSize: 11, lineHeight: 19, textAlign: 'center' },
   emptyButton: { minHeight: 44, marginTop: spacing.lg, paddingHorizontal: spacing.lg, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: colors.life },
   emptyButtonText: { color: colors.onLife, fontSize: 11, fontWeight: '700' },
   zoomDock: { position: 'absolute', bottom: 18, left: '50%', marginLeft: -116, width: 232, height: 50, padding: 5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, borderRadius: 25, backgroundColor: colors.toolbar, shadowColor: colors.ink, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.13, shadowRadius: 18, elevation: 5 },
@@ -787,7 +781,6 @@ const styles = createThemedStyles(() => ({
   directRelations: { marginTop: spacing.lg, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderRadius: 6, backgroundColor: colors.paper },
   directRelationsHeader: { minHeight: 36, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   directRelationsTitle: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9, letterSpacing: 1 },
-  directRelationsHint: { color: colors.inkFaint, fontSize: 8 },
   directRelationRow: { minHeight: 48, flexDirection: 'row', alignItems: 'stretch', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.lineSoft },
   directRelationMain: { minWidth: 0, flex: 1, paddingLeft: spacing.md, paddingRight: spacing.sm, flexDirection: 'row', alignItems: 'center' },
   directRelationName: { minWidth: 0, flex: 1, color: colors.ink, fontFamily: typography.display, fontSize: 12 },
@@ -810,9 +803,7 @@ const styles = createThemedStyles(() => ({
   removeActionText: { color: colors.danger, fontSize: 10, fontWeight: '700' },
   editorSheet: { maxHeight: '91%', paddingHorizontal: 0 },
   editorContent: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
-  editorEyebrow: { color: colors.life, fontFamily: typography.mono, fontSize: 9, letterSpacing: 1.3 },
   editorTitle: { marginTop: 6, color: colors.ink, fontFamily: typography.display, fontSize: 27 },
-  editorHint: { marginTop: 7, color: colors.inkSoft, fontSize: 10, lineHeight: 17 },
   relationshipPreview: { minHeight: 50, marginTop: spacing.lg, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lifeLine, borderRadius: 6, backgroundColor: colors.lifeLight },
   relationshipPreviewName: { maxWidth: '25%', color: colors.lifeDeep, fontFamily: typography.display, fontSize: 13 },
   relationshipPreviewConnector: { color: colors.inkFaint, fontSize: 9 },

@@ -530,7 +530,7 @@ export default function MusicBoxScreen() {
           <View style={styles.empty}>
             <MusicCover size={88} style={styles.emptyCover} />
             <Text style={styles.emptyTitle}>{displayTracks.length ? '没有找到匹配歌曲' : '音乐盒还是空的'}</Text>
-            <Text style={styles.emptyText}>{displayTracks.length ? '换一个关键词再试试。' : '导入本机音乐，建立你的本地曲库。'}</Text>
+            {displayTracks.length ? <Text style={styles.emptyText}>换一个关键词再试试。</Text> : null}
             {!displayTracks.length ? <Pressable disabled={importing} onPress={() => void importMusic()} style={[styles.emptyAction, importing && styles.disabled]}><Text style={styles.emptyActionText}>{importing ? '正在导入' : '导入音乐'}</Text></Pressable> : null}
           </View>
         )}
@@ -540,7 +540,7 @@ export default function MusicBoxScreen() {
               <ToolPageOverview
                 eyebrow="本地曲库"
                 icon={<MusicCover size={56} />}
-                subtitle={musicPlaylists.length ? `${musicPlaylists.length} 个歌单` : '收好喜欢的声音，按歌单慢慢整理。'}
+                subtitle={musicPlaylists.length ? `${musicPlaylists.length} 个歌单` : undefined}
                 title={`${displayTracks.length} 首音乐`}
                 trailing={<View style={styles.libraryActions}>
                   <Pressable accessibilityLabel="随机播放" accessibilityRole="button" disabled={!selfTracks.length} onPress={() => void shuffleAll()} style={({ pressed }) => [styles.shuffleAction, !selfTracks.length && styles.disabled, pressed && styles.pressed]}><SymbolView name={{ android: 'shuffle', ios: 'shuffle', web: 'shuffle' }} size={19} tintColor={colors.life} type="hierarchical" /></Pressable>
@@ -560,7 +560,7 @@ export default function MusicBoxScreen() {
                 })}
               </ScrollView>
             ) : (
-              <View style={styles.playlistEmptyArea}><Pressable onPress={() => setCreatePlaylistVisible(true)} style={({ pressed }) => [styles.playlistEmpty, pressed && styles.pressed]}><View><Text style={styles.playlistEmptyTitle}>创建第一张歌单</Text><Text style={styles.playlistEmptyText}>把喜欢的音乐整理到一起</Text></View><Text style={styles.playlistEmptyAction}>创建</Text></Pressable></View>
+              <View style={styles.playlistEmptyArea}><Pressable onPress={() => setCreatePlaylistVisible(true)} style={({ pressed }) => [styles.playlistEmpty, pressed && styles.pressed]}><View><Text style={styles.playlistEmptyTitle}>创建第一张歌单</Text></View><Text style={styles.playlistEmptyAction}>创建</Text></Pressable></View>
             )}
           </View>
         )}
@@ -571,7 +571,7 @@ export default function MusicBoxScreen() {
               <View style={styles.listHeaderTitle}><Text style={styles.listTitle}>{batchMode ? `已选 ${selectedTrackIds.size} 首` : (search ? '搜索结果' : '全部歌曲')}</Text><Text style={styles.listCount}>{visibleTracks.length} 首</Text></View>
               {batchMode ? <Pressable accessibilityLabel={selectedTrackIds.size === visibleTracks.length ? '取消全选' : '全选当前列表'} accessibilityRole="button" onPress={selectAllVisibleTracks} style={({ pressed }) => [styles.batchTextAction, pressed && styles.pressed]}><Text style={styles.batchTextActionLabel}>{selectedTrackIds.size === visibleTracks.length ? '取消全选' : '全选'}</Text></Pressable> : <Pressable accessibilityLabel="批量处理" accessibilityRole="button" disabled={!visibleTracks.length} onPress={toggleBatchMode} style={({ pressed }) => [styles.batchTextAction, !visibleTracks.length && styles.disabled, pressed && styles.pressed]}><Text style={styles.batchTextActionLabel}>选择</Text></Pressable>}
             </View>
-            {batchMode ? <View style={styles.batchToolbar}><Text style={styles.batchToolbarSummary}>{selectedTrackIds.size ? `已选择 ${selectedTrackIds.size} 首` : '点击歌曲左侧进行选择'}</Text><View style={styles.batchToolbarActions}><Pressable accessibilityRole="button" disabled={!selectedTrackIds.size || batchProcessing} onPress={() => void batchReadMetadata()} style={({ pressed }) => [styles.batchToolbarButton, (!selectedTrackIds.size || batchProcessing) && styles.disabled, pressed && styles.pressed]}>{batchProcessing ? <ActivityIndicator color={colors.life} size="small" /> : <SymbolView name={{ android: 'auto_fix_high', ios: 'wand.and.stars', web: 'auto_fix_high' }} size={16} tintColor={colors.life} type="hierarchical" />}<Text style={styles.batchToolbarButtonText}>获取元数据</Text></Pressable><Pressable accessibilityRole="button" disabled={!selectedTrackIds.size || batchProcessing} onPress={confirmBatchDelete} style={({ pressed }) => [styles.batchToolbarButton, styles.batchToolbarDelete, (!selectedTrackIds.size || batchProcessing) && styles.disabled, pressed && styles.pressed]}><SymbolView name={{ android: 'delete_outline', ios: 'trash', web: 'delete_outline' }} size={16} tintColor={colors.danger} type="hierarchical" /><Text style={styles.batchToolbarDeleteText}>删除</Text></Pressable><Pressable accessibilityLabel="退出批量处理" accessibilityRole="button" onPress={toggleBatchMode} style={({ pressed }) => [styles.batchTextAction, pressed && styles.pressed]}><Text style={styles.batchTextActionLabel}>完成</Text></Pressable></View></View> : null}
+            {batchMode ? <View style={styles.batchToolbar}><Text style={styles.batchToolbarSummary}>{selectedTrackIds.size ? `已选 ${selectedTrackIds.size} 首` : ''}</Text><View style={styles.batchToolbarActions}><Pressable accessibilityRole="button" disabled={!selectedTrackIds.size || batchProcessing} onPress={() => void batchReadMetadata()} style={({ pressed }) => [styles.batchToolbarButton, (!selectedTrackIds.size || batchProcessing) && styles.disabled, pressed && styles.pressed]}>{batchProcessing ? <ActivityIndicator color={colors.life} size="small" /> : <SymbolView name={{ android: 'auto_fix_high', ios: 'wand.and.stars', web: 'auto_fix_high' }} size={16} tintColor={colors.life} type="hierarchical" />}<Text style={styles.batchToolbarButtonText}>获取元数据</Text></Pressable><Pressable accessibilityRole="button" disabled={!selectedTrackIds.size || batchProcessing} onPress={confirmBatchDelete} style={({ pressed }) => [styles.batchToolbarButton, styles.batchToolbarDelete, (!selectedTrackIds.size || batchProcessing) && styles.disabled, pressed && styles.pressed]}><SymbolView name={{ android: 'delete_outline', ios: 'trash', web: 'delete_outline' }} size={16} tintColor={colors.danger} type="hierarchical" /><Text style={styles.batchToolbarDeleteText}>删除</Text></Pressable><Pressable accessibilityLabel="退出批量处理" accessibilityRole="button" onPress={toggleBatchMode} style={({ pressed }) => [styles.batchTextAction, pressed && styles.pressed]}><Text style={styles.batchTextActionLabel}>完成</Text></Pressable></View></View> : null}
           </View>
         ) : <TrackRow batchMode={batchMode} media={media} selected={player.currentTrack?.id === item.track.id} selectionSelected={selectedTrackIds.has(item.track.id)} track={item.track} onMore={() => setActionTrack(item.track)} onPlay={() => void playTrack(item.track)} onSelect={() => toggleTrackSelection(item.track.id)} />}
         onScroll={(event) => handleListScroll(event.nativeEvent.contentOffset.y)}
@@ -622,7 +622,7 @@ export default function MusicBoxScreen() {
               <Pressable accessibilityRole="button" disabled={readingEditMetadata} onPress={() => void readTrackMetadata()} style={({ pressed }) => [styles.metadataButton, readingEditMetadata && styles.disabled, pressed && styles.pressed]}>{readingEditMetadata ? <ActivityIndicator color={colors.life} size="small" /> : <SymbolView name={{ android: 'refresh', ios: 'arrow.clockwise', web: 'refresh' }} size={17} tintColor={colors.life} type="hierarchical" />}<Text style={styles.metadataButtonText}>{readingEditMetadata ? '正在读取文件元数据' : '从文件读取元数据'}</Text></Pressable>
               {editMetadataStatus ? <Text style={styles.metadataStatus}>{editMetadataStatus}</Text> : null}
               <Text style={styles.inputLabel}>歌曲名称</Text>
-              <TextInput autoFocus maxLength={80} onChangeText={setEditingTitle} placeholder="输入歌曲名称" placeholderTextColor={colors.inkFaint} returnKeyType="next" selectTextOnFocus style={styles.editInput} value={editingTitle} />
+              <TextInput autoFocus maxLength={80} onChangeText={setEditingTitle} placeholder="未命名歌曲" placeholderTextColor={colors.inkFaint} returnKeyType="next" selectTextOnFocus style={styles.editInput} value={editingTitle} />
               <Text style={styles.inputLabel}>艺术家</Text>
               <TextInput maxLength={80} onChangeText={setEditingArtist} placeholder="未知艺术家" placeholderTextColor={colors.inkFaint} returnKeyType="next" style={styles.editInput} value={editingArtist} />
               <Text style={styles.inputLabel}>专辑</Text>
@@ -795,7 +795,6 @@ const styles = createThemedStyles(() => ({
   playlistEmptyArea: { paddingHorizontal: spacing.lg, paddingBottom: spacing.lg },
   playlistEmpty: { minHeight: 66, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 6, backgroundColor: colors.sheet },
   playlistEmptyTitle: { color: colors.ink, fontSize: 13, fontWeight: '600' },
-  playlistEmptyText: { marginTop: 4, color: colors.inkFaint, fontSize: 11 },
   playlistEmptyAction: { color: colors.life, fontSize: 12, fontWeight: '700' },
   disabled: { opacity: 0.38 },
   pressed: { opacity: 0.62 },
