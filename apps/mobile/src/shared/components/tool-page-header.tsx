@@ -33,7 +33,7 @@ interface ToolPageHeaderTextActionProps {
 interface ToolPageOverviewProps {
   eyebrow: string;
   icon: ReactNode;
-  subtitle: string;
+  subtitle?: string;
   title: string;
   trailing?: ReactNode;
 }
@@ -75,7 +75,7 @@ export function ToolPageOverview({ eyebrow, icon, subtitle, title, trailing }: T
       <View style={styles.overviewCopy}>
         <Text style={styles.overviewEyebrow}>{eyebrow}</Text>
         <Text numberOfLines={1} style={styles.overviewTitle}>{title}</Text>
-        <Text numberOfLines={2} style={styles.overviewSubtitle}>{subtitle}</Text>
+        {subtitle ? <Text numberOfLines={2} style={styles.overviewSubtitle}>{subtitle}</Text> : null}
       </View>
       {trailing ? <View style={styles.overviewTrailing}>{trailing}</View> : null}
     </View>

@@ -26,25 +26,25 @@ export interface EditorTheme {
   codeForeground: string;
 }
 
-export const THEME_OPTIONS: ReadonlyArray<{ id: AppThemeId; label: string; hint: string; colors: ColorTokens }> = [
-  { id: 'moss', label: '苔绿', hint: '安静自然', colors: colorThemes.moss },
-  { id: 'sand', label: '暖砂', hint: '温暖柔和', colors: colorThemes.sand },
-  { id: 'midnight', label: '夜墨', hint: '低光暗黑', colors: colorThemes.midnight },
+export const THEME_OPTIONS: ReadonlyArray<{ id: AppThemeId; label: string; colors: ColorTokens }> = [
+  { id: 'moss', label: '苔绿', colors: colorThemes.moss },
+  { id: 'sand', label: '暖砂', colors: colorThemes.sand },
+  { id: 'midnight', label: '夜墨', colors: colorThemes.midnight },
 ];
 
-export const NAME_STYLE_OPTIONS: ReadonlyArray<{ id: NameStyleId; label: string; hint: string }> = [
-  { id: 'fresh', label: '清简', hint: '清晰醒目' },
-  { id: 'journal', label: '手记', hint: '温柔衬线' },
-  { id: 'sunlit', label: '暖光', hint: '金色强调' },
-  { id: 'colorful', label: '彩字', hint: '逐字变色' },
-  { id: 'iridescent', label: '炫彩', hint: '静态渐变' },
-  { id: 'quiet', label: '留白', hint: '低调克制' },
-  { id: 'mono', label: '标注', hint: '清晰等宽' },
-  { id: 'ember', label: '余温', hint: '暖色强调' },
-  { id: 'brush', label: '墨迹', hint: '斜体笔触' },
-  { id: 'poem', label: '诗笺', hint: '衬线留白' },
-  { id: 'petal', label: '花笺', hint: '逐字生长' },
-  { id: 'neon', label: '霓虹', hint: '柔光发亮' },
+export const NAME_STYLE_OPTIONS: ReadonlyArray<{ id: NameStyleId; label: string }> = [
+  { id: 'fresh', label: '清简' },
+  { id: 'journal', label: '手记' },
+  { id: 'sunlit', label: '暖光' },
+  { id: 'colorful', label: '彩字' },
+  { id: 'iridescent', label: '炫彩' },
+  { id: 'quiet', label: '留白' },
+  { id: 'mono', label: '标注' },
+  { id: 'ember', label: '余温' },
+  { id: 'brush', label: '墨迹' },
+  { id: 'poem', label: '诗笺' },
+  { id: 'petal', label: '花笺' },
+  { id: 'neon', label: '霓虹' },
 ];
 
 export function applyColorTheme(theme: AppThemeId): void {

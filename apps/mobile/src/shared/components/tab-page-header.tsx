@@ -5,8 +5,8 @@ import { createThemedStyles } from '../theme/app-theme';
 
 interface TabPageHeaderProps {
   action?: ReactNode;
-  eyebrow: string;
-  subtitle: string;
+  eyebrow?: string;
+  subtitle?: string;
   title: string;
 }
 
@@ -14,9 +14,9 @@ export function TabPageHeader({ action, eyebrow, subtitle, title }: TabPageHeade
   return (
     <View style={styles.header}>
       <View style={styles.copy}>
-        <Text style={styles.eyebrow}>{eyebrow}</Text>
+        {eyebrow ? <Text style={styles.eyebrow}>{eyebrow}</Text> : null}
         <Text style={styles.title}>{title}</Text>
-        <Text style={styles.subtitle}>{subtitle}</Text>
+        {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
       </View>
       {action ? <View style={styles.action}>{action}</View> : null}
     </View>
