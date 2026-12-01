@@ -70,6 +70,19 @@ Ask yourself: "Would a senior engineer say this is overcomplicated?" If yes, sim
 
 ---
 
+## UI & Interaction Rules
+
+**Layout carries the message. Text is the fallback.**
+
+- Keep only copy the user cannot infer from a button, icon, state, or flow. Never restate what the interface already makes obvious.
+- Guide users with layout, hierarchy, icons, and interaction feedback before adding explanatory text.
+- Do not add helper subtitles, onboarding blurbs, or repeated hints unless their absence blocks task completion.
+- Delete decorative copy and duplicated labels. Reserve space for core functionality.
+- Before adding UI text, ask: if this text is removed, can the user still complete the task? If yes, remove it.
+- Prefer one clear action over a paragraph describing it; express states and outcomes through the interface itself.
+
+---
+
 ## Directory Structure Rules
 
 Keep the repository organized by deployable application and business capability. New files and moved files must follow the existing structure below.
