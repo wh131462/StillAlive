@@ -1,6 +1,6 @@
 {
-  "versionCode": 34,
-  "versionName": "1.1.25",
-  "apkUrl": "https://github.com/wh131462/StillAlive/releases/latest/download/still-alive-pro-v1.1.25.apk",
-  "releaseNotes": "AI 长对话会自动把较早内容压缩成摘要，仍能接着聊；每条回复显示本次带入的 token 用量，服务商设置里可查看模型声明的上下文窗口。\n界面说明文字整体精简，操作按钮更直接，空态与弹窗样式统一，页头与主题更一致。"
+  "versionCode": 35,
+  "versionName": "1.1.26",
+  "apkUrl": "https://github.com/wh131462/StillAlive/releases/latest/download/still-alive-pro-v1.1.26.apk",
+  "releaseNotes": "备份导出改用原生打包，更快更稳：有实时进度与剩余时间，可随时取消，切到后台回来会接着进行；数据管理页可分享或删除保留的备份。\nAI 长对话自动压缩较早内容为摘要，接着聊不断档；回复显示 token 用量，服务商设置可见模型声明的上下文窗口。\n界面说明文字精简，按钮更直接，页头与主题统一。"
 }
