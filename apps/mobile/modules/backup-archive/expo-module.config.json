@@ -1,0 +1,10 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["StillAliveBackupArchiveModule"],
+    "podspecPath": "StillAliveBackupArchive.podspec"
+  },
+  "android": {
+    "modules": ["com.eternalheart.stillalive.backuparchive.StillAliveBackupArchiveModule"]
+  }
+}
