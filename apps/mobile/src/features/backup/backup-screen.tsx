@@ -14,14 +14,20 @@ import { useAppState } from '../../application/state/app-state';
 import { createThemedStyles } from '../../shared/theme/app-theme';
 import { ToolPageHeader } from '../../shared/components/tool-page-header';
 import { backupContainsPasswordVault, createBackupArchive, localPasswordVaultExists, materializeBackupMedia, mergeBackupSnapshots, parseBackupArchive, releaseParsedBackup, removeMaterializedMedia, restorePasswordVaultFromBackup } from './local-backup';
-import type { MaterializedBackup, ParsedBackup } from './local-backup';
+import type { BackupExportProgress, MaterializedBackup, ParsedBackup } from './local-backup';
+import { BackupExportDialog } from './backup-export-dialog';
+import { beginExportSession, endExportSession } from './native-backup-archive';
+import { deleteBackupFile, listBackupFiles } from './backup-files';
+import type { BackupFileInfo } from './backup-files';
 
 export default function BackupScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { createBackupSnapshot, deleteAllLocalData, media, people, posts, preferences, recordBackupExport, restoreBackupSnapshot } = useAppState();
   const [busy, setBusy] = useState<'export' | 'restore' | null>(null);
-  const [exportStage, setExportStage] = useState<'snapshot' | 'archive' | 'share' | null>(null);
+  const [exportProgress, setExportProgress] = useState<BackupExportProgress | null>(null);
+  const [backupFiles, setBackupFiles] = useState<BackupFileInfo[]>(() => listBackupFiles());
+  const exportControllerRef = useRef<AbortController | null>(null);
   const [selectedBackup, setSelectedBackup] = useState<ParsedBackup | null>(null);
   const [importSheetVisible, setImportSheetVisible] = useState(false);
   const [vaultRestoreExpanded, setVaultRestoreExpanded] = useState(false);
@@ -46,13 +52,16 @@ export default function BackupScreen() {
   }, posts.reduce((total, post) => total + (post.bodyMarkdown.length + JSON.stringify(post.comments).length) * 2, 4096)), [media, posts]);
 
   const exportBackup = async () => {
+    const controller = new AbortController();
+    exportControllerRef.current = controller;
     try {
       setBusy('export');
-      setExportStage('snapshot');
+      setExportProgress({ phase: 'collecting', bytesDone: 0, bytesTotal: 0, mediaDone: 0, mediaTotal: media.length });
+      await beginExportSession();
       const snapshot = await createBackupSnapshot();
-      setExportStage('archive');
-      const archive = await createBackupArchive(snapshot);
-      setExportStage('share');
+      const archive = await createBackupArchive(snapshot, { onProgress: (progress) => { if (mountedRef.current) setExportProgress(progress); }, signal: controller.signal });
+      if (mountedRef.current) setExportProgress(null);
+      setBackupFiles(listBackupFiles());
       const vaultNote = archive.includesVault ? '' : '，密码本无法读取，本次未包含密码本';
       feedback.notice(`备份已生成：${archiveFileName(archive.uri)} · ${formatBytes(archive.size)} · ${snapshot.posts.length} 条记录${vaultNote}`);
       if (!await Sharing.isAvailableAsync()) { feedback.alert('备份已经生成', `文件大小 ${formatBytes(archive.size)}，但当前设备不支持系统分享。文件仍保存在应用私有目录${vaultNote}。`); return; }
@@ -63,8 +72,34 @@ export default function BackupScreen() {
         return;
       }
       await recordBackupExport().catch(() => undefined);
-    } catch (cause: unknown) { feedback.alert('导出失败', errorMessage(cause)); }
-    finally { setBusy(null); setExportStage(null); }
+    } catch (cause: unknown) {
+      if (controller.signal.aborted) feedback.notice('已取消导出');
+      else feedback.alert('导出失败', errorMessage(cause));
+    }
+    finally {
+      exportControllerRef.current = null;
+      setBusy(null);
+      if (mountedRef.current) setExportProgress(null);
+      await endExportSession();
+    }
+  };
+
+  const cancelExport = () => { exportControllerRef.current?.abort(); };
+
+  const shareBackupFile = async (uri: string) => {
+    try {
+      if (!await Sharing.isAvailableAsync()) { feedback.alert('无法分享备份', '当前设备不支持系统分享。备份仍保留在应用内。'); return; }
+      await Sharing.shareAsync(uri, { dialogTitle: '导出“仍在”备份', mimeType: 'application/zip', UTI: 'public.zip-archive' });
+    } catch (cause: unknown) { feedback.alert('分享失败', errorMessage(cause)); }
+  };
+
+  const confirmDeleteBackup = (file: BackupFileInfo) => {
+    feedback.alert('删除这份备份？', `${backupFileName(file)} · ${formatBytes(file.size)}\n已经分享出去的文件不受影响。`, [
+      { text: '取消', style: 'cancel' },
+      { text: '删除', style: 'destructive', onPress: () => {
+        try { deleteBackupFile(file.uri); setBackupFiles(listBackupFiles()); } catch (cause: unknown) { feedback.alert('删除失败', errorMessage(cause)); }
+      } },
+    ]);
   };
 
   const chooseBackup = async () => {
@@ -161,8 +196,16 @@ export default function BackupScreen() {
       <Pressable accessibilityRole="button" disabled={disabled} onPress={() => void chooseBackup()} style={({ pressed }) => [styles.primaryButton, disabled && styles.disabled, pressed && styles.pressed]}><SymbolView name={{ android: 'move_to_inbox', ios: 'tray.and.arrow.down', web: 'move_to_inbox' }} size={19} tintColor={colors.onLife} type="hierarchical" /><Text style={styles.primaryText}>{busy === 'restore' ? '正在读取并校验…' : selectedBackup ? '继续导入备份' : '选择备份并开始导入'}</Text></Pressable>
 
       <View style={styles.rule} /><Text style={styles.sectionTitle}>导出完整备份</Text>
-      <Pressable accessibilityRole="button" disabled={disabled} onPress={() => void exportBackup()} style={({ pressed }) => [styles.secondaryButton, disabled && styles.disabled, pressed && styles.pressed]}><SymbolView name={{ android: 'ios_share', ios: 'square.and.arrow.up', web: 'ios_share' }} size={19} tintColor={colors.life} type="hierarchical" /><Text style={styles.secondaryText}>{busy === 'export' ? exportStage === 'snapshot' ? '正在整理记录…' : exportStage === 'archive' ? '正在打包媒体…' : '等待选择保存位置…' : '导出备份'}</Text></Pressable>
+      <Pressable accessibilityRole="button" disabled={disabled} onPress={() => void exportBackup()} style={({ pressed }) => [styles.secondaryButton, disabled && styles.disabled, pressed && styles.pressed]}><SymbolView name={{ android: 'ios_share', ios: 'square.and.arrow.up', web: 'ios_share' }} size={19} tintColor={colors.life} type="hierarchical" /><Text style={styles.secondaryText}>{exportProgress ? exportProgress.phase === 'collecting' ? '正在整理记录…' : exportProgress.phase === 'writing' ? '正在打包媒体…' : '正在写入清单…' : '导出备份'}</Text></Pressable>
       <Text style={styles.lastExport}>{preferences.lastExportAt ? `上次生成 ${formatDateTime(preferences.lastExportAt)}` : '尚未生成过备份'}</Text>
+      {backupFiles.length > 0 ? <View style={styles.backupList}>
+        <Text style={styles.backupListTitle}>已保留的备份</Text>
+        {backupFiles.map((file) => <View key={file.uri} style={styles.backupRow}>
+          <View style={styles.backupCopy}><Text style={styles.backupName}>{backupFileName(file)}</Text><Text style={styles.backupMeta}>{formatBytes(file.size)}</Text></View>
+          <Pressable accessibilityRole="button" disabled={disabled} onPress={() => void shareBackupFile(file.uri)} style={({ pressed }) => [styles.backupAction, pressed && styles.pressed]}><Text style={styles.backupActionText}>分享</Text></Pressable>
+          <Pressable accessibilityRole="button" disabled={disabled} onPress={() => confirmDeleteBackup(file)} style={({ pressed }) => [styles.backupAction, pressed && styles.pressed]}><Text style={[styles.backupActionText, styles.backupDeleteText]}>删除</Text></Pressable>
+        </View>)}
+      </View> : null}
       <View style={styles.notice}><SymbolView name={{ android: 'lock_outline', ios: 'lock', web: 'lock_outline' }} size={17} tintColor={colors.inkFaint} type="hierarchical" /><Text style={styles.noticeText}>备份只会在你主动导出时离开应用私有目录。</Text></View>
 
       <View style={styles.rule} />
@@ -191,18 +234,20 @@ export default function BackupScreen() {
         </View> : null}
       </ScrollView>
     </DraggableBottomSheet>
+    <BackupExportDialog onCancel={cancelExport} progress={exportProgress} />
   </SafeAreaView>;
 }
 
 function archiveFileName(uri: string) { return decodeURIComponent(uri.split('/').pop() || '仍在备份.zip'); }
-function formatBytes(bytes: number) { return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`; }
+function backupFileName(file: BackupFileInfo) { return file.name.match(/^still-alive-\d{4}-\d{2}-\d{2}\.zip$/)?.[0].replace(/^still-alive-|\.zip$/g, '') ?? file.name; }
+function formatBytes(bytes: number) { return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : bytes < 1024 * 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`; }
 function formatDateTime(iso: string) { const date = new Date(iso); if (Number.isNaN(date.getTime())) return iso; return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`; }
 function errorMessage(cause: unknown) { return cause instanceof Error ? cause.message : '请稍后重试。'; }
 
 const styles = createThemedStyles(() => ({
   flex: { flex: 1 }, safeArea: { flex: 1, backgroundColor: colors.paper }, content: { padding: spacing.lg, paddingBottom: spacing.xxl },
   summary: { padding: spacing.lg, flexDirection: 'row', alignItems: 'center', borderRadius: 6, backgroundColor: colors.sheet }, summaryIcon: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center', borderRadius: 26, backgroundColor: colors.lifeLight }, summaryCopy: { flex: 1, marginLeft: spacing.md }, summaryTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 18 }, summaryMeta: { marginTop: 5, color: colors.inkFaint, fontSize: 9 },
-  sectionTitle: { marginTop: spacing.lg, color: colors.ink, fontFamily: typography.display, fontSize: 24 }, primaryButton: { minHeight: 52, marginTop: spacing.lg, flexDirection: 'row', gap: spacing.sm, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.life }, primaryText: { color: colors.onLife, fontSize: 11, fontWeight: '700' }, lastExport: { marginTop: spacing.sm, color: colors.inkFaint, fontSize: 9, textAlign: 'center' }, rule: { height: StyleSheet.hairlineWidth, marginTop: spacing.xl, backgroundColor: colors.line }, secondaryButton: { minHeight: 52, marginTop: spacing.lg, flexDirection: 'row', gap: spacing.sm, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.life, borderRadius: 6 }, secondaryText: { color: colors.life, fontSize: 11, fontWeight: '700' }, notice: { marginTop: spacing.xl, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }, noticeText: { marginLeft: spacing.sm, color: colors.inkFaint, fontSize: 9 }, disabled: { opacity: 0.4 }, pressed: { opacity: 0.72, transform: [{ scale: 0.985 }] },
+  sectionTitle: { marginTop: spacing.lg, color: colors.ink, fontFamily: typography.display, fontSize: 24 }, primaryButton: { minHeight: 52, marginTop: spacing.lg, flexDirection: 'row', gap: spacing.sm, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.life }, primaryText: { color: colors.onLife, fontSize: 11, fontWeight: '700' }, lastExport: { marginTop: spacing.sm, color: colors.inkFaint, fontSize: 9, textAlign: 'center' }, backupList: { marginTop: spacing.md, paddingHorizontal: spacing.md, borderRadius: 6, backgroundColor: colors.sheet }, backupListTitle: { marginTop: spacing.md, color: colors.inkFaint, fontSize: typography.size.meta }, backupRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }, backupCopy: { flex: 1 }, backupName: { color: colors.ink, fontFamily: typography.mono, fontSize: typography.size.caption }, backupMeta: { marginTop: 2, color: colors.inkFaint, fontSize: typography.size.meta }, backupAction: { minWidth: 48, minHeight: 40, alignItems: 'center', justifyContent: 'center' }, backupActionText: { color: colors.life, fontSize: typography.size.caption, fontWeight: '700' }, backupDeleteText: { color: colors.danger }, rule: { height: StyleSheet.hairlineWidth, marginTop: spacing.xl, backgroundColor: colors.line }, secondaryButton: { minHeight: 52, marginTop: spacing.lg, flexDirection: 'row', gap: spacing.sm, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.life, borderRadius: 6 }, secondaryText: { color: colors.life, fontSize: 11, fontWeight: '700' }, notice: { marginTop: spacing.xl, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }, noticeText: { marginLeft: spacing.sm, color: colors.inkFaint, fontSize: 9 }, disabled: { opacity: 0.4 }, pressed: { opacity: 0.72, transform: [{ scale: 0.985 }] },
   importSheet: { maxHeight: '90%', paddingHorizontal: spacing.lg, backgroundColor: colors.paper }, importSheetContent: { paddingBottom: spacing.md }, sheetTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 22 }, sheetSubtitle: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 10, lineHeight: 18 },
   exportBeforeRestore: { minHeight: 44, marginTop: spacing.sm, alignItems: 'center', justifyContent: 'center' },
   exportBeforeRestoreText: { color: colors.inkSoft, fontSize: 10 },

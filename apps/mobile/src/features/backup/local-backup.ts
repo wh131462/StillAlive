@@ -13,10 +13,16 @@ import { unlockPasswordVaultKey, unlockPasswordVaultWithKey } from '../vault/pas
 import { parsePasswordVaultBytes, passwordVaultExists, readPasswordVaultBytes, readPasswordVaultEnvelope, replacePasswordVaultEnvelope } from '../vault/password-vault-storage';
 import { logPasswordVaultDiagnostic, passwordVaultErrorKind } from '../vault/password-vault-logging';
 import { writePersistentError, writePersistentLog } from '../../infrastructure/platform/persistent-log';
+import { nativeBackupArchive, toBase64 } from './native-backup-archive';
+import type { NativeArchiveEntry, NativeArchiveProgress } from './native-backup-archive';
+import { pruneBackupFiles } from './backup-files';
 
 const APP_VERSION = '0.1.0';
 const MEDIA_PATH_SCHEMA_VERSION = 8;
-const BACKUP_STREAM_CHUNK_BYTES = 256 * 1024;
+const BACKUP_STREAM_CHUNK_BYTES = 4 * 1024 * 1024;
+const BACKUP_PROGRESS_INTERVAL_MS = 120;
+const BACKUP_YIELD_INTERVAL_MS = 60;
+const BACKUP_ZIP_MAX_BYTES = 4 * 1024 * 1024 * 1024;
 const REQUIRED_SNAPSHOT_COLLECTIONS = ['checkIns', 'posts', 'drafts', 'people', 'media', 'postPersons', 'tagDefinitions', 'tagGroups', 'tagSystemSettings', 'personTags', 'personRelationshipNodes', 'personRelationships', 'albums', 'albumMedia', 'personBooks'] as const;
 const OPTIONAL_SNAPSHOT_COLLECTIONS = ['ledgerTransactions', 'personEvents', 'musicTracks', 'musicCollectionEntries', 'musicPlaylists', 'musicPlaylistEntries', 'bookLists', 'bookListEntries', 'books', 'bookExcerpts', 'readingNoteSources', 'memoryItems', 'memorySources', 'memoryRevisions'] as const;
 
@@ -24,6 +30,21 @@ export interface BackupArchive {
   uri: string;
   size: number;
   includesVault: boolean;
+}
+
+export type BackupExportPhase = 'collecting' | 'writing' | 'finalizing';
+
+export interface BackupExportProgress {
+  phase: BackupExportPhase;
+  bytesDone: number;
+  bytesTotal: number;
+  mediaDone: number;
+  mediaTotal: number;
+}
+
+export interface CreateBackupArchiveOptions {
+  onProgress?: (progress: BackupExportProgress) => void;
+  signal?: AbortSignal;
 }
 
 export interface ParsedBackup {
@@ -46,23 +67,30 @@ interface MaterializeBackupOptions {
   retainedMedia?: BackupSnapshot['media'];
 }
 
-export async function createBackupArchive(snapshot: BackupSnapshot): Promise<BackupArchive> {
+export async function createBackupArchive(snapshot: BackupSnapshot, options: CreateBackupArchiveOptions = {}): Promise<BackupArchive> {
+  const report = createExportProgressReporter(options.onProgress);
   writePersistentLog('INFO', 'backup.export.started', { posts: snapshot.posts.length, people: snapshot.people.length, media: snapshot.media.length, books: snapshot.books?.length ?? 0, musicTracks: snapshot.musicTracks?.length ?? 0 });
+  report({ phase: 'collecting', bytesDone: 0, bytesTotal: 0, mediaDone: 0, mediaTotal: snapshot.media.length }, true);
   const portableMedia: BackupSnapshot['media'] = [];
-  const mediaSources: Array<{ path: string; source: File }> = [];
+  const mediaSources: Array<{ path: string; source: File; size: number }> = [];
+  let mediaTotalBytes = 0;
 
   const albumByMedia = new Map((snapshot.albumMedia ?? []).map((relation) => [relation.mediaId, (snapshot.albums ?? []).find((album) => album.id === relation.albumId)]));
   for (const item of snapshot.media) {
     const source = new File(item.localPath);
     if (!source.exists) throw new Error(`本地媒体缺失：${item.id}`);
+    const size = source.size;
+    if (!Number.isSafeInteger(size) || size < 0) throw new Error(`本地媒体大小无效：${item.id}`);
     const album = albumByMedia.get(item.id);
     const path = album ? `${album.personId ? `people/${album.personId}` : 'self'}/albums/${album.id}/${item.id}${source.extension || '.bin'}` : `${item.kind === 'book' ? 'books' : item.kind === 'audio' ? 'music' : 'media'}/${item.id}${source.extension || '.bin'}`;
-    mediaSources.push({ path, source });
+    mediaSources.push({ path, source, size });
+    mediaTotalBytes += size;
     portableMedia.push({ ...item, localPath: path });
   }
+  if (mediaTotalBytes > BACKUP_ZIP_MAX_BYTES) throw new Error('导出内容超过 4 GB，当前备份格式无法打包');
 
   const portableSnapshot: BackupSnapshot = { ...snapshot, media: portableMedia };
-  const entries: Record<string, Uint8Array> = { 'data.json': strToU8(JSON.stringify(portableSnapshot, null, 2)) };
+  const entries: Record<string, Uint8Array> = { 'data.json': strToU8(JSON.stringify(portableSnapshot)) };
   let vaultEnvelope: Uint8Array | null = null;
   try {
     vaultEnvelope = await readPasswordVaultBytes();
@@ -87,14 +115,24 @@ export async function createBackupArchive(snapshot: BackupSnapshot): Promise<Bac
     entries[`markdown/${post.dayKey}_${post.id}.md`] = strToU8(`# ${post.dayKey}\n\n${locationLine}${portableMarkdown}\n${commentsMarkdown ? `\n## 评论\n\n${commentsMarkdown}\n` : ''}`);
   }
 
-  const files: BackupManifest['files'] = [];
-  for (const [path, bytes] of Object.entries(entries)) files.push({ path, checksum: await checksum(bytes) });
   const exportedAt = new Date().toISOString();
-  const output = new File(Paths.cache, `still-alive-${exportedAt.slice(0, 10)}.zip`);
+  const archiveName = `still-alive-${exportedAt.slice(0, 10)}.zip`;
+  // 先写 .tmp，成功后再落到正式文件名：取消或失败不会覆盖掉上一次成功的备份。
+  const output = new File(Paths.cache, `${archiveName}.tmp`);
   output.create({ overwrite: true });
-  let outputHandle: ReturnType<File['open']> | null = output.open(FileMode.WriteOnly);
+  let outputHandle: ReturnType<File['open']> | null = null;
   let archiveSize = 0;
   try {
+    if (nativeBackupArchive && mediaSources.length > 0) {
+      archiveSize = await writeNativeBackupArchive(nativeBackupArchive, { outputUri: output.uri, entries, mediaSources, exportedAt, report, signal: options.signal });
+      const archiveFile = await finalizeArchive(output, archiveName);
+      pruneBackupFiles();
+      writePersistentLog('INFO', 'backup.export.finished', { uri: archiveFile.uri, size: archiveSize, files: Object.keys(entries).length + mediaSources.length });
+      return { uri: archiveFile.uri, size: archiveSize, includesVault: vaultEnvelope !== null };
+    }
+    const files: BackupManifest['files'] = [];
+    for (const [path, bytes] of Object.entries(entries)) files.push({ path, checksum: await checksum(bytes) });
+    outputHandle = output.open(FileMode.WriteOnly);
     const archive = new Zip((error, bytes) => {
       if (error) throw error;
       if (bytes) {
@@ -103,13 +141,34 @@ export async function createBackupArchive(snapshot: BackupSnapshot): Promise<Bac
       }
     });
     for (const [path, bytes] of Object.entries(entries)) addBufferedZipEntry(archive, path, bytes, path !== 'vault.enc');
-    for (const { path, source } of mediaSources) files.push({ path, checksum: streamMediaZipEntry(archive, path, source) });
+    let bytesDone = 0;
+    let mediaDone = 0;
+    let lastYieldAt = Date.now();
+    const writingProgress = (): BackupExportProgress => ({ phase: 'writing', bytesDone, bytesTotal: mediaTotalBytes, mediaDone, mediaTotal: mediaSources.length });
+    report(writingProgress(), true);
+    for (const { path, source, size } of mediaSources) {
+      throwIfAborted(options.signal);
+      const mediaChecksum = await streamMediaZipEntry(archive, path, source, size, async (bytes) => {
+        bytesDone += bytes;
+        report(writingProgress());
+        if (Date.now() - lastYieldAt >= BACKUP_YIELD_INTERVAL_MS) {
+          lastYieldAt = Date.now();
+          await yieldToEventLoop();
+          throwIfAborted(options.signal);
+        }
+      });
+      files.push({ path, checksum: mediaChecksum });
+      mediaDone += 1;
+      report(writingProgress());
+    }
     const manifest: BackupManifest = { schemaVersion: BACKUP_SCHEMA_VERSION, exportedAt, appVersion: APP_VERSION, files };
     addBufferedZipEntry(archive, 'manifest.json', strToU8(JSON.stringify(manifest, null, 2)), true);
     archive.end();
-    removeStaleBackupArchives(output.name);
-    writePersistentLog('INFO', 'backup.export.finished', { uri: output.uri, size: archiveSize, files: files.length });
-    return { uri: output.uri, size: archiveSize, includesVault: vaultEnvelope !== null };
+    report({ phase: 'finalizing', bytesDone: mediaTotalBytes, bytesTotal: mediaTotalBytes, mediaDone: mediaSources.length, mediaTotal: mediaSources.length }, true);
+    const archiveFile = await finalizeArchive(output, archiveName);
+    pruneBackupFiles();
+    writePersistentLog('INFO', 'backup.export.finished', { uri: archiveFile.uri, size: archiveSize, files: files.length });
+    return { uri: archiveFile.uri, size: archiveSize, includesVault: vaultEnvelope !== null };
   } catch (cause) {
     writePersistentError('backup.export.failed', cause, { posts: snapshot.posts.length, people: snapshot.people.length, media: snapshot.media.length });
     try { outputHandle?.close(); } catch { /* preserve the export failure */ }
@@ -121,25 +180,13 @@ export async function createBackupArchive(snapshot: BackupSnapshot): Promise<Bac
   }
 }
 
-function removeStaleBackupArchives(keepName: string): void {
-  try {
-    for (const item of Paths.cache.list()) {
-      if (item instanceof File && item.name !== keepName && item.name.startsWith('still-alive-') && item.name.endsWith('.zip')) item.delete();
-    }
-  } catch {
-    // 清理旧导出包失败不影响本次导出。
-  }
-}
-
 function addBufferedZipEntry(archive: Zip, path: string, bytes: Uint8Array, compress: boolean): void {
   const entry = compress ? new ZipDeflate(path, { level: 6 }) : new ZipPassThrough(path);
   archive.add(entry);
   entry.push(bytes, true);
 }
 
-function streamMediaZipEntry(archive: Zip, path: string, source: File): string {
-  const size = source.size;
-  if (!Number.isSafeInteger(size) || size < 0) throw new Error(`本地媒体大小无效：${path}`);
+async function streamMediaZipEntry(archive: Zip, path: string, source: File, size: number, onChunk: (bytes: number) => Promise<void>): Promise<string> {
   const entry = new ZipPassThrough(path);
   archive.add(entry);
   const sourceHandle = source.open(FileMode.ReadOnly);
@@ -153,12 +200,86 @@ function streamMediaZipEntry(archive: Zip, path: string, source: File): string {
       offset += bytes.byteLength;
       digest.update(bytes);
       entry.push(bytes, offset === size);
+      await onChunk(bytes.byteLength);
     }
     return bytesToHex(digest.digest());
   } finally {
     digest.destroy();
     sourceHandle.close();
   }
+}
+
+async function writeNativeBackupArchive(
+  module: NonNullable<typeof nativeBackupArchive>,
+  params: {
+    outputUri: string;
+    entries: Record<string, Uint8Array>;
+    mediaSources: Array<{ path: string; source: File; size: number }>;
+    exportedAt: string;
+    report: (progress: BackupExportProgress, force?: boolean) => void;
+    signal?: AbortSignal;
+  },
+): Promise<number> {
+  if (params.signal?.aborted) throw new Error('导出已取消');
+  const dataEntries = Object.entries(params.entries);
+  const dataCount = dataEntries.length;
+  const mediaTotal = params.mediaSources.length;
+  const nativeEntries: NativeArchiveEntry[] = [
+    ...dataEntries.map(([path, bytes]) => ({ path, base64: toBase64(bytes), compress: path !== 'vault.enc' })),
+    ...params.mediaSources.map(({ path, source }) => ({ path, sourceUri: source.uri })),
+  ];
+  const cancelNative = () => { void module.cancelArchiveAsync().catch(() => undefined); };
+  params.signal?.addEventListener('abort', cancelNative);
+  const subscription = module.addListener('onArchiveProgress', (progress: NativeArchiveProgress) => {
+    params.report({
+      phase: 'writing',
+      bytesDone: progress.bytesDone,
+      bytesTotal: progress.bytesTotal,
+      mediaDone: Math.max(0, Math.min(mediaTotal, progress.filesDone - dataCount)),
+      mediaTotal,
+    });
+  });
+  try {
+    const result = await module.writeArchiveAsync({
+      outputUri: params.outputUri,
+      schemaVersion: BACKUP_SCHEMA_VERSION,
+      exportedAt: params.exportedAt,
+      appVersion: APP_VERSION,
+      entries: nativeEntries,
+    });
+    if (params.signal?.aborted) throw new Error('导出已取消');
+    params.report({ phase: 'finalizing', bytesDone: result.size, bytesTotal: result.size, mediaDone: mediaTotal, mediaTotal }, true);
+    return result.size;
+  } finally {
+    params.signal?.removeEventListener('abort', cancelNative);
+    subscription.remove();
+  }
+}
+
+function throwIfAborted(signal: AbortSignal | undefined): void {
+  if (signal?.aborted) throw new Error('导出已取消');
+}
+
+async function finalizeArchive(output: File, name: string): Promise<File> {
+  const destination = new File(Paths.cache, name);
+  if (destination.exists) destination.delete();
+  await output.move(destination);
+  return destination;
+}
+
+function createExportProgressReporter(onProgress: ((progress: BackupExportProgress) => void) | undefined): (progress: BackupExportProgress, force?: boolean) => void {
+  let lastReportAt = 0;
+  return (progress, force = false) => {
+    if (!onProgress) return;
+    const now = Date.now();
+    if (!force && now - lastReportAt < BACKUP_PROGRESS_INTERVAL_MS) return;
+    lastReportAt = now;
+    onProgress(progress);
+  };
+}
+
+function yieldToEventLoop(): Promise<void> {
+  return new Promise((resolve) => { setTimeout(resolve, 0); });
 }
 
 export async function parseBackupArchive(uri: string): Promise<ParsedBackup> {
