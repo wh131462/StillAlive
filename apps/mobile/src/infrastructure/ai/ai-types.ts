@@ -8,7 +8,7 @@ export function parseAiReasoningEffort(value: unknown): AiReasoningEffort {
   return typeof value === 'string' && (AI_REASONING_EFFORTS as readonly string[]).includes(value) ? value as AiReasoningEffort : 'off';
 }
 
-export const AI_CONTEXT_TIERS = ['auto', 'small', 'medium', 'large'] as const;
+export const AI_CONTEXT_TIERS = ['auto', 'small', 'medium', 'large', 'xlarge'] as const;
 
 /** 上下文档位：auto 按模型名判断，其余为手动覆盖。 */
 export type AiContextTier = (typeof AI_CONTEXT_TIERS)[number];
@@ -59,6 +59,10 @@ export interface AiProviderProfile {
 export interface AiModelOption {
   id: string;
   label: string;
+  /** 服务商 /models 声明的上下文窗口（token）；没有声明就不猜。 */
+  contextWindow?: number;
+  /** 服务商声明的单次最大输出 token；没有声明就不猜。 */
+  maxOutputTokens?: number;
 }
 
 export interface AiMessage {
@@ -115,6 +119,7 @@ export const AI_USAGE_TASK_IDS = [
   'connection.probe',
   'chat',
   'chat.answer',
+  'chat.compact',
   'editor.polish',
   'editor.continue',
   'editor.title',
@@ -169,6 +174,8 @@ export interface AiChatMessage {
   question: string;
   failed: boolean;
   memoryCount: number;
+  /** 这次回答实际带入的输入 token；服务商不返回用量时为 null。 */
+  inputTokens?: number | null;
   sources: AiConversationSource[];
   createdAt: string;
 }
@@ -179,6 +186,10 @@ export interface AiConversation {
   createdAt: string;
   updatedAt: string;
   messageCount: number;
+  /** 更早对话压缩出的摘要；没有压缩过时为 null。 */
+  summary: string | null;
+  /** 摘要覆盖到的最后一条消息 id；用它把已经压缩过的消息排除在历史之外。 */
+  summaryCoversId: string | null;
 }
 
 export class AiRequestError extends Error {

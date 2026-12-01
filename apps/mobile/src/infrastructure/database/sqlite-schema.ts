@@ -858,6 +858,15 @@ export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
     ALTER TABLE ai_provider_profiles ADD COLUMN context_tier TEXT;
     PRAGMA user_version = 45;
   `);
+  if (currentVersion < 46) await db.execAsync(`
+    ALTER TABLE ai_chat_messages ADD COLUMN input_tokens INTEGER;
+    PRAGMA user_version = 46;
+  `);
+  if (currentVersion < 47) await db.execAsync(`
+    ALTER TABLE ai_conversations ADD COLUMN summary TEXT;
+    ALTER TABLE ai_conversations ADD COLUMN summary_covers_id TEXT;
+    PRAGMA user_version = 47;
+  `);
   const finalResult = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
   writePersistentLog('INFO', 'database.migration.version.completed', { fromVersion: currentVersion, toVersion: finalResult?.user_version ?? currentVersion });
 }

@@ -1290,8 +1290,8 @@ export class SQLiteStillAliveRepository implements StillAliveRepository {
 
   async updateAiConversation(conversation: AiConversation): Promise<void> {
     await this.enqueueWrite(() => this.db.runAsync(
-      'UPDATE ai_conversations SET title = ?, updated_at = ?, message_count = ? WHERE id = ?',
-      conversation.title, conversation.updatedAt, conversation.messageCount, conversation.id,
+      'UPDATE ai_conversations SET title = ?, updated_at = ?, message_count = ?, summary = ?, summary_covers_id = ? WHERE id = ?',
+      conversation.title, conversation.updatedAt, conversation.messageCount, conversation.summary, conversation.summaryCoversId, conversation.id,
     ));
   }
 
@@ -1309,12 +1309,12 @@ export class SQLiteStillAliveRepository implements StillAliveRepository {
 
   async saveAiChatMessage(message: AiChatMessage): Promise<void> {
     await this.enqueueWrite(() => this.db.runAsync(
-      `INSERT INTO ai_chat_messages (id, conversation_id, role, text, question, failed, memory_count, sources_json, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO ai_chat_messages (id, conversation_id, role, text, question, failed, memory_count, input_tokens, sources_json, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET role = excluded.role, text = excluded.text, question = excluded.question,
-         failed = excluded.failed, memory_count = excluded.memory_count, sources_json = excluded.sources_json`,
+         failed = excluded.failed, memory_count = excluded.memory_count, input_tokens = excluded.input_tokens, sources_json = excluded.sources_json`,
       message.id, message.conversationId, message.role, message.text, message.question,
-      message.failed ? 1 : 0, message.memoryCount, JSON.stringify(message.sources), message.createdAt,
+      message.failed ? 1 : 0, message.memoryCount, message.inputTokens ?? null, JSON.stringify(message.sources), message.createdAt,
     ));
   }
 
@@ -1745,6 +1745,8 @@ function mapAiConversation(row: AiConversationRow): AiConversation {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     messageCount: row.message_count,
+    summary: row.summary,
+    summaryCoversId: row.summary_covers_id,
   };
 }
 
@@ -1757,6 +1759,7 @@ function mapAiChatMessage(row: AiChatMessageRow): AiChatMessage {
     question: row.question,
     failed: row.failed === 1,
     memoryCount: row.memory_count,
+    inputTokens: row.input_tokens,
     sources: parseAiConversationSources(row.sources_json),
     createdAt: row.created_at,
   };

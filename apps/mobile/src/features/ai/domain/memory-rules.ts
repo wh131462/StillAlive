@@ -1,5 +1,5 @@
 import type { MemoryItem, MemoryKind, MemoryOrigin, MemorySourceRef, MemorySubject } from './knowledge-types';
-import { createLocalEntityId, hashText, jaccardSimilarity } from './knowledge-types';
+import { createLocalEntityId, estimateTokens, hashText, jaccardSimilarity } from './knowledge-types';
 
 export interface MemoryDraft {
   content: string;
@@ -138,16 +138,31 @@ export function scoreMemories(input: {
     .sort((left, right) => right.score - left.score);
 }
 
-export function selectCoreMemories(memories: MemoryItem[]): MemoryItem[] {
+export function selectCoreMemories(memories: MemoryItem[], tokenBudget: number): MemoryItem[] {
   const candidates = memories.filter((item) => item.status === 'active' && item.validTo === null && item.kind !== 'episodic');
   const selected: MemoryItem[] = [];
-  let chars = 0;
+  let tokens = 0;
   for (const item of candidates.sort((left, right) => right.importance - left.importance || (right.lastUsedAt ?? '').localeCompare(left.lastUsedAt ?? ''))) {
-    if (chars + item.content.length > 1200) continue;
+    const cost = estimateTokens(item.content);
+    if (tokens + cost > tokenBudget) continue;
     selected.push(item);
-    chars += item.content.length;
+    tokens += cost;
   }
   return selected;
+}
+
+/** 按相关性把召回记忆装进剩余预算；装不下的直接丢掉，不做截断。 */
+export function packRecalledMemories(hits: MemoryHit[], tokenBudget: number): MemoryHit[] {
+  if (tokenBudget <= 0) return [];
+  const packed: MemoryHit[] = [];
+  let tokens = 0;
+  for (const hit of hits) {
+    const cost = estimateTokens(hit.item.content);
+    if (tokens + cost > tokenBudget) continue;
+    packed.push(hit);
+    tokens += cost;
+  }
+  return packed;
 }
 
 export function formatMemoriesForPrompt(memories: MemoryHit[]): string {

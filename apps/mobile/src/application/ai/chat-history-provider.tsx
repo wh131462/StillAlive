@@ -16,6 +16,7 @@ export interface ChatHistoryContextValue {
   append(message: AiChatMessage): Promise<void>;
   update(message: AiChatMessage): Promise<void>;
   rename(conversationId: string, title: string): Promise<void>;
+  setSummary(conversationId: string, summary: string, coversId: string): Promise<void>;
   remove(conversationId: string): Promise<void>;
   clearAll(): Promise<void>;
 }
@@ -76,7 +77,7 @@ export function ChatHistoryProvider({ children }: PropsWithChildren) {
 
   const start = useCallback(async (question: string): Promise<AiConversation> => {
     const now = new Date().toISOString();
-    const conversation: AiConversation = { id: createChatId('ai_conversation'), title: chatConversationTitle(question), createdAt: now, updatedAt: now, messageCount: 0 };
+    const conversation: AiConversation = { id: createChatId('ai_conversation'), title: chatConversationTitle(question), createdAt: now, updatedAt: now, messageCount: 0, summary: null, summaryCoversId: null };
     await repository.createAiConversation(conversation);
     replaceConversations([conversation, ...conversationsRef.current]);
     setActiveId(conversation.id);
@@ -110,6 +111,15 @@ export function ChatHistoryProvider({ children }: PropsWithChildren) {
     const trimmed = title.trim();
     if (!conversation || !trimmed) return;
     const next: AiConversation = { ...conversation, title: trimmed, updatedAt: conversation.updatedAt };
+    await repository.updateAiConversation(next);
+    replaceConversations(conversationsRef.current.map((item) => item.id === conversationId ? next : item));
+  }, [repository, replaceConversations]);
+
+  const setSummary = useCallback(async (conversationId: string, summary: string, coversId: string): Promise<void> => {
+    const conversation = conversationsRef.current.find((item) => item.id === conversationId);
+    if (!conversation) return;
+    // 压缩是记账动作，不算用户活动，updatedAt 保持原值。
+    const next: AiConversation = { ...conversation, summary, summaryCoversId: coversId };
     await repository.updateAiConversation(next);
     replaceConversations(conversationsRef.current.map((item) => item.id === conversationId ? next : item));
   }, [repository, replaceConversations]);
@@ -151,9 +161,10 @@ export function ChatHistoryProvider({ children }: PropsWithChildren) {
     append,
     update,
     rename,
+    setSummary,
     remove,
     clearAll,
-  }), [activeConversation, append, clearAll, conversations, loaded, messages, open, refresh, remove, rename, start]);
+  }), [activeConversation, append, clearAll, conversations, loaded, messages, open, refresh, remove, rename, setSummary, start]);
 
   return <ChatHistoryContext.Provider value={value}>{children}</ChatHistoryContext.Provider>;
 }

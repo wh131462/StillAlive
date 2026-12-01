@@ -10,11 +10,11 @@ import { birthdayFromDateString } from '../../features/people/person-profile';
 import { buildQueryTerms, packKnowledgeHits, routeForKnowledgeSource, scoreChunks } from '../../features/ai/domain/retrieval';
 import { routeStructuredQueries, resolveStructuredQueries } from '../../features/ai/domain/intent-resolvers';
 import type { CombinedStructuredResult } from '../../features/ai/domain/intent-resolvers';
-import { createMemoryRevisionJson, normalizeMemoryEvidence, planMemoryWrite, scoreMemories, selectCoreMemories } from '../../features/ai/domain/memory-rules';
+import { createMemoryRevisionJson, normalizeMemoryEvidence, packRecalledMemories, planMemoryWrite, scoreMemories, selectCoreMemories } from '../../features/ai/domain/memory-rules';
 import type { MemoryHit } from '../../features/ai/domain/memory-rules';
 import { buildChatAnswerMessages, buildMemoryExtractMessages, buildMemoryVerifyMessages, parseMemoryExtractionResponse, parseMemoryVerificationResponse } from '../ai/ai-tasks';
 import type { ChatPromptInput } from '../ai/ai-tasks';
-import { createLocalEntityId, hashText } from '../../features/ai/domain/knowledge-types';
+import { createLocalEntityId, estimateTokens, hashText } from '../../features/ai/domain/knowledge-types';
 import type {
   KnowledgeDataInput,
   KnowledgeHit,
@@ -26,7 +26,7 @@ import type {
   MemorySubject,
 } from '../../features/ai/domain/knowledge-types';
 import { writePersistentError } from '../../infrastructure/platform/persistent-log';
-import { resolveContextBudget } from '../../features/ai/domain/context-budget';
+import { CORE_MEMORY_SHARE, profileContextBudget } from '../../features/ai/domain/context-budget';
 
 export interface KnowledgeSearchResult {
   hits: KnowledgeHit[];
@@ -203,13 +203,18 @@ export function KnowledgeProvider({ children }: PropsWithChildren) {
 
   const recallMemories = useCallback(async (question: string, subject?: MemorySubject) => {
     if (!memoryEnabled) return { core: [], recalled: [] };
+    const { memoryTokens } = profileContextBudget(ai.defaultProvider);
     const items = await repository.listMemoryItems();
     const active = items.filter((item) => item.status === 'active' && item.validTo === null);
-    const core = selectCoreMemories(active);
+    const core = selectCoreMemories(active, Math.round(memoryTokens * CORE_MEMORY_SHARE));
     const coreIds = new Set(core.map((item) => item.id));
-    const recalled = scoreMemories({ memories: active.filter((item) => !coreIds.has(item.id)), question, subject }).slice(0, 8);
+    const coreTokens = core.reduce((sum, item) => sum + estimateTokens(item.content), 0);
+    const recalled = packRecalledMemories(
+      scoreMemories({ memories: active.filter((item) => !coreIds.has(item.id)), question, subject }),
+      Math.max(0, memoryTokens - coreTokens),
+    );
     return { core, recalled };
-  }, [memoryEnabled, repository]);
+  }, [ai.defaultProvider?.contextTier, ai.defaultProvider?.modelId, ai.defaultProvider?.modelsJson, memoryEnabled, repository]);
 
   const writeMemoryPlan = useCallback(async (draft: { content: string; kind: MemoryKind; subject: MemorySubject; origin: MemoryItem['origin']; confidence?: number; importance?: 1 | 2 | 3; sources: MemorySourceRef[]; extractionBatchId?: string }) => {
     const existing = await repository.listMemoryItems();
@@ -389,7 +394,7 @@ export function KnowledgeProvider({ children }: PropsWithChildren) {
 
   const buildChatMessages = useCallback(async (input: { question: string; history: ChatPromptInput['history']; scopeLabel?: string; pinnedContext?: string; now?: Date }): Promise<{ messages: ReturnType<typeof buildChatAnswerMessages>; result: KnowledgeSearchResult; coreMemories: MemoryItem[]; recalledMemories: MemoryHit[] }> => {
     const now = input.now ?? new Date();
-    const budget = resolveContextBudget({ modelId: ai.defaultProvider?.modelId ?? '', tier: ai.defaultProvider?.contextTier ?? 'auto' });
+    const budget = profileContextBudget(ai.defaultProvider);
     const result = await search({ text: input.question, tokenBudget: budget.recordTokens, limit: budget.recordLimit, now: now.toISOString() });
     const { core, recalled } = await recallMemories(input.question);
     const messages = buildChatAnswerMessages({
@@ -405,7 +410,7 @@ export function KnowledgeProvider({ children }: PropsWithChildren) {
       now,
     });
     return { messages, result, coreMemories: core, recalledMemories: recalled };
-  }, [ai.defaultProvider?.contextTier, ai.defaultProvider?.modelId, recallMemories, search]);
+  }, [ai.defaultProvider?.contextTier, ai.defaultProvider?.modelId, ai.defaultProvider?.modelsJson, recallMemories, search]);
 
   const value = useMemo<KnowledgeContextValue>(() => ({
     knowledgeEnabled,

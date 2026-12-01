@@ -16,7 +16,8 @@ import type {
   AiUsageRecord,
   AiUsageTaskId,
 } from '../../infrastructure/ai/ai-types';
-import { resolveContextBudget, resolveMaxOutputTokens } from '../../features/ai/domain/context-budget';
+import { clampOutputTokens, profileContextBudget, profileDeclaredOutputTokens, resolveMaxOutputTokens } from '../../features/ai/domain/context-budget';
+import { serializeAiModelOptions } from '../../infrastructure/ai/ai-model-catalog';
 import { AiRequestError } from '../../infrastructure/ai/ai-types';
 import { createAiProviderId, deleteAiKey, readAiKey, saveAiKey } from '../../infrastructure/ai/ai-key-store';
 import { normalizeHttpsBaseUrl } from '../../infrastructure/ai/ai-http';
@@ -245,12 +246,20 @@ export function AiProvider({ children }: PropsWithChildren) {
     if (!profile) throw new AiRequestError('invalid_config', '找不到这个服务商');
     const key = await readAiKey(providerId);
     if (!key) throw new AiRequestError('auth_failed', '这个服务商没有保存 API Key，请重新填写');
-    return adapterForProvider(profile).listModels(profile, key);
-  }, [repository]);
+    const models = await adapterForProvider(profile).listModels(profile, key);
+    // 清单里的窗口与输出上限是 auto 档位的唯一依据，取到就缓存下来；取不到时不覆盖旧值。
+    const modelsJson = serializeAiModelOptions(models);
+    if (modelsJson !== profile.modelsJson) {
+      await repository.saveAiProvider({ ...profile, modelsJson, updatedAt: new Date().toISOString() });
+      await refresh();
+    }
+    return models;
+  }, [refresh, repository]);
 
   const chat = useCallback(async (messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>, options?: AiChatOptions): Promise<AiChatResult> => {
     const { profile, key } = await requireProvider(options?.providerId);
-    const contextBudget = resolveContextBudget({ modelId: profile.modelId, tier: profile.contextTier });
+    const contextBudget = profileContextBudget(profile);
+    const declaredOutputTokens = profileDeclaredOutputTokens(profile);
     const reasoning = (options?.reasoningEffort ?? profile.reasoningEffort) !== 'off';
     const startedAt = Date.now();
     const baseUsage = {
@@ -271,7 +280,9 @@ export function AiProvider({ children }: PropsWithChildren) {
         profile,
         key,
         messages,
-        maxOutputTokens: options?.maxOutputTokens === undefined ? undefined : resolveMaxOutputTokens(options.maxOutputTokens, contextBudget, reasoning),
+        maxOutputTokens: options?.maxOutputTokens === undefined
+          ? undefined
+          : clampOutputTokens(resolveMaxOutputTokens(options.maxOutputTokens, contextBudget, reasoning), declaredOutputTokens),
         temperature: options?.temperature,
         reasoningEffort: options?.reasoningEffort ?? profile.reasoningEffort,
         signal: options?.signal,

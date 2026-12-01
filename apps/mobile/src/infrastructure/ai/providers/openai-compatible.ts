@@ -16,8 +16,28 @@ interface OpenAiChatResponse {
   };
 }
 
+interface OpenAiModelEntry {
+  id?: unknown;
+  name?: unknown;
+  /** OpenRouter 等网关的写法。 */
+  context_length?: unknown;
+  /** DeepSeek 等厂商的写法。 */
+  context_window?: unknown;
+  max_completion_tokens?: unknown;
+  max_output_tokens?: unknown;
+  top_provider?: { context_length?: unknown; max_completion_tokens?: unknown };
+}
+
 interface OpenAiModelsResponse {
-  data?: Array<{ id?: unknown; name?: unknown }>;
+  data?: OpenAiModelEntry[];
+}
+
+/** 取第一个可用的正整数声明；各家字段名不同，缺的跳过。 */
+function declaredLimit(...values: unknown[]): number | undefined {
+  for (const value of values) {
+    if (typeof value === 'number' && Number.isSafeInteger(value) && value > 0) return value;
+  }
+  return undefined;
 }
 
 export function resolveOpenAiCompatibleEndpoints(profile: AiProviderProfile): OpenAiCompatibleEndpoints {
@@ -40,7 +60,17 @@ export async function listOpenAiCompatibleModels(
     providerLabel: profile.label,
   });
   const items = Array.isArray(payload.data) ? payload.data : [];
-  return items.flatMap((item) => typeof item.id === 'string' && item.id ? [{ id: item.id, label: typeof item.name === 'string' && item.name ? item.name : item.id }] : []);
+  return items.flatMap((item) => {
+    if (typeof item.id !== 'string' || !item.id) return [];
+    const contextWindow = declaredLimit(item.context_length, item.context_window, item.top_provider?.context_length);
+    const maxOutputTokens = declaredLimit(item.max_completion_tokens, item.top_provider?.max_completion_tokens, item.max_output_tokens);
+    return [{
+      id: item.id,
+      label: typeof item.name === 'string' && item.name ? item.name : item.id,
+      ...(contextWindow === undefined ? {} : { contextWindow }),
+      ...(maxOutputTokens === undefined ? {} : { maxOutputTokens }),
+    }];
+  });
 }
 
 export async function chatWithOpenAiCompatible(

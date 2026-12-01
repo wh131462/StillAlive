@@ -11,11 +11,14 @@ import { createChatId, useChatHistory } from '../../application/ai/chat-history-
 import { useKnowledge } from '../../application/knowledge/knowledge-provider';
 import { useAppState } from '../../application/state/app-state';
 import type { KnowledgeHit } from '../../features/ai/domain/knowledge-types';
-import type { AiChatMessage, AiConversationSource, AiMessage, AiReasoningEffort } from '../../infrastructure/ai/ai-types';
+import type { AiChatMessage, AiConversation, AiConversationSource, AiMessage, AiReasoningEffort } from '../../infrastructure/ai/ai-types';
 import { AI_REASONING_EFFORTS, isAiRequestError } from '../../infrastructure/ai/ai-types';
-import { AI_REASONING_EFFORT_HINTS, AI_REASONING_EFFORT_LABELS, aiErrorMessage, formatRelativeTime, isOutputTruncated } from '../ai/ai-copy';
+import { AI_REASONING_EFFORT_HINTS, AI_REASONING_EFFORT_LABELS, aiErrorMessage, formatRelativeTime, formatTokens, isOutputTruncated } from '../ai/ai-copy';
 import { parseActionProposals, prepareAction } from '../../features/ai/domain/app-actions';
-import { resolveContextBudget } from '../../features/ai/domain/context-budget';
+import { packHistory, profileContextBudget } from '../../features/ai/domain/context-budget';
+import { buildCompactionMessages, normalizeSummary, planCompaction, summaryHistoryMessage, SUMMARY_MAX_TOKENS } from '../../features/ai/domain/history-compaction';
+import type { CompactionPlan } from '../../features/ai/domain/history-compaction';
+import { estimateTokens } from '../../features/ai/domain/knowledge-types';
 import type { PreparedAiAction } from '../../features/ai/domain/app-actions';
 import { personDisplayName } from '../people/person-profile';
 import type { LedgerTransaction } from '@still-alive/types';
@@ -27,7 +30,6 @@ import { feedback } from '../../shared/feedback';
 import { createThemedStyles, editorTheme } from '../../shared/theme/app-theme';
 
 const SUGGESTIONS = ['我最常和谁见面？', '今年花了多少？', '我最近在听什么？', '下个月谁过生日？'];
-const MAX_HISTORY_TURNS = 6;
 
 interface FailureState {
   question: string;
@@ -57,7 +59,7 @@ function structuredFactRoute(fact: { label: string; source: { kind: string; id: 
   return '';
 }
 
-function createMessage(input: Pick<AiChatMessage, 'conversationId' | 'role' | 'text' | 'question'> & Partial<Pick<AiChatMessage, 'failed' | 'memoryCount' | 'sources'>>): AiChatMessage {
+function createMessage(input: Pick<AiChatMessage, 'conversationId' | 'role' | 'text' | 'question'> & Partial<Pick<AiChatMessage, 'failed' | 'memoryCount' | 'inputTokens' | 'sources'>>): AiChatMessage {
   return {
     id: createChatId('ai_message'),
     conversationId: input.conversationId,
@@ -66,9 +68,15 @@ function createMessage(input: Pick<AiChatMessage, 'conversationId' | 'role' | 't
     question: input.question,
     failed: input.failed ?? false,
     memoryCount: input.memoryCount ?? 0,
+    inputTokens: input.inputTokens ?? null,
     sources: input.sources ?? [],
     createdAt: new Date().toISOString(),
   };
+}
+
+/** 发回模型时只用可见正文，操作提案代码块不重复送回。 */
+function toHistoryMessage(message: AiChatMessage): AiMessage {
+  return { role: message.role, content: parseActionProposals(message.text).visibleText };
 }
 
 /** 只展示回答里真正引用到的来源；模型没写编号时最多退回展示前 8 条检索来源。 */
@@ -116,7 +124,7 @@ export default function AiChatScreen() {
   const defaultEffort: AiReasoningEffort = effortProvider?.reasoningEffort ?? 'off';
   const activeEffort: AiReasoningEffort = effortOverride ?? defaultEffort;
   const effortActive = activeEffort !== 'off';
-  const pinnedChars = resolveContextBudget({ modelId: effortProvider?.modelId ?? '', tier: effortProvider?.contextTier ?? 'auto' }).pinnedChars;
+  const pinnedChars = profileContextBudget(effortProvider).pinnedChars;
 
   const pinnedContext = useMemo(() => {
     if (!params.postId) return undefined;
@@ -140,6 +148,52 @@ export default function AiChatScreen() {
     requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
   }, []);
 
+  /** 把装不下的旧对话压成摘要存回会话；失败就返回 null，让本次请求按未压缩的历史继续。 */
+  const runCompaction = useCallback(async (conversationId: string, plan: CompactionPlan, previousSummary: string | null): Promise<string | null> => {
+    let summary = previousSummary;
+    let coversId: string | null = null;
+    for (const step of plan.steps) {
+      const result = await ai.chat(buildCompactionMessages({ previousSummary: summary, messages: step.messages }), {
+        taskId: 'chat.compact',
+        maxOutputTokens: SUMMARY_MAX_TOKENS,
+        temperature: 0.2,
+        reasoningEffort: 'off',
+      });
+      const next = normalizeSummary(result.text);
+      if (!next) return null;
+      summary = next;
+      coversId = step.throughId;
+    }
+    if (!summary || !coversId) return null;
+    await chat.setSummary(conversationId, summary, coversId);
+    return summary;
+  }, [ai, chat]);
+
+  /**
+   * 组织本次请求的对话历史：先按预算装最近的消息，装不下的旧消息够多时压成摘要，
+   * 再把摘要放在历史最前面。已经压缩过的消息由 summaryCoversId 排除。
+   */
+  const buildHistory = useCallback(async (source: AiChatMessage[], conversation: AiConversation | null): Promise<AiMessage[]> => {
+    const budget = profileContextBudget(ai.defaultProvider);
+    const usable = source.filter((message) => !message.failed);
+    const coveredIndex = conversation?.summaryCoversId ? usable.findIndex((message) => message.id === conversation.summaryCoversId) : -1;
+    const live = coveredIndex >= 0 ? usable.slice(coveredIndex + 1) : usable;
+    const mapped = live.map(toHistoryMessage);
+    let summary = conversation?.summary ?? null;
+    const summaryTokens = summary ? estimateTokens(summary) + 4 : 0;
+    const packed = packHistory(mapped, Math.max(0, budget.historyTokens - summaryTokens));
+    const droppedCount = mapped.length - packed.length;
+    if (conversation && droppedCount > 0) {
+      const dropped = live.slice(0, droppedCount).map((message) => ({ id: message.id, message: toHistoryMessage(message) }));
+      const plan = planCompaction({ dropped, historyTokens: budget.historyTokens });
+      if (plan) {
+        const compacted = await runCompaction(conversation.id, plan, summary).catch(() => null);
+        if (compacted) summary = compacted;
+      }
+    }
+    return summary ? [summaryHistoryMessage(summary), ...packed] : packed;
+  }, [ai.defaultProvider?.contextTier, ai.defaultProvider?.modelId, ai.defaultProvider?.modelsJson, runCompaction]);
+
   const send = useCallback(async (question: string, options?: { saveQuestion?: boolean; fresh?: boolean }) => {
     const trimmed = question.trim();
     if (!trimmed || thinking) return;
@@ -148,9 +202,6 @@ export default function AiChatScreen() {
       return;
     }
     const reuseConversation = !options?.fresh && Boolean(chat.activeConversation);
-    const history: AiMessage[] = reuseConversation
-      ? chat.messages.filter((message) => !message.failed).slice(-MAX_HISTORY_TURNS).map((message) => ({ role: message.role, content: parseActionProposals(message.text).visibleText }))
-      : [];
     setFailure(null);
     setInput('');
     setThinking(true);
@@ -161,6 +212,7 @@ export default function AiChatScreen() {
       const conversation = options?.fresh || !chat.activeConversation ? await chat.start(trimmed) : chat.activeConversation;
       if (options?.saveQuestion !== false) await chat.append(createMessage({ conversationId: conversation.id, role: 'user', text: trimmed, question: trimmed }));
       scrollToEnd();
+      const history = reuseConversation ? await buildHistory(chat.messages, conversation) : [];
       const { messages: promptMessages, result, coreMemories, recalledMemories } = await knowledge.buildChatMessages({ question: trimmed, history, now: new Date(), ...(pinnedContext ? { pinnedContext } : {}) });
       const answer = await ai.chat(promptMessages, { taskId: 'chat.answer', maxOutputTokens: 1200, temperature: 0.65, ...(supportsReasoningEffort ? { reasoningEffort: activeEffort } : {}), signal: controller.signal });
       if (isOutputTruncated(answer.finishReason)) feedback.notice('回答被输出上限截断，可能没写完');
@@ -174,7 +226,7 @@ export default function AiChatScreen() {
         origin: fact.source?.kind === 'person' ? 'people' : 'me',
       }));
       const sources = [...structuredSources, ...result.hits.map(toSource)];
-      await chat.append(createMessage({ conversationId: conversation.id, role: 'assistant', text: answer.text.trim(), question: trimmed, memoryCount, sources }));
+      await chat.append(createMessage({ conversationId: conversation.id, role: 'assistant', text: answer.text.trim(), question: trimmed, memoryCount, inputTokens: answer.usage.inputTokens, sources }));
       scrollToEnd();
       void knowledge.markMemoriesUsed([...coreMemories.map((item) => item.id), ...recalledMemories.map((hit) => hit.item.id)]).catch(() => undefined);
       if (knowledge.autoExtract && knowledge.memoryEnabled && !extractingMemoryRef.current) {
@@ -191,17 +243,13 @@ export default function AiChatScreen() {
       setThinking(false);
       abortRef.current = null;
     }
-  }, [activeEffort, ai, chat, knowledge, pinnedContext, scrollToEnd, supportsReasoningEffort, thinking]);
+  }, [activeEffort, ai, buildHistory, chat, knowledge, pinnedContext, scrollToEnd, supportsReasoningEffort, thinking]);
 
   const regenerate = useCallback(async (message: AiChatMessage) => {
     const question = message.question.trim();
     if (thinking || !ai.enabled || !question) return;
     const index = chat.messages.findIndex((item) => item.id === message.id);
-    const history: AiMessage[] = chat.messages
-      .slice(0, index < 0 ? 0 : index)
-      .filter((item) => !item.failed)
-      .slice(-MAX_HISTORY_TURNS)
-      .map((item) => ({ role: item.role, content: parseActionProposals(item.text).visibleText }));
+    const before = chat.messages.slice(0, index < 0 ? 0 : index);
     setFailure(null);
     setThinking(true);
     setPendingMemoryBatch(null);
@@ -209,6 +257,7 @@ export default function AiChatScreen() {
     const controller = new AbortController();
     abortRef.current = controller;
     try {
+      const history = chat.activeConversation ? await buildHistory(before, chat.activeConversation) : [];
       const { messages: promptMessages, result, coreMemories, recalledMemories } = await knowledge.buildChatMessages({ question, history, now: new Date(), ...(pinnedContext ? { pinnedContext } : {}) });
       const answer = await ai.chat(promptMessages, { taskId: 'chat.answer', maxOutputTokens: 1200, temperature: 0.65, ...(supportsReasoningEffort ? { reasoningEffort: activeEffort } : {}), signal: controller.signal });
       if (isOutputTruncated(answer.finishReason)) feedback.notice('回答被输出上限截断，可能没写完');
@@ -222,7 +271,7 @@ export default function AiChatScreen() {
         origin: fact.source?.kind === 'person' ? 'people' : 'me',
       }));
       const sources = [...structuredSources, ...result.hits.map(toSource)];
-      await chat.update({ ...message, text: answer.text.trim(), question, failed: false, memoryCount, sources });
+      await chat.update({ ...message, text: answer.text.trim(), question, failed: false, memoryCount, inputTokens: answer.usage.inputTokens, sources });
       scrollToEnd();
       void knowledge.markMemoriesUsed([...coreMemories.map((item) => item.id), ...recalledMemories.map((hit) => hit.item.id)]).catch(() => undefined);
     } catch (cause) {
@@ -232,7 +281,7 @@ export default function AiChatScreen() {
       setThinking(false);
       abortRef.current = null;
     }
-  }, [activeEffort, ai, chat, knowledge, pinnedContext, scrollToEnd, supportsReasoningEffort, thinking]);
+  }, [activeEffort, ai, buildHistory, chat, knowledge, pinnedContext, scrollToEnd, supportsReasoningEffort, thinking]);
 
   useEffect(() => {
     if (params.auto !== '1' || autoStartedRef.current || !ai.enabled || !chat.loaded) return;
@@ -410,6 +459,7 @@ export default function AiChatScreen() {
               {canRegenerate ? <Pressable accessibilityLabel="重新生成回答" accessibilityRole="button" hitSlop={10} onPress={() => void regenerate(message)} style={({ pressed }) => [styles.iconAction, pressed && styles.pressed]}><SymbolView name={{ android: 'refresh', ios: 'arrow.clockwise', web: 'refresh' }} size={16} tintColor={colors.inkFaint} type="hierarchical" /></Pressable> : null}
               <Pressable accessibilityLabel="复制回答" accessibilityRole="button" hitSlop={10} onPress={() => { void Clipboard.setStringAsync(parsed.visibleText); feedback.notice('已复制'); }} style={({ pressed }) => [styles.iconAction, pressed && styles.pressed]}><SymbolView name={{ android: 'content_copy', ios: 'doc.on.doc', web: 'content_copy' }} size={16} tintColor={colors.inkFaint} type="hierarchical" /></Pressable>
               {message.memoryCount > 0 ? <Pressable accessibilityRole="button" onPress={() => router.push('/ai-memory' as RelativePathString)} style={({ pressed }) => [styles.memoryAction, pressed && styles.pressed]}><Text style={styles.memoryActionText}>{message.memoryCount} 条记忆</Text></Pressable> : null}
+              {message.inputTokens ? <Text style={styles.tokenText}>带入 {formatTokens(message.inputTokens)} token</Text> : null}
             </View>
           </View>;
           })())}
@@ -490,7 +540,7 @@ export default function AiChatScreen() {
         {!chat.conversations.length ? <Text style={styles.sheetEmpty}>还没有历史对话</Text> : null}
       </ScrollView>
       <View style={styles.sheetFoot}>
-        <Text style={styles.sheetNote}>对话只保存在本机，不会随备份导出。</Text>
+        <Text style={styles.sheetNote}>对话只保存在本机，不会随备份导出。对话变长后较早的内容会自动压缩成摘要，用量里记为「对话压缩」。</Text>
         {chat.conversations.length ? <Pressable accessibilityRole="button" onPress={clearHistory} style={({ pressed }) => [styles.sheetDangerRow, pressed && styles.pressed]}><Text style={styles.sheetDanger}>清空历史对话</Text></Pressable> : null}
       </View>
     </DraggableBottomSheet>
@@ -564,6 +614,7 @@ const styles = createThemedStyles(() => ({
   iconAction: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   memoryAction: { minHeight: 32, justifyContent: 'center' },
   memoryActionText: { color: colors.inkFaint, fontSize: typography.size.meta },
+  tokenText: { flex: 1, textAlign: 'right', color: colors.inkFaint, fontSize: typography.size.meta },
   thinkingRow: { marginTop: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   thinkingText: { flex: 1, color: colors.inkFaint, fontSize: typography.size.caption },
   failureBlock: { marginTop: spacing.lg, padding: spacing.md, borderRadius: 12, backgroundColor: colors.sheet },
