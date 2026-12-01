@@ -7,8 +7,9 @@ import type { AiProviderInput } from '../../application/ai/ai-provider';
 import { createThemedStyles } from '../../shared/theme/app-theme';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
 import { AiSegmentedControl } from './ai-segmented-control';
-import { AI_CONTEXT_TIER_LABELS, AI_CONTEXT_TIER_OPTIONS, AI_REASONING_EFFORT_OPTIONS, aiErrorMessage } from './ai-copy';
+import { AI_CONTEXT_TIER_LABELS, AI_CONTEXT_TIER_OPTIONS, AI_REASONING_EFFORT_OPTIONS, aiErrorMessage, formatTokens } from './ai-copy';
 import { resolveContextBudget, resolveContextTier } from './domain/context-budget';
+import { findAiModelOption } from '../../infrastructure/ai/ai-model-catalog';
 
 interface AiProviderFormSheetProps {
   open: boolean;
@@ -48,8 +49,10 @@ export function AiProviderFormSheet({ open, editing, onClose, onSubmit }: AiProv
     if (!editing || baseUrl === AI_PROVIDER_KIND_META[kind].defaultBaseUrl) setBaseUrl(AI_PROVIDER_KIND_META[next].defaultBaseUrl);
   };
 
-  const resolvedTier = resolveContextTier({ modelId, tier: contextTier });
-  const budget = resolveContextBudget({ modelId, tier: contextTier });
+  const declaredWindow = findAiModelOption(editing?.modelsJson ?? null, modelId)?.contextWindow;
+  const tierInput = { modelId, tier: contextTier, ...(declaredWindow === undefined ? {} : { contextWindow: declaredWindow }) };
+  const resolvedTier = resolveContextTier(tierInput);
+  const budget = resolveContextBudget(tierInput);
 
   const submit = async () => {
     if (saving) return;
@@ -86,12 +89,12 @@ export function AiProviderFormSheet({ open, editing, onClose, onSubmit }: AiProv
 
         <Text style={styles.fieldLabel}>上下文预算</Text>
         <AiSegmentedControl onChange={(next: AiContextTier) => setContextTier(next)} options={AI_CONTEXT_TIER_OPTIONS} value={contextTier} />
-        <Text style={styles.kindHint}>决定一次带多少记录进上下文、回答最多写多长。自动会按模型名判断，认不出来按小档；当前生效：{AI_CONTEXT_TIER_LABELS[resolvedTier]}档 · 资料约 {Math.round(budget.recordTokens / 1000)}k token · 输出上限 {budget.outputCeiling}。</Text>
+        <Text style={styles.kindHint}>当前生效：{AI_CONTEXT_TIER_LABELS[resolvedTier]}档 · 合计约 {formatTokens(budget.inputTokens)} token · 输出上限 {budget.outputCeiling}{declaredWindow === undefined ? '' : ` · 模型声明 ${formatTokens(declaredWindow)} 窗口`}。</Text>
 
         {kind !== 'anthropic' ? <>
           <Text style={styles.fieldLabel}>深度思考</Text>
           <AiSegmentedControl onChange={(next: AiReasoningEffort) => setReasoningEffort(next)} options={AI_REASONING_EFFORT_OPTIONS} value={reasoningEffort} />
-          <Text style={styles.kindHint}>关闭时不发送 reasoning_effort；只对支持该参数的模型生效。</Text>
+          <Text style={styles.kindHint}>只对支持该参数的模型生效。</Text>
         </> : null}
 
         <Text style={styles.fieldLabel}>API Key</Text>

@@ -80,6 +80,7 @@ function StatRow({ label, value }: { label: string; value: string }) {
 
 function taskLabel(record: AiUsageRecord): string {
   if (record.taskId === 'chat' || record.taskId === 'chat.answer') return '问答';
+  if (record.taskId === 'chat.compact') return '对话压缩';
   if (record.taskId === 'connection.probe') return '检测';
   if (record.taskId === 'memory.extract') return '记忆整理';
   if (record.taskId === 'memory.verify') return '记忆校验';

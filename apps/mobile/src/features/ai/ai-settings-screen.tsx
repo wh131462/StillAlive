@@ -15,7 +15,7 @@ import { feedback } from '../../shared/feedback';
 import type { FeedbackButton } from '../../shared/feedback';
 import { createThemedStyles } from '../../shared/theme/app-theme';
 import { AiProviderFormSheet } from './ai-provider-form-sheet';
-import { aiErrorMessage, formatBalance, providerStatusText, providerSubtitle } from './ai-copy';
+import { aiErrorMessage, formatBalance, formatTokens, providerStatusText, providerSubtitle } from './ai-copy';
 
 export default function AiSettingsScreen() {
   const router = useRouter();
@@ -214,6 +214,7 @@ export default function AiSettingsScreen() {
               .catch((cause: unknown) => feedback.alert('保存模型失败', aiErrorMessage(cause)));
           }} style={({ pressed }) => [styles.modelRow, pressed && styles.pressed]}>
             <Text numberOfLines={1} style={styles.modelName}>{model.id}</Text>
+            {model.contextWindow ? <Text style={styles.modelWindow}>{formatTokens(model.contextWindow)}</Text> : null}
             {selected ? <Text style={styles.modelSelected}>当前</Text> : null}
           </Pressable>;
         })}
@@ -275,6 +276,7 @@ const styles = createThemedStyles(() => ({
   modelList: { maxHeight: 360, flexGrow: 0 },
   modelRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
   modelName: { flex: 1, color: colors.ink, fontSize: typography.size.body },
+  modelWindow: { marginLeft: spacing.sm, color: colors.inkFaint, fontSize: typography.size.caption },
   modelSelected: { marginLeft: spacing.md, color: colors.life, fontSize: typography.size.caption },
   modelCancel: { marginTop: spacing.md, minHeight: 50, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.paper },
   modelCancelText: { color: colors.ink, fontSize: typography.size.bodyLarge, fontWeight: '600' },

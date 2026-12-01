@@ -38,7 +38,7 @@ export const AI_REASONING_EFFORT_HINTS: Record<AiReasoningEffort, string> = {
 
 export const AI_REASONING_EFFORT_OPTIONS = AI_REASONING_EFFORTS.map((value) => ({ value, label: AI_REASONING_EFFORT_LABELS[value] }));
 
-export const AI_CONTEXT_TIER_LABELS: Record<AiContextTier, string> = { auto: '自动', small: '小', medium: '中', large: '大' };
+export const AI_CONTEXT_TIER_LABELS: Record<AiContextTier, string> = { auto: '自动', small: '小', medium: '中', large: '大', xlarge: '1M' };
 
 export const AI_CONTEXT_TIER_OPTIONS = AI_CONTEXT_TIERS.map((value) => ({ value, label: AI_CONTEXT_TIER_LABELS[value] }));
 
@@ -63,8 +63,8 @@ export function formatRelativeTime(iso: string | null, now = Date.now()): string
 export function formatTokens(value: number | null): string {
   if (value === null) return '—';
   if (value < 1_000) return String(value);
-  if (value < 1_000_000) return `${(value / 1_000).toFixed(1)}k`;
-  return `${(value / 1_000_000).toFixed(2)}M`;
+  if (value < 1_000_000) return `${Number((value / 1_000).toFixed(1))}k`;
+  return `${Number((value / 1_000_000).toFixed(2))}M`;
 }
 
 export function formatBalance(balance: AiBalance): string {
