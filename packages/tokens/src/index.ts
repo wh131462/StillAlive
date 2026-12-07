@@ -3,6 +3,7 @@ export type ColorThemeId = 'moss' | 'sand' | 'midnight';
 export interface ColorTokens {
   paper: string;
   sheet: string;
+  sheetSubtle: string;
   ink: string;
   inkSoft: string;
   inkFaint: string;
@@ -27,35 +28,47 @@ export interface ColorTokens {
   toolbar: string;
   codeBackground: string;
   codeForeground: string;
+  controlDisabled: string;
+  avatarPalette: readonly [string, string, string, string];
+  avatarInk: string;
 }
 
 export const colorThemes: Record<ColorThemeId, ColorTokens> = {
   moss: {
-    paper: '#EEF0E8', sheet: '#F8F8F2', ink: '#20231F', inkSoft: '#586158', inkFaint: '#5F685F',
-    line: 'rgba(32, 35, 31, 0.17)', lineSoft: 'rgba(32, 35, 31, 0.09)',
-    life: '#1D6B49', lifeDeep: '#2F5E48', lifeLight: '#D8E8DC', lifeLine: 'rgba(29, 107, 73, 0.34)',
-    sun: '#D4A84F', sunInk: '#7A5A18', sunLight: '#F1E8CA', onLife: '#F4F6EF', onLifeMuted: 'rgba(244, 246, 239, 0.78)', onLifeLine: 'rgba(255, 255, 255, 0.22)',
-    danger: '#9B493F', dangerLight: '#F8E7DE', dangerLine: 'rgba(155, 73, 63, 0.35)',
-    backdrop: 'rgba(32, 35, 31, 0.28)', backdropStrong: 'rgba(32, 35, 31, 0.42)', overlay: 'rgba(32, 35, 31, 0.48)',
-    toolbar: '#FCFCF8', codeBackground: '#252B27', codeForeground: '#EEF0E8',
+    paper: '#F3F2EC', sheet: '#FAF9F5', sheetSubtle: '#ECECE4', ink: '#1D2420', inkSoft: '#5F6963', inkFaint: '#8F9892',
+    line: '#E4E3DA', lineSoft: '#EAE9E1',
+    life: '#1E5C45', lifeDeep: '#174936', lifeLight: '#E1EEE6', lifeLine: '#C3DACB',
+    sun: '#D4A84F', sunInk: '#7A5A18', sunLight: '#F1E8CA', onLife: '#FAF9F5', onLifeMuted: 'rgba(250, 249, 245, 0.78)', onLifeLine: 'rgba(250, 249, 245, 0.24)',
+    danger: '#A84A3F', dangerLight: '#F6E6E2', dangerLine: '#DFBDB7',
+    backdrop: 'rgba(29, 36, 32, 0.28)', backdropStrong: 'rgba(29, 36, 32, 0.44)', overlay: 'rgba(29, 36, 32, 0.48)',
+    toolbar: '#FAF9F5', codeBackground: '#242B27', codeForeground: '#F3F2EC',
+    controlDisabled: '#C8D3CC',
+    avatarPalette: ['#DCE8E0', '#EFE2D8', '#DDE5EC', '#ECE7D5'],
+    avatarInk: '#1D2420',
   },
   sand: {
-    paper: '#F3EDE2', sheet: '#FFF9EF', ink: '#302820', inkSoft: '#5C4F43', inkFaint: '#6B5D4F',
-    line: 'rgba(74, 55, 39, 0.18)', lineSoft: 'rgba(74, 55, 39, 0.09)',
-    life: '#9A5A3A', lifeDeep: '#7E4933', lifeLight: '#EED9C8', lifeLine: 'rgba(154, 90, 58, 0.34)',
-    sun: '#C58B2B', sunInk: '#6F4E14', sunLight: '#F2E2B9', onLife: '#FFF9EF', onLifeMuted: 'rgba(255, 249, 239, 0.78)', onLifeLine: 'rgba(255, 249, 239, 0.24)',
-    danger: '#A3473F', dangerLight: '#F6DDD5', dangerLine: 'rgba(163, 71, 63, 0.36)',
-    backdrop: 'rgba(48, 40, 32, 0.28)', backdropStrong: 'rgba(48, 40, 32, 0.44)', overlay: 'rgba(48, 40, 32, 0.5)',
-    toolbar: '#FFFDF7', codeBackground: '#332A23', codeForeground: '#FFF9EF',
+    paper: '#F3EDE2', sheet: '#FBF7F0', sheetSubtle: '#ECE4D8', ink: '#2E261F', inkSoft: '#635649', inkFaint: '#928577',
+    line: '#E4DACD', lineSoft: '#ECE4D8',
+    life: '#9A5A3A', lifeDeep: '#7D472E', lifeLight: '#EFE0D3', lifeLine: '#D7BCA7',
+    sun: '#C58B2B', sunInk: '#6F4E14', sunLight: '#F2E2B9', onLife: '#FBF7F0', onLifeMuted: 'rgba(251, 247, 240, 0.78)', onLifeLine: 'rgba(251, 247, 240, 0.24)',
+    danger: '#A84A3F', dangerLight: '#F6E1DB', dangerLine: '#DFB6AC',
+    backdrop: 'rgba(46, 38, 31, 0.28)', backdropStrong: 'rgba(46, 38, 31, 0.44)', overlay: 'rgba(46, 38, 31, 0.5)',
+    toolbar: '#FBF7F0', codeBackground: '#332A23', codeForeground: '#FBF7F0',
+    controlDisabled: '#D8CCC0',
+    avatarPalette: ['#ECE0D3', '#E3E5DC', '#E8DDD8', '#EFE6D0'],
+    avatarInk: '#2E261F',
   },
   midnight: {
-    paper: '#111713', sheet: '#1A211C', ink: '#F0F2EB', inkSoft: '#BEC7BD', inkFaint: '#9AA69C',
-    line: 'rgba(240, 242, 235, 0.16)', lineSoft: 'rgba(240, 242, 235, 0.09)',
-    life: '#78C99A', lifeDeep: '#62B586', lifeLight: '#26392D', lifeLine: 'rgba(120, 201, 154, 0.36)',
+    paper: '#111713', sheet: '#1A211C', sheetSubtle: '#232C25', ink: '#F0F2EB', inkSoft: '#B9C3B9', inkFaint: '#919E93',
+    line: '#2E3931', lineSoft: '#252F28',
+    life: '#78C99A', lifeDeep: '#5EB081', lifeLight: '#22352A', lifeLine: '#355442',
     sun: '#E0B95E', sunInk: '#E0B95E', sunLight: '#3D3521', onLife: '#102019', onLifeMuted: 'rgba(16, 32, 25, 0.72)', onLifeLine: 'rgba(16, 32, 25, 0.22)',
-    danger: '#E0877C', dangerLight: '#3D2725', dangerLine: 'rgba(224, 135, 124, 0.42)',
+    danger: '#E0877C', dangerLight: '#3B2523', dangerLine: '#5E3834',
     backdrop: 'rgba(0, 0, 0, 0.48)', backdropStrong: 'rgba(0, 0, 0, 0.66)', overlay: 'rgba(0, 0, 0, 0.58)',
     toolbar: '#222A24', codeBackground: '#090D0A', codeForeground: '#E7ECE5',
+    controlDisabled: '#344038',
+    avatarPalette: ['#23332B', '#352B25', '#242F38', '#333024'],
+    avatarInk: '#F0F2EB',
   },
 };
 
@@ -68,17 +81,17 @@ export const colors = new Proxy({} as ColorTokens, {
   get: (_target, property: keyof ColorTokens) => colorThemes[activeColorTheme][property],
 });
 
-export const spacing = { xs: 4, sm: 8, md: 12, lg: 22, xl: 30, xxl: 42 } as const;
-export const radius = { sm: 4, md: 15, lg: 22, xl: 30 } as const;
+export const spacing = { xs: 4, sm: 8, md: 12, lg: 20, xl: 28, xxl: 40 } as const;
+export const radius = { sm: 4, md: 12, lg: 14, xl: 24 } as const;
 export const typography = {
   display: 'serif',
   body: 'sans-serif',
   mono: 'monospace',
   size: {
-    meta: 10,
-    caption: 11,
-    label: 12,
-    body: 14,
+    meta: 11,
+    caption: 12,
+    label: 13,
+    body: 14.5,
     bodyLarge: 16,
     title: 20,
     display: 36,
