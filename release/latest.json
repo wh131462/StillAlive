@@ -1,6 +1,6 @@
 {
-  "versionCode": 35,
-  "versionName": "1.1.26",
-  "apkUrl": "https://github.com/wh131462/StillAlive/releases/latest/download/still-alive-pro-v1.1.26.apk",
-  "releaseNotes": "备份导出改用原生打包，更快更稳：有实时进度与剩余时间，可随时取消，切到后台回来会接着进行；数据管理页可分享或删除保留的备份。\nAI 长对话自动压缩较早内容为摘要，接着聊不断档；回复显示 token 用量，服务商设置可见模型声明的上下文窗口。\n界面说明文字精简，按钮更直接，页头与主题统一。"
+  "versionCode": 36,
+  "versionName": "1.1.27",
+  "apkUrl": "https://github.com/wh131462/StillAlive/releases/latest/download/still-alive-pro-v1.1.27.apk",
+  "releaseNotes": "备份导出改用原生打包，支持实时进度、剩余时间、随时取消，切到后台再回来会接着进行；数据管理页可分享或删除保留的备份。\nAI 对话里的写账操作会变成回执卡片，可直接修改或撤销；引用支持点开预览、来源列表可收起。\n首页时间线支持展开全文和拍照快捷入口，日历用深浅圆点标记活跃度；整体配色、字号与卡片样式更统一，底部 AI 球更小。"
 }
