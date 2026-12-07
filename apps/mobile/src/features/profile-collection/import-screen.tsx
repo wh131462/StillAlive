@@ -15,7 +15,7 @@ import type { ProfileCollectionResponseEnvelopeV1, ProfileCollectionResponsePayl
 import { formatGender } from '../people/gender-picker';
 import { formatBirthday } from '../people/person-profile';
 import { useAppState } from '../../application/state/app-state';
-import { createThemedStyles } from '../../shared/theme/app-theme';
+import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { ToolPageHeader } from '../../shared/components/tool-page-header';
 import { executeProfileCollectionCrypto, isNativeProfileCollectionCryptoAvailable } from './profile-collection-crypto';
 
@@ -213,33 +213,33 @@ function responseTagNames(ids: string[], newNames: string[], definitions: Array<
 const styles = createThemedStyles(() => ({
   safeArea: { flex: 1, backgroundColor: colors.paper },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl },
-  intro: { padding: spacing.lg, borderRadius: 6, backgroundColor: colors.sheet },
+  intro: { padding: spacing.lg, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   introTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 23 },
   introText: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 11, lineHeight: 19 },
-  input: { minHeight: 150, marginTop: spacing.md, padding: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderRadius: 6, backgroundColor: colors.sheet, color: colors.ink, fontSize: 12, lineHeight: 19, textAlignVertical: 'top' },
-  primaryButton: { minHeight: 54, marginTop: spacing.lg, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.life },
+  input: { minHeight: 150, marginTop: spacing.md, padding: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet, color: colors.ink, fontSize: 12, lineHeight: 19, textAlignVertical: 'top' },
+  primaryButton: { minHeight: 54, marginTop: spacing.lg, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.life },
   primaryButtonDisabled: { opacity: 0.42 },
-  primaryButtonText: { color: colors.onLife, fontSize: 12, fontWeight: '700' },
-  errorCard: { marginTop: spacing.md, padding: spacing.md, borderRadius: 6, backgroundColor: colors.dangerLight },
+  primaryButtonText: { color: colors.onLife, fontSize: 12, fontWeight: '700', ...TABULAR_NUMS },
+  errorCard: { marginTop: spacing.md, padding: spacing.md, borderWidth: 1, borderColor: colors.dangerLine, borderRadius: 12, backgroundColor: colors.dangerLight },
   errorTitle: { color: colors.danger, fontSize: 12, fontWeight: '700' },
-  errorText: { marginTop: 5, color: colors.danger, fontSize: 10, lineHeight: 17 },
-  reviewHead: { padding: spacing.lg, borderRadius: 6, backgroundColor: colors.life },
+  errorText: { marginTop: 5, color: colors.danger, fontSize: 11, lineHeight: 17 },
+  reviewHead: { padding: spacing.lg, borderRadius: 14, backgroundColor: colors.life },
   reviewEyebrow: { color: colors.sunInk, fontFamily: typography.mono, fontSize: typography.size.meta, letterSpacing: 1.1 },
   reviewTitle: { marginTop: spacing.md, color: colors.onLife, fontFamily: typography.display, fontSize: 24 },
-  reviewText: { marginTop: spacing.sm, color: colors.onLife, opacity: 0.72, fontSize: 10, lineHeight: 18 },
-  differenceList: { marginTop: spacing.lg, paddingHorizontal: spacing.md, overflow: 'hidden', borderRadius: 6, backgroundColor: colors.sheet },
+  reviewText: { marginTop: spacing.sm, color: colors.onLife, opacity: 0.72, fontSize: 11, lineHeight: 18 },
+  differenceList: { marginTop: spacing.lg, paddingHorizontal: spacing.md, overflow: 'hidden', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   differenceRow: { minHeight: 112, paddingVertical: spacing.md, flexDirection: 'row', alignItems: 'flex-start', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   differenceRowLast: { borderBottomWidth: 0 },
   checkbox: { width: 24, height: 24, marginTop: 2, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 12 },
   checkboxSelected: { borderColor: colors.life, backgroundColor: colors.life },
   differenceCopy: { flex: 1, marginLeft: spacing.md },
-  differenceLabel: { color: colors.inkFaint, fontSize: 9, letterSpacing: 1 },
-  beforeValue: { marginTop: 8, color: colors.inkFaint, fontSize: 11, textDecorationLine: 'line-through' },
-  arrow: { marginVertical: 3, color: colors.sunInk, fontSize: 10 },
-  afterValue: { color: colors.ink, fontFamily: typography.display, fontSize: 15, lineHeight: 22 },
-  sameCard: { marginTop: spacing.lg, padding: spacing.lg, borderRadius: 6, backgroundColor: colors.sheet },
+  differenceLabel: { color: colors.inkFaint, fontSize: 11, letterSpacing: 1 },
+  beforeValue: { marginTop: 8, color: colors.inkFaint, fontSize: 11, textDecorationLine: 'line-through', ...TABULAR_NUMS },
+  arrow: { marginVertical: 3, color: colors.sunInk, fontSize: 11 },
+  afterValue: { color: colors.ink, fontFamily: typography.display, fontSize: 15, lineHeight: 22, ...TABULAR_NUMS },
+  sameCard: { marginTop: spacing.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   sameTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 17 },
-  sameText: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 10, lineHeight: 18 },
+  sameText: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 11, lineHeight: 18 },
   cryptoWorker: { position: 'absolute', width: 1, height: 1, opacity: 0 },
   cryptoDom: { width: 1, height: 1, opacity: 0 },
 }));

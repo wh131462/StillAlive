@@ -14,7 +14,7 @@ import { persistPickedImage } from '../../infrastructure/files/local-media';
 import { pickMediaFromLibrary } from '../../infrastructure/platform/media-picker';
 import { pageFromBookLocation } from './book-reader';
 import { classifyReflowError, clearReflowBookCache, isReflowBookFormat, probeReflowBook, reflowErrorMessage } from './book-reflow-cache';
-import { createThemedStyles } from '../../shared/theme/app-theme';
+import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
 import { ToolPageHeader, ToolPageHeaderAction } from '../../shared/components/tool-page-header';
 import { BookListCover } from './book-list-cover';
@@ -467,24 +467,26 @@ export default function BookshelfScreen() {
       </> : null}
     </DraggableBottomSheet>
 
-    <DraggableBottomSheet accessibilityLabel={infoBook ? `${infoBook.title} 的文件信息，向下拖动关闭` : undefined} onClose={() => setInfoBook(null)} open={Boolean(infoBook)} sheetStyle={[styles.actionSheet, { paddingBottom: Math.max(spacing.xl, insets.bottom + spacing.md) }]}>
+    <DraggableBottomSheet accessibilityLabel={infoBook ? `${infoBook.title} 的文件信息，向下拖动关闭` : undefined} onClose={() => setInfoBook(null)} open={Boolean(infoBook)} sheetStyle={[styles.actionSheet, styles.infoSheet, { paddingBottom: Math.max(spacing.xl, insets.bottom + spacing.md) }]}>
       {infoBook ? <>
         <View style={styles.actionPreview}><BookCover book={infoBook} media={media} size="small" /><View style={styles.actionCopy}><Text numberOfLines={2} style={styles.actionTitle}>{infoBook.title}</Text><Text style={styles.actionMeta}>{infoBook.author || '作者未知'}</Text></View></View>
-        <Text style={styles.editSectionLabel}>书籍状态</Text>
-        <InfoRow label="格式" value={formatLabel(infoBook.format)} />
-        <InfoRow label="状态" value={statusLabel(infoBook)} />
-        <InfoRow label="阅读位置" value={infoBook.parseStatus === 'ready' ? progressLabel(infoBook) : statusMessage(infoBook)} last />
-        <Text style={styles.editSectionLabel}>本地文件</Text>
-        <InfoRow label="原始文件" value={media.find((item) => item.id === infoBook.fileMediaId)?.originalName || '未知'} />
-        <InfoRow label="文件大小" value={formatFileSize(media.find((item) => item.id === infoBook.fileMediaId)?.sizeBytes ?? null)} />
-        <InfoRow label="导入时间" value={formatDate(infoBook.createdAt)} />
-        <InfoRow label="保存位置" value={formatLocalPath(media.find((item) => item.id === infoBook.fileMediaId)?.localPath)} last />
+        <ScrollView bounces={false} nestedScrollEnabled showsVerticalScrollIndicator={false} style={styles.infoScroll}>
+          <Text style={styles.editSectionLabel}>书籍状态</Text>
+          <InfoRow label="格式" value={formatLabel(infoBook.format)} />
+          <InfoRow label="状态" value={statusLabel(infoBook)} />
+          <InfoRow label="阅读位置" value={infoBook.parseStatus === 'ready' ? progressLabel(infoBook) : statusMessage(infoBook)} last />
+          <Text style={styles.editSectionLabel}>本地文件</Text>
+          <InfoRow label="原始文件" value={media.find((item) => item.id === infoBook.fileMediaId)?.originalName || '未知'} />
+          <InfoRow label="文件大小" value={formatFileSize(media.find((item) => item.id === infoBook.fileMediaId)?.sizeBytes ?? null)} />
+          <InfoRow label="导入时间" value={formatDate(infoBook.createdAt)} />
+          <InfoRow label="保存位置" value={formatLocalPath(media.find((item) => item.id === infoBook.fileMediaId)?.localPath)} last />
+        </ScrollView>
         <SheetCancel onPress={() => setInfoBook(null)} />
       </> : null}
     </DraggableBottomSheet>
 
-    <DraggableBottomSheet accessibilityLabel={editingBook ? `编辑 ${editingBook.title}，向下拖动关闭` : undefined} onClose={closeEditor} open={Boolean(editingBook)} sheetStyle={[styles.editSheet, { paddingBottom: Math.max(spacing.lg, insets.bottom + spacing.md) }]}>
-      {editingBook ? <ScrollView contentContainerStyle={styles.editContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+    <DraggableBottomSheet accessibilityLabel={editingBook ? `编辑 ${editingBook.title}，向下拖动关闭` : undefined} keyboardAvoiding onClose={closeEditor} open={Boolean(editingBook)} sheetStyle={[styles.editSheet, { paddingBottom: Math.max(spacing.lg, insets.bottom + spacing.md) }]}>
+      {editingBook ? <ScrollView contentContainerStyle={styles.editContent} keyboardShouldPersistTaps="handled" nestedScrollEnabled showsVerticalScrollIndicator={false} style={styles.editScroll}>
         <View style={styles.editHeader}><Text style={styles.sheetTitle}>编辑书籍</Text></View>
         <Pressable accessibilityLabel={editingCoverId ? '更换书籍封面' : '添加书籍封面'} onPress={() => void chooseCover()} style={({ pressed }) => [styles.editCoverButton, pressed && styles.pressed]}><BookCover book={{ ...editingBook, coverMediaId: editingCoverId }} media={[...media, ...(pendingCover ? [pendingCover] : [])]} size="large" /><View style={styles.coverBadge}><SymbolView name={{ android: 'edit', ios: 'pencil', web: 'edit' }} size={14} tintColor={colors.onLife} type="hierarchical" /></View></Pressable>
         {editingCoverId ? <Pressable onPress={removeEditingCover} style={styles.removeCoverButton}><Text style={styles.removeCoverText}>移除封面</Text></Pressable> : null}
@@ -575,27 +577,27 @@ function formatDate(value: string): string { const date = new Date(value); retur
 function formatLocalPath(value: string | undefined): string { if (!value) return '未知'; const path = value.startsWith('file://') ? value.slice('file://'.length) : value; try { return decodeURI(path); } catch { return path; } }
 
 const styles = createThemedStyles(() => ({
-  excerptEntry: { minHeight: 64, marginBottom: spacing.md, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderRadius: 6, backgroundColor: colors.sheet },
+  excerptEntry: { minHeight: 64, marginBottom: spacing.md, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   excerptEntryIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: colors.lifeLight },
   excerptEntryCopy: { flex: 1, minWidth: 0 },
   excerptEntryTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 16 },
-  excerptEntryCount: { color: colors.life, fontFamily: typography.mono, fontSize: 9 },
+  excerptEntryCount: { color: colors.life, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS },
   safe: { flex: 1, backgroundColor: colors.paper },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl + 96 },
-  importProgress: { minHeight: 64, marginTop: spacing.md, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', borderRadius: 6, backgroundColor: colors.sheet },
+  importProgress: { minHeight: 64, marginTop: spacing.md, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet },
   importProgressCopy: { flex: 1, marginLeft: spacing.md },
-  importProgressTitle: { color: colors.inkSoft, fontSize: 11, fontWeight: '600' },
+  importProgressTitle: { color: colors.inkSoft, fontSize: 12, fontWeight: '600', ...TABULAR_NUMS },
   importProgressTrack: { height: 4, marginTop: 7, overflow: 'hidden', borderRadius: 2, backgroundColor: colors.lineSoft },
   importProgressFill: { height: '100%', borderRadius: 2, backgroundColor: colors.life },
   continueSection: { marginTop: spacing.xl },
   sectionHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: spacing.sm },
-  sectionEyebrow: { color: colors.life, fontFamily: typography.mono, fontSize: 9, letterSpacing: 1.3 },
-  sectionHint: { color: colors.inkFaint, fontSize: 10 },
-  continueCard: { minHeight: 146, padding: spacing.md, flexDirection: 'row', alignItems: 'center', borderRadius: 6, backgroundColor: colors.lifeLight },
+  sectionEyebrow: { color: colors.life, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1.2 },
+  sectionHint: { color: colors.inkFaint, fontSize: 11 },
+  continueCard: { minHeight: 146, padding: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 14, backgroundColor: colors.lifeLight },
   continueCopy: { flex: 1, minWidth: 0, marginLeft: spacing.md, paddingRight: spacing.sm },
   continueTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 18, lineHeight: 24 },
-  continueMeta: { marginTop: 5, color: colors.inkSoft, fontSize: 10 },
-  continueProgress: { marginTop: 6, color: colors.lifeDeep, fontFamily: typography.mono, fontSize: 9 },
+  continueMeta: { marginTop: 5, color: colors.inkSoft, fontSize: 11 },
+  continueProgress: { marginTop: 6, color: colors.lifeDeep, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS },
   continueAction: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 19, backgroundColor: colors.life },
   bookListSection: { marginTop: spacing.xl },
   bookListHeader: { minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -603,36 +605,36 @@ const styles = createThemedStyles(() => ({
   bookListContent: { paddingTop: spacing.xs, paddingBottom: spacing.sm, gap: spacing.sm },
   bookListCard: { width: 92 },
   bookListName: { marginTop: spacing.sm, color: colors.ink, fontSize: 12, fontWeight: '600' },
-  bookListMeta: { marginTop: 3, color: colors.inkFaint, fontSize: 10 },
-  bookListEmpty: { minHeight: 66, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 6, backgroundColor: colors.sheet },
+  bookListMeta: { marginTop: 3, color: colors.inkFaint, fontSize: 11, ...TABULAR_NUMS },
+  bookListEmpty: { minHeight: 62, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet },
   bookListEmptyTitle: { color: colors.ink, fontSize: 13, fontWeight: '600' },
   bookListEmptyAction: { color: colors.life, fontSize: 12, fontWeight: '700' },
   controls: { marginTop: spacing.xl, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  searchBar: { flex: 1, minHeight: 46, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderRadius: 6, backgroundColor: colors.sheet },
-  searchInput: { flex: 1, minHeight: 46, paddingHorizontal: spacing.sm, color: colors.ink, fontSize: 12 },
+  searchBar: { flex: 1, minHeight: 46, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet },
+  searchInput: { flex: 1, minHeight: 46, paddingHorizontal: spacing.sm, color: colors.ink, fontSize: 13 },
   clearSearch: { width: 32, height: 40, alignItems: 'center', justifyContent: 'center' },
-  sortButton: { minHeight: 46, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lifeLine, borderRadius: 6, backgroundColor: colors.lifeLight },
-  sortButtonText: { color: colors.life, fontSize: 10, fontWeight: '700' },
+  sortButton: { minHeight: 46, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 12, backgroundColor: colors.lifeLight },
+  sortButtonText: { color: colors.life, fontSize: 11, fontWeight: '700' },
   listHeader: { minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   listTitleRow: { flexDirection: 'row', alignItems: 'baseline' },
   listTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 19 },
-  listCount: { marginLeft: spacing.sm, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 10 },
-  listHint: { color: colors.inkFaint, fontSize: 10 },
+  listCount: { marginLeft: spacing.sm, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS },
+  listHint: { color: colors.inkFaint, fontSize: 11 },
   row: { minHeight: 104, paddingVertical: spacing.md, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
   rowMain: { flex: 1, minWidth: 0, minHeight: 76, flexDirection: 'row', alignItems: 'center' },
   rowCopy: { flex: 1, minWidth: 0, marginLeft: spacing.md },
   rowTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 16, lineHeight: 21 },
-  rowAuthor: { marginTop: 4, color: colors.inkFaint, fontSize: 10 },
+  rowAuthor: { marginTop: 4, color: colors.inkFaint, fontSize: 11 },
   rowMeta: { marginTop: 7, flexDirection: 'row', alignItems: 'center' },
-  formatTag: { paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5, color: colors.life, backgroundColor: colors.lifeLight, fontFamily: typography.mono, fontSize: 8 },
+  formatTag: { paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5, color: colors.life, backgroundColor: colors.lifeLight, fontFamily: typography.mono, fontSize: 10 },
   formatTagWarm: { color: colors.sunInk, backgroundColor: colors.sunLight },
   formatTagDanger: { color: colors.danger, backgroundColor: colors.dangerLight },
-  rowPosition: { marginLeft: spacing.sm, color: colors.inkSoft, fontSize: 10 },
+  rowPosition: { marginLeft: spacing.sm, color: colors.inkSoft, fontSize: 11, ...TABULAR_NUMS },
   rowPositionWarm: { color: colors.sunInk },
   rowPositionDanger: { color: colors.danger },
-  rowProgress: { marginLeft: 'auto', color: colors.life, fontFamily: typography.mono, fontSize: 10 },
+  rowProgress: { marginLeft: 'auto', color: colors.life, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS },
   moreButton: { width: 44, height: 52, alignItems: 'center', justifyContent: 'center' },
-  cover: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  cover: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderRadius: 6 },
   coverSmall: { width: 50, height: 68 },
   coverMedium: { width: 56, height: 76 },
   coverLarge: { width: 72, height: 96 },
@@ -641,51 +643,54 @@ const styles = createThemedStyles(() => ({
   coverInitial: { marginTop: 4, paddingHorizontal: 6, color: colors.ink, fontFamily: typography.display, fontSize: 22, textAlign: 'center' },
   progressTrack: { height: 4, marginTop: 7, overflow: 'hidden', borderRadius: 2, backgroundColor: colors.lineSoft },
   progressFill: { height: '100%', borderRadius: 2, backgroundColor: colors.life },
-  empty: { marginTop: spacing.xl, padding: spacing.xl, alignItems: 'center', borderRadius: 6, backgroundColor: colors.sheet },
-  emptyIcon: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', borderRadius: 28, backgroundColor: colors.lifeLight },
+  empty: { marginTop: spacing.xl, padding: spacing.xl, alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
+  emptyIcon: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 28, backgroundColor: colors.paper },
   emptyTitle: { marginTop: spacing.md, color: colors.ink, fontFamily: typography.display, fontSize: 19 },
-  emptyText: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 11, textAlign: 'center' },
-  emptyButton: { minHeight: 44, marginTop: spacing.lg, paddingHorizontal: spacing.lg, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.life },
-  emptyButtonText: { color: colors.onLife, fontSize: 11, fontWeight: '700' },
+  emptyText: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 12, textAlign: 'center' },
+  emptyButton: { minHeight: 44, marginTop: spacing.lg, paddingHorizontal: spacing.lg, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.life },
+  emptyButtonText: { color: colors.onLife, fontSize: 12, fontWeight: '700' },
   actionSheet: { paddingHorizontal: spacing.lg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, backgroundColor: colors.sheet },
   sheetTitleBlock: { paddingBottom: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   sheetTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 21 },
-  sheetSubtitle: { marginTop: 5, color: colors.inkFaint, fontSize: 10, lineHeight: 16 },
+  sheetSubtitle: { marginTop: 5, color: colors.inkFaint, fontSize: 11, lineHeight: 16 },
   sheetOption: { minHeight: 56, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
   sheetOptionText: { color: colors.ink, fontSize: 13 },
   sheetOptionDanger: { color: colors.danger },
-  sheetCancel: { minHeight: 48, marginTop: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.paper },
-  sheetCancelText: { color: colors.inkSoft, fontSize: 11, fontWeight: '600' },
+  sheetCancel: { minHeight: 48, marginTop: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.sheetSubtle },
+  sheetCancelText: { color: colors.inkSoft, fontSize: 12, fontWeight: '600' },
   sortOption: { minHeight: 54, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
   sortOptionText: { color: colors.inkSoft, fontSize: 13 },
   sortOptionTextActive: { color: colors.life, fontWeight: '700' },
   actionPreview: { minHeight: 82, paddingBottom: spacing.md, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   actionCopy: { flex: 1, minWidth: 0, marginLeft: spacing.md },
   actionTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 17, lineHeight: 22 },
-  actionMeta: { marginTop: 4, color: colors.inkFaint, fontSize: 10 },
+  actionMeta: { marginTop: 4, color: colors.inkFaint, fontSize: 11 },
   statusExplanation: { paddingVertical: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
   statusExplanationLabel: { color: colors.sunInk, fontSize: 12, fontWeight: '700' },
   statusExplanationDanger: { color: colors.danger },
   statusExplanationText: { marginTop: 5, color: colors.inkSoft, fontSize: 11, lineHeight: 17 },
+  infoSheet: { maxHeight: '86%' },
+  infoScroll: { minHeight: 0, flexGrow: 0, flexShrink: 1 },
   editSheet: { maxHeight: '92%', paddingHorizontal: spacing.lg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, backgroundColor: colors.sheet },
+  editScroll: { minHeight: 0, flexGrow: 0, flexShrink: 1 },
   editContent: { paddingBottom: spacing.sm },
   editHeader: { minHeight: 48, justifyContent: 'center' },
   editCoverButton: { alignSelf: 'center', marginTop: spacing.sm },
   coverBadge: { position: 'absolute', right: -3, bottom: -3, width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: colors.sheet, borderRadius: 14, backgroundColor: colors.life },
   removeCoverButton: { alignSelf: 'center', marginTop: spacing.sm, padding: spacing.xs },
-  removeCoverText: { color: colors.danger, fontSize: 10 },
-  metadataButton: { minHeight: 44, marginTop: spacing.md, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lifeLine, borderRadius: 6, backgroundColor: colors.lifeLight },
-  metadataButtonText: { color: colors.life, fontSize: 11, fontWeight: '700' },
-  metadataStatus: { marginTop: spacing.sm, color: colors.inkFaint, fontSize: 10, lineHeight: 15, textAlign: 'center' },
+  removeCoverText: { color: colors.danger, fontSize: 11 },
+  metadataButton: { minHeight: 44, marginTop: spacing.md, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 12, backgroundColor: colors.lifeLight },
+  metadataButtonText: { color: colors.life, fontSize: 12, fontWeight: '700' },
+  metadataStatus: { marginTop: spacing.sm, color: colors.inkFaint, fontSize: 11, lineHeight: 16, textAlign: 'center' },
   editField: { marginTop: spacing.lg },
-  editLabel: { marginBottom: spacing.sm, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9, letterSpacing: 1 },
-  editInput: { minHeight: 50, paddingHorizontal: spacing.md, borderRadius: 6, backgroundColor: colors.paper, color: colors.ink, fontSize: 14 },
-  editSectionLabel: { marginTop: spacing.xl, marginBottom: spacing.sm, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9, letterSpacing: 1 },
+  editLabel: { marginBottom: spacing.sm, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1 },
+  editInput: { minHeight: 50, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.paper, color: colors.ink, fontSize: 14 },
+  editSectionLabel: { marginTop: spacing.xl, marginBottom: spacing.sm, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1 },
   infoRow: { minHeight: 42, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
   infoRowLast: { borderBottomWidth: 0 },
-  infoLabel: { width: 82, color: colors.inkFaint, fontSize: 10 },
-  infoValue: { flex: 1, color: colors.inkSoft, fontSize: 11, textAlign: 'right' },
-  saveButton: { minHeight: 50, marginTop: spacing.xl, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.life },
+  infoLabel: { width: 82, color: colors.inkFaint, fontSize: 11 },
+  infoValue: { flex: 1, color: colors.inkSoft, fontSize: 11, textAlign: 'right', ...TABULAR_NUMS },
+  saveButton: { minHeight: 50, marginTop: spacing.xl, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.life },
   saveButtonText: { color: colors.onLife, fontSize: 13, fontWeight: '700' },
   disabled: { opacity: 0.4 },
   pressed: { opacity: 0.66 },

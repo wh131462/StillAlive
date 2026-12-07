@@ -17,7 +17,7 @@ import { stripMarkdown } from '../ai/domain/knowledge-types';
 import { genderOption } from './gender-picker';
 import { extractAudioEmbeds } from '../journal/embedded-media';
 import { constellationForBirthday, formatBirthday, nextBirthday, personDisplayName, toLocalDayKey, zodiacForBirthday } from './person-profile';
-import { createThemedStyles } from '../../shared/theme/app-theme';
+import { avatarTone, createThemedStyles, floatingShadow, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { extractMusicShares, withoutMusicShares } from '../../application/music-share';
 import { readingSourceTitle, withoutReadingSourceQuote } from '../../application/reading-share';
 import { ToolPageHeader, ToolPageHeaderAction } from '../../shared/components/tool-page-header';
@@ -202,7 +202,7 @@ export default function PersonScreen() {
           <>
             <View style={styles.identityCard}>
               <View style={styles.identityRow}>
-                <View style={styles.avatar}>{avatar ? <Image accessibilityLabel={`${displayName}的头像`} resizeMode="cover" source={{ uri: avatar.localPath }} style={styles.avatarImage} /> : <Text style={styles.avatarText}>{displayName.slice(0, 1)}</Text>}</View>
+                <View style={[styles.avatar, !avatar && { backgroundColor: avatarTone(person.id).backgroundColor }]}>{avatar ? <Image accessibilityLabel={`${displayName}的头像`} resizeMode="cover" source={{ uri: avatar.localPath }} style={styles.avatarImage} /> : <Text style={[styles.avatarText, { color: avatarTone(person.id).color }]}>{displayName.slice(0, 1)}</Text>}</View>
                 <View style={styles.identityCopy}>
                 <StyledName numberOfLines={2} style={styles.name} value={displayName} variant={preferences.friendNameStyle} />
                   <View style={styles.relationPill}><Text numberOfLines={1} style={styles.relation}>{person.relationToMe ?? '暂时不定义关系'}</Text></View>
@@ -328,7 +328,7 @@ export default function PersonScreen() {
                 <Pressable accessibilityRole="button" onPress={() => router.push(pendingInvite
                   ? { pathname: '/profile-collection/invite', params: { personId: person.id, requestId: pendingInvite.id } }
                   : { pathname: '/profile-collection/invite', params: { personId: person.id } })} style={({ pressed }) => [styles.featureRow, pressed && styles.featureRowPressed]}>
-                  <View style={styles.featureCopy}><Text style={styles.featureTitle}>邀请本人补充</Text><Text style={styles.featureHint}>{pendingInvite ? `待回信 · ${formatInviteRemaining(pendingInvite.expiresAt)}` : '7 天有效 · 由本人填写'}</Text></View>
+                  <View style={styles.featureCopy}><Text style={styles.featureTitle}>邀请本人补充</Text><Text style={styles.featureHint}>{pendingInvite ? formatInviteRemaining(pendingInvite.expiresAt) : '由本人填写，7 天有效'}</Text></View>
                   <View style={styles.featureMeta}><Text style={styles.albumCount}>{pendingInvite ? '待回信' : '生成'}</Text><SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} pointerEvents="none" size={16} tintColor={colors.inkFaint} type="hierarchical" /></View>
                 </Pressable>
               </> : null}
@@ -373,11 +373,11 @@ export default function PersonScreen() {
       <DraggableBottomSheet accessibilityLabel="选择要合并的人物，向下拖动关闭" onClose={() => setMergePickerOpen(false)} open={mergePickerOpen} sheetStyle={styles.mergeSheet}>
         <Text style={styles.mergeTitle}>选择重复人物</Text>
         <Text style={styles.mergeHint}>资料和关联内容会归入“{displayName}”。</Text>
-        <ScrollView contentContainerStyle={styles.mergeListContent} style={styles.mergeList} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={styles.mergeListContent} nestedScrollEnabled style={styles.mergeList} showsVerticalScrollIndicator={false}>
           {people.filter((item) => item.id !== person?.id).map((member) => {
             const selected = mergeSelection.includes(member.id);
             return <Pressable key={member.id} accessibilityLabel={`选择${personDisplayName(member)}`} accessibilityRole="checkbox" accessibilityState={{ checked: selected }} onPress={() => setMergeSelection((current) => selected ? current.filter((value) => value !== member.id) : [...current, member.id])} style={({ pressed }) => [styles.mergeCandidate, selected && styles.mergeCandidateSelected, pressed && styles.featureRowPressed]}>
-              <View style={[styles.mergeAvatar, selected && styles.mergeAvatarSelected]}><Text style={[styles.mergeAvatarText, selected && styles.mergeAvatarTextSelected]}>{personDisplayName(member).slice(0, 1)}</Text></View>
+              <View style={[styles.mergeAvatar, !selected && { backgroundColor: avatarTone(member.id).backgroundColor }, selected && styles.mergeAvatarSelected]}><Text style={[styles.mergeAvatarText, !selected && { color: avatarTone(member.id).color }, selected && styles.mergeAvatarTextSelected]}>{personDisplayName(member).slice(0, 1)}</Text></View>
               <View style={styles.mergeCandidateCopy}><Text numberOfLines={1} style={styles.mergeCandidateName}>{personDisplayName(member)}</Text><Text numberOfLines={1} style={styles.mergeCandidateMeta}>{member.relationToMe ?? '未设置关系'}</Text></View>
               <View style={[styles.mergeCheckbox, selected && styles.mergeCheckboxSelected]}>{selected ? <SymbolView name={{ android: 'check', ios: 'checkmark', web: 'check' }} size={15} tintColor={colors.onLife} type="hierarchical" /> : null}</View>
             </Pressable>;
@@ -463,27 +463,27 @@ function formatInviteRemaining(value: string): string {
 const styles = createThemedStyles(() => ({
   safeArea: { flex: 1, backgroundColor: colors.paper },
   container: { padding: spacing.lg, paddingBottom: spacing.xxl + 96 },
-  growCard: { marginTop: spacing.md, padding: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lifeLine, borderRadius: 6, backgroundColor: colors.sheet },
-  growLabel: { color: colors.life, fontFamily: typography.mono, fontSize: 9, letterSpacing: 1.1 },
+  growCard: { marginTop: spacing.md, padding: spacing.md, borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 14, backgroundColor: colors.sheet },
+  growLabel: { color: colors.life, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1.1 },
   growQuote: { marginTop: spacing.sm, color: colors.ink, fontFamily: typography.display, fontSize: 15, lineHeight: 24 },
-  growSource: { marginTop: spacing.xs, color: colors.inkFaint, fontSize: 9 },
+  growSource: { marginTop: spacing.xs, color: colors.inkFaint, fontSize: 11, ...TABULAR_NUMS },
   growActions: { marginTop: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  growPrimary: { minHeight: 44, paddingHorizontal: spacing.md, justifyContent: 'center', borderRadius: 20, backgroundColor: colors.life },
-  growPrimaryText: { color: colors.onLife, fontSize: 10, fontWeight: '700' },
-  growSecondary: { minHeight: 44, paddingHorizontal: spacing.md, justifyContent: 'center', borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 20 },
-  growSecondaryText: { color: colors.life, fontSize: 10, fontWeight: '700' },
+  growPrimary: { minHeight: 44, paddingHorizontal: spacing.md, justifyContent: 'center', borderRadius: 12, backgroundColor: colors.life },
+  growPrimaryText: { color: colors.onLife, fontSize: 12, fontWeight: '700' },
+  growSecondary: { minHeight: 44, paddingHorizontal: spacing.md, justifyContent: 'center', borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 12 },
+  growSecondaryText: { color: colors.life, fontSize: 12, fontWeight: '700' },
   growQuiet: { minHeight: 40, paddingHorizontal: spacing.sm, justifyContent: 'center' },
-  growQuietText: { color: colors.inkFaint, fontSize: 10 },
-  identityCard: { padding: spacing.lg, borderRadius: 6, backgroundColor: colors.sheet },
+  growQuietText: { color: colors.inkFaint, fontSize: 11 },
+  identityCard: { padding: spacing.lg, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   identityRow: { flexDirection: 'row', alignItems: 'center' },
-  avatar: { width: 76, height: 76, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: 38, backgroundColor: colors.life },
+  avatar: { width: 76, height: 76, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: 38, backgroundColor: colors.lifeLight },
   avatarImage: { width: '100%', height: '100%' },
-  avatarText: { color: colors.onLife, fontFamily: typography.display, fontSize: 31 },
+  avatarText: { color: colors.ink, fontFamily: typography.display, fontSize: 31 },
   identityCopy: { flex: 1, marginLeft: spacing.lg, alignItems: 'flex-start' },
   name: { color: colors.ink, fontFamily: typography.display, fontSize: 30, lineHeight: 38 },
   relationPill: { maxWidth: '100%', marginTop: spacing.sm, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, backgroundColor: colors.lifeLight },
-  relation: { color: colors.life, fontSize: 10 },
-  privateBadge: { marginTop: spacing.sm, color: colors.danger, fontSize: 10 },
+  relation: { color: colors.life, fontSize: 11 },
+  privateBadge: { marginTop: spacing.sm, color: colors.danger, fontSize: 11 },
   impressionAiButton: { alignSelf: 'flex-start', minHeight: 32, marginTop: spacing.sm, alignItems: 'center', justifyContent: 'center' },
   impressionAiText: { color: colors.inkFaint, fontSize: typography.size.meta, fontWeight: '700' },
   impressionBlock: { marginTop: spacing.lg, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
@@ -493,83 +493,83 @@ const styles = createThemedStyles(() => ({
   sectionHeading: { marginTop: spacing.xl, marginBottom: spacing.sm },
   importantDateHeading: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   sectionEyebrow: { color: colors.inkFaint, fontSize: typography.size.meta, letterSpacing: 1.1 },
-  sectionHeadingMeta: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9 },
-  profileCard: { paddingHorizontal: spacing.md, borderRadius: 6, backgroundColor: colors.sheet },
+  sectionHeadingMeta: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS },
+  profileCard: { paddingHorizontal: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   profileRow: { minHeight: 70, paddingVertical: spacing.md, flexDirection: 'row', alignItems: 'center' },
   tagRow: { alignItems: 'flex-start' },
   profileLabel: { width: 58, paddingTop: 1, color: colors.inkFaint, fontSize: 11 },
   profileValue: { flex: 1 },
   genderValue: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   genderFallback: { width: 16, color: colors.life, fontSize: 16, lineHeight: 19, textAlign: 'center' },
-  profileMetaTitle: { color: colors.ink, fontSize: 12 },
-  profileMetaHint: { marginTop: 5, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9 },
-  profileEmpty: { color: colors.inkFaint, fontSize: 10 },
+  profileMetaTitle: { color: colors.ink, fontSize: 12, ...TABULAR_NUMS },
+  profileMetaHint: { marginTop: 5, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS },
+  profileEmpty: { color: colors.inkFaint, fontSize: 11 },
   contactLine: { minHeight: 28, flexDirection: 'row', alignItems: 'flex-start' },
-  contactType: { width: 72, color: colors.inkFaint, fontSize: 10 },
-  contactValue: { minWidth: 0, flex: 1, color: colors.ink, fontSize: 12 },
+  contactType: { width: 72, color: colors.inkFaint, fontSize: 11 },
+  contactValue: { minWidth: 0, flex: 1, color: colors.ink, fontSize: 12, ...TABULAR_NUMS },
   profileDivider: { marginLeft: 58, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
-  importantDateCard: { paddingHorizontal: spacing.md, borderRadius: 6, backgroundColor: colors.sheet },
+  importantDateCard: { paddingHorizontal: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   importantDateRow: { minHeight: 82, paddingVertical: spacing.md, flexDirection: 'row', alignItems: 'center' },
-  importantDateMarker: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: colors.lifeLight },
-  importantDateMonth: { color: colors.life, fontFamily: typography.mono, fontSize: 9, letterSpacing: 0.6 },
-  importantDateDay: { marginTop: 1, color: colors.life, fontFamily: typography.display, fontSize: 18, lineHeight: 20 },
+  importantDateMarker: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.lifeLight },
+  importantDateMonth: { color: colors.life, fontFamily: typography.mono, fontSize: 10, letterSpacing: 0.6, ...TABULAR_NUMS },
+  importantDateDay: { marginTop: 1, color: colors.life, fontFamily: typography.display, fontSize: 18, lineHeight: 20, ...TABULAR_NUMS },
   importantDateCopy: { minWidth: 0, flex: 1, marginLeft: spacing.md },
   importantDateName: { color: colors.ink, fontFamily: typography.display, fontSize: 15, lineHeight: 20 },
   importantDateValueRow: { marginTop: 4, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  importantDateValue: { color: colors.inkSoft, fontFamily: typography.mono, fontSize: 10 },
-  importantDateReminder: { paddingHorizontal: 6, paddingVertical: 3, borderRadius: 8, backgroundColor: colors.lifeLight, color: colors.life, fontSize: 9 },
+  importantDateValue: { color: colors.inkSoft, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS },
+  importantDateReminder: { paddingHorizontal: 6, paddingVertical: 3, borderRadius: 8, backgroundColor: colors.lifeLight, color: colors.life, fontSize: 11 },
   importantDateReminderOff: { backgroundColor: colors.paper, color: colors.inkFaint },
-  importantDateNote: { marginTop: 5, color: colors.inkFaint, fontSize: 10, lineHeight: 16 },
+  importantDateNote: { marginTop: 5, color: colors.inkFaint, fontSize: 11, lineHeight: 17 },
   importantDateDivider: { marginLeft: 46 + spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
-  privateToggle: { minHeight: 44, marginTop: spacing.sm, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.lifeLight },
-  privateToggleText: { color: colors.life, fontSize: 11, fontWeight: '700' },
+  privateToggle: { minHeight: 44, marginTop: spacing.sm, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 12, backgroundColor: colors.lifeLight },
+  privateToggleText: { color: colors.life, fontSize: 12, fontWeight: '700' },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   tag: { paddingHorizontal: 11, paddingVertical: 7, borderRadius: 15, backgroundColor: colors.lifeLight },
-  tagText: { color: colors.life, fontSize: 9 },
-  featureCard: { overflow: 'hidden', borderRadius: 6, backgroundColor: colors.sheet },
+  tagText: { color: colors.life, fontSize: 11 },
+  featureCard: { overflow: 'hidden', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   featureRow: { minHeight: 76, paddingHorizontal: spacing.md, paddingVertical: spacing.md, flexDirection: 'row', alignItems: 'center' },
   featureRowPressed: { opacity: 0.58 },
   featureCopy: { flex: 1, paddingRight: spacing.md },
   featureTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 15 },
-  featureHint: { marginTop: 5, color: colors.inkFaint, fontSize: 9, lineHeight: 15 },
+  featureHint: { marginTop: 5, color: colors.inkFaint, fontSize: 11, lineHeight: 16, ...TABULAR_NUMS },
   featureMeta: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   featureDivider: { marginLeft: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
-  albumCount: { color: colors.life, fontSize: 10 },
+  albumCount: { color: colors.life, fontSize: 11, ...TABULAR_NUMS },
   memorySwitch: { width: 40, height: 24, padding: 3, justifyContent: 'center', borderRadius: 12, backgroundColor: colors.line },
   memorySwitchOn: { backgroundColor: colors.life },
   memoryThumb: { width: 18, height: 18, borderRadius: 9, backgroundColor: colors.sheet },
   memoryThumbOn: { alignSelf: 'flex-end' },
   sectionLine: { marginTop: spacing.xxl, paddingBottom: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   sectionTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 18 },
-  count: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9 },
-  emptyCard: { marginTop: spacing.lg, padding: spacing.lg, borderRadius: 6, backgroundColor: colors.sheet },
+  count: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS },
+  emptyCard: { marginTop: spacing.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   emptyTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 17 },
-  emptyText: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 11, lineHeight: 20 },
+  emptyText: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 12, lineHeight: 20 },
   memory: { paddingVertical: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   memoryPressed: { opacity: 0.62 },
   timelineControls: { marginTop: spacing.md, gap: spacing.sm },
   controlRow: { flexDirection: 'row', gap: spacing.sm },
-  controlChip: { paddingHorizontal: spacing.md, paddingVertical: 8, borderRadius: 16, backgroundColor: colors.sheet },
-  controlChipActive: { backgroundColor: colors.life },
-  controlChipText: { color: colors.inkSoft, fontSize: 10 },
+  controlChip: { paddingHorizontal: spacing.md, paddingVertical: 8, borderWidth: 1, borderColor: colors.line, borderRadius: 16, backgroundColor: colors.sheet },
+  controlChipActive: { borderColor: colors.life, backgroundColor: colors.life },
+  controlChipText: { color: colors.inkSoft, fontSize: 11 },
   controlChipTextActive: { color: colors.onLife, fontWeight: '700' },
-  writeEventButton: { minHeight: 38, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 19, backgroundColor: colors.life },
-  writeEventText: { color: colors.onLife, fontSize: 10, fontWeight: '800' },
+  writeEventButton: { minHeight: 38, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 12, backgroundColor: colors.life },
+  writeEventText: { color: colors.onLife, fontSize: 11, fontWeight: '800' },
   disabled: { opacity: 0.45 },
-  eventCard: { marginTop: spacing.md, padding: spacing.md, borderRadius: 6, backgroundColor: colors.sheet },
+  eventCard: { marginTop: spacing.md, padding: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   eventCardHead: { flexDirection: 'row', alignItems: 'center' },
   eventMarker: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: colors.lifeLight },
   eventCardMeta: { minWidth: 0, flex: 1, marginLeft: spacing.sm },
-  eventEyebrow: { color: colors.life, fontFamily: typography.mono, fontSize: 9, letterSpacing: 1 },
-  groupLabel: { marginTop: spacing.md, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9, letterSpacing: 1 },
+  eventEyebrow: { color: colors.life, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1 },
+  groupLabel: { marginTop: spacing.md, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1, ...TABULAR_NUMS },
   eventTitle: { flex: 1, color: colors.ink, fontFamily: typography.display, fontSize: 16 },
-  eventTime: { marginTop: spacing.xs, color: colors.life, fontFamily: typography.mono, fontSize: 10 },
+  eventTime: { marginTop: spacing.xs, color: colors.life, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS },
   eventBody: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 12, lineHeight: 20 },
   eventEmpty: { marginTop: spacing.sm, color: colors.inkFaint, fontSize: 11 },
   mergeSheet: { maxHeight: '86%', paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
   mergeTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 22 },
   mergeHint: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 11, lineHeight: 18 }, mergeEmpty: { paddingVertical: spacing.lg, color: colors.inkFaint, fontSize: 12, textAlign: 'center' },
-  mergeList: { marginTop: spacing.md },
+  mergeList: { minHeight: 0, flexGrow: 0, flexShrink: 1, marginTop: spacing.md },
   mergeListContent: { paddingBottom: spacing.xs },
   mergeCandidate: { minHeight: 68, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   mergeCandidateSelected: { backgroundColor: colors.lifeLight },
@@ -579,20 +579,20 @@ const styles = createThemedStyles(() => ({
   mergeAvatarTextSelected: { color: colors.onLife },
   mergeCandidateCopy: { minWidth: 0, flex: 1, marginLeft: spacing.md },
   mergeCandidateName: { color: colors.ink, fontFamily: typography.display, fontSize: 15 },
-  mergeCandidateMeta: { marginTop: 3, color: colors.inkFaint, fontSize: 10 },
+  mergeCandidateMeta: { marginTop: 3, color: colors.inkFaint, fontSize: 11 },
   mergeCheckbox: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 12 },
   mergeCheckboxSelected: { borderColor: colors.life, backgroundColor: colors.life },
-  mergeConfirm: { minHeight: 50, marginTop: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.life },
+  mergeConfirm: { minHeight: 50, marginTop: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.life },
   mergeConfirmText: { color: colors.onLife, fontSize: 11, fontWeight: '800' },
   mergeCancel: { minHeight: 42, alignItems: 'center', justifyContent: 'center' },
   mergeCancelText: { color: colors.inkSoft, fontSize: 11, fontWeight: '700' },
   menuBackdrop: { position: 'absolute', inset: 0 },
-  moreMenu: { position: 'absolute', minWidth: 180, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, borderRadius: 6, backgroundColor: colors.sheet, shadowColor: '#000', shadowOpacity: 0.16, shadowRadius: 12, shadowOffset: { width: 0, height: 5 }, elevation: 8 },
+  moreMenu: { position: 'absolute', minWidth: 180, overflow: 'hidden', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet, ...floatingShadow() },
   menuItem: { minHeight: 48, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   menuItemText: { color: colors.ink, fontSize: 11, fontWeight: '700' },
   menuItemPressed: { opacity: 0.62 },
-  date: { color: colors.life, fontFamily: typography.mono, fontSize: 9, letterSpacing: 1.1 },
-  memoryImage: { width: '100%', height: 190, marginTop: spacing.md, backgroundColor: colors.lifeLight },
+  date: { color: colors.life, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1.1, ...TABULAR_NUMS },
+  memoryImage: { width: '100%', height: 190, marginTop: spacing.md, borderRadius: 10, backgroundColor: colors.lifeLight },
   body: { marginTop: spacing.sm, color: colors.ink, fontFamily: typography.display, fontSize: 16, lineHeight: 28 },
   missing: { marginTop: spacing.xxl, color: colors.inkSoft, fontFamily: typography.display, fontSize: 17 },
 }));

@@ -51,15 +51,15 @@ export function MusicShareCard({ onRemove, share, variant = 'feed' }: { onRemove
 }
 
 const styles = createThemedStyles(() => ({
-  card: { minHeight: 74, padding: spacing.sm, flexDirection: 'row', alignItems: 'center', overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lifeLine, backgroundColor: colors.lifeLight },
-  cardComposer: { minHeight: 82, backgroundColor: colors.paper },
-  cardShare: { minHeight: 94, padding: spacing.md, borderTopRightRadius: 18, borderBottomLeftRadius: 18, backgroundColor: colors.paper },
+  card: { minHeight: 74, padding: spacing.sm, flexDirection: 'row', alignItems: 'center', overflow: 'hidden', borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 12, backgroundColor: colors.lifeLight },
+  cardComposer: { minHeight: 82, borderColor: colors.line, backgroundColor: colors.paper },
+  cardShare: { minHeight: 94, padding: spacing.md, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.paper },
   cardPressed: { opacity: 0.7 },
-  cover: { borderRadius: 0 },
+  cover: { borderRadius: 8 },
   copy: { flex: 1, minWidth: 0, marginLeft: spacing.md },
-  label: { color: colors.life, fontFamily: typography.mono, fontSize: 8, fontWeight: '700', letterSpacing: 0.8 },
+  label: { color: colors.life, fontFamily: typography.mono, fontSize: 11, fontWeight: '700', letterSpacing: 0.8 },
   title: { marginTop: 4, color: colors.ink, fontFamily: typography.display, fontSize: 15 },
-  meta: { marginTop: 3, color: colors.inkFaint, fontSize: 9 },
+  meta: { marginTop: 3, color: colors.inkFaint, fontSize: 11 },
   action: { width: 34, height: 34, marginLeft: spacing.sm, alignItems: 'center', justifyContent: 'center', borderRadius: 17, backgroundColor: colors.life },
   actionUnavailable: { backgroundColor: colors.lineSoft },
   removeAction: { width: 34, height: 34, marginLeft: spacing.sm, alignItems: 'center', justifyContent: 'center', borderRadius: 17, backgroundColor: colors.lineSoft },

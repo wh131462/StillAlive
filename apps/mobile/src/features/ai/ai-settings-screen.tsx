@@ -13,9 +13,9 @@ import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-s
 import { ToolPageHeader } from '../../shared/components/tool-page-header';
 import { feedback } from '../../shared/feedback';
 import type { FeedbackButton } from '../../shared/feedback';
-import { createThemedStyles } from '../../shared/theme/app-theme';
+import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { AiProviderFormSheet } from './ai-provider-form-sheet';
-import { aiErrorMessage, formatBalance, formatTokens, providerStatusText, providerSubtitle } from './ai-copy';
+import { aiErrorMessage, formatBalance, formatTokens, providerMetaParts, providerStatusText, providerSubtitle } from './ai-copy';
 
 export default function AiSettingsScreen() {
   const router = useRouter();
@@ -134,7 +134,7 @@ export default function AiSettingsScreen() {
 
   const activeMemoryCount = knowledge.memories.filter((item) => item.status === 'active').length;
   const knowledgeDetail = knowledgeStats?.backfillDone
-    ? `${knowledgeStats.chunks} 个片段 · ${knowledgeStats.aggregates} 个汇总`
+    ? `${knowledgeStats.chunks} 个片段，${knowledgeStats.aggregates} 个汇总`
     : '尚未整理，首次问答会自动整理';
 
   return <SafeAreaView style={styles.safeArea}>
@@ -159,6 +159,7 @@ export default function AiSettingsScreen() {
       <View style={styles.card}>
         {providers.map((profile) => {
           const status = providerStatusText(profile);
+          const meta = providerMetaParts(profile);
           return <Pressable
             accessibilityRole="button"
             key={profile.id}
@@ -166,8 +167,15 @@ export default function AiSettingsScreen() {
             style={({ pressed }) => [styles.row, pressed && styles.pressed]}
           >
             <View style={styles.rowCopy}>
-              <Text numberOfLines={1} style={styles.rowTitle}>{profile.label}</Text>
-              <Text numberOfLines={1} style={styles.rowDetail}>{providerSubtitle(profile)}</Text>
+              <View style={styles.rowTitleRow}>
+                <Text numberOfLines={1} style={styles.rowTitle}>{profile.label}</Text>
+                <View style={styles.kindBadge}><Text style={styles.kindBadgeText}>{meta.kindLabel}</Text></View>
+              </View>
+              <View style={styles.rowMetaRow}>
+                <Text numberOfLines={1} style={[styles.rowDetail, styles.rowMetaItem]}>{meta.modelLabel}</Text>
+                {meta.effortLabel ? <Text style={[styles.rowDetail, styles.rowMetaItem]}>{meta.effortLabel}</Text> : null}
+                {meta.keyHint ? <Text style={[styles.rowDetail, styles.rowMetaItem]}>{meta.keyHint}</Text> : null}
+              </View>
               <Text numberOfLines={1} style={[styles.rowStatus, status.tone === 'warn' && styles.rowStatusWarn]}>{status.text}</Text>
             </View>
             {profile.isDefault ? <Text style={styles.defaultBadge}>默认</Text> : null}
@@ -203,7 +211,7 @@ export default function AiSettingsScreen() {
 
     <DraggableBottomSheet accessibilityLabel="选择模型" onClose={() => setModelPicker(null)} open={Boolean(modelPicker)} sheetStyle={styles.modelSheet}>
       <Text style={styles.modelSheetTitle}>选择模型</Text>
-      <ScrollView style={styles.modelList} showsVerticalScrollIndicator={false}>
+      <ScrollView nestedScrollEnabled style={styles.modelList} showsVerticalScrollIndicator={false}>
         {(modelPicker?.models ?? []).map((model) => {
           const provider = providers.find((item) => item.id === modelPicker?.providerId);
           const selected = provider?.modelId === model.id;
@@ -252,15 +260,20 @@ function SettingsLink({ detail, last = false, onPress, title }: { detail: string
 const styles = createThemedStyles(() => ({
   safeArea: { flex: 1, backgroundColor: colors.paper },
   content: { paddingTop: spacing.md, paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl },
-  card: { overflow: 'hidden', borderRadius: 12, backgroundColor: colors.sheet },
+  card: { overflow: 'hidden', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   sectionHeader: { marginTop: spacing.xl, marginBottom: spacing.sm, color: colors.inkFaint, fontSize: typography.size.label },
   footer: { marginTop: spacing.sm, color: colors.inkFaint, fontSize: typography.size.label, lineHeight: 18 },
   row: { minHeight: 52, paddingHorizontal: 16, paddingVertical: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
   rowLast: { borderBottomWidth: 0 },
   rowCopy: { minWidth: 0, flex: 1, justifyContent: 'center' },
-  rowTitle: { color: colors.ink, fontSize: typography.size.bodyLarge },
-  rowDetail: { marginTop: 2, color: colors.inkFaint, fontSize: typography.size.caption },
-  rowStatus: { marginTop: 2, color: colors.inkSoft, fontSize: typography.size.caption },
+  rowTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  rowTitle: { flexShrink: 1, color: colors.ink, fontSize: typography.size.bodyLarge },
+  kindBadge: { paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, backgroundColor: colors.sheetSubtle },
+  kindBadgeText: { color: colors.inkSoft, fontSize: 11, fontWeight: '500' },
+  rowMetaRow: { marginTop: 3, flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, rowGap: 2 },
+  rowMetaItem: { marginTop: 0, flexShrink: 1 },
+  rowDetail: { marginTop: 2, color: colors.inkFaint, fontSize: typography.size.caption, ...TABULAR_NUMS },
+  rowStatus: { marginTop: 2, color: colors.inkSoft, fontSize: typography.size.caption, ...TABULAR_NUMS },
   rowStatusWarn: { color: colors.danger },
   rowAction: { color: colors.life, fontSize: typography.size.body },
   defaultBadge: { color: colors.inkFaint, fontSize: typography.size.caption },
@@ -271,13 +284,13 @@ const styles = createThemedStyles(() => ({
   accentDisabled: { color: colors.inkFaint },
   disabled: { opacity: 0.5 },
   pressed: { opacity: 0.6 },
-  modelSheet: { paddingHorizontal: spacing.lg, paddingBottom: spacing.lg },
-  modelSheetTitle: { paddingTop: spacing.xs, paddingBottom: spacing.sm, color: colors.ink, fontSize: typography.size.title, fontWeight: '700' },
-  modelList: { maxHeight: 360, flexGrow: 0 },
+  modelSheet: { maxHeight: '78%', paddingHorizontal: spacing.lg, paddingBottom: spacing.lg },
+  modelSheetTitle: { paddingTop: spacing.xs, paddingBottom: spacing.sm, color: colors.ink, fontFamily: typography.display, fontSize: typography.size.title },
+  modelList: { minHeight: 0, maxHeight: 360, flexGrow: 0, flexShrink: 1 },
   modelRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
   modelName: { flex: 1, color: colors.ink, fontSize: typography.size.body },
-  modelWindow: { marginLeft: spacing.sm, color: colors.inkFaint, fontSize: typography.size.caption },
+  modelWindow: { marginLeft: spacing.sm, color: colors.inkFaint, fontSize: typography.size.caption, ...TABULAR_NUMS },
   modelSelected: { marginLeft: spacing.md, color: colors.life, fontSize: typography.size.caption },
-  modelCancel: { marginTop: spacing.md, minHeight: 50, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.paper },
+  modelCancel: { marginTop: spacing.md, minHeight: 50, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.sheetSubtle },
   modelCancelText: { color: colors.ink, fontSize: typography.size.bodyLarge, fontWeight: '600' },
 }));

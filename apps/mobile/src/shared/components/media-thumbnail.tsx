@@ -4,6 +4,7 @@ import { VideoView, useVideoPlayer } from 'expo-video';
 import { SymbolView } from 'expo-symbols';
 import type { Media } from '@still-alive/types';
 import { colors } from '@still-alive/tokens';
+import { createThemedStyles, TABULAR_NUMS } from '../theme/app-theme';
 
 export function MediaThumbnail({ accessibilityLabel, item, resizeMode = 'cover', style }: { accessibilityLabel?: string; item: Media | null | undefined; resizeMode?: ImageResizeMode; style?: StyleProp<ViewStyle> }) {
   const [failed, setFailed] = useState(false);
@@ -62,11 +63,11 @@ function formatDuration(value: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles(() => StyleSheet.create({
   frame: { overflow: 'hidden', backgroundColor: colors.lifeLight },
   image: { width: '100%', height: '100%' },
   video: { width: '100%', height: '100%', overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.codeBackground },
   videoPlay: { position: 'absolute', left: 10, bottom: 10, width: 28, height: 28, alignItems: 'center', justifyContent: 'center', paddingLeft: 1, borderRadius: 14, backgroundColor: 'rgba(12, 16, 14, 0.68)' },
-  duration: { position: 'absolute', right: 10, bottom: 10, paddingHorizontal: 6, paddingVertical: 4, borderRadius: 3, color: 'rgba(255,255,255,0.9)', backgroundColor: 'rgba(0,0,0,0.64)', fontFamily: 'monospace', fontSize: 10 },
+  duration: { position: 'absolute', right: 10, bottom: 10, paddingHorizontal: 6, paddingVertical: 4, borderRadius: 6, color: 'rgba(255,255,255,0.9)', backgroundColor: 'rgba(0,0,0,0.64)', fontFamily: 'monospace', fontSize: 11, ...TABULAR_NUMS },
   unavailable: { width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.sheet },
-});
+}));

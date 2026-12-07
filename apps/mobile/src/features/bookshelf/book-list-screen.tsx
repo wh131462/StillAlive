@@ -9,7 +9,7 @@ import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import { useAppState } from '../../application/state/app-state';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
 import { feedback } from '../../shared/feedback';
-import { createThemedStyles } from '../../shared/theme/app-theme';
+import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { ToolPageHeader, ToolPageHeaderAction } from '../../shared/components/tool-page-header';
 import { pageFromBookLocation } from './book-reader';
 import { BookListCover } from './book-list-cover';
@@ -112,7 +112,7 @@ export default function BookListScreen() {
 
     <DraggableBottomSheet onClose={() => setPickerVisible(false)} open={pickerVisible} sheetStyle={[styles.pickerSheet, { paddingBottom: Math.max(spacing.lg, insets.bottom + spacing.md) }]}>
       <View style={styles.sheetHeading}><Text style={styles.sheetTitle}>添加书籍</Text><Text style={styles.sheetMeta}>已选择 {selectedBookIds.size} 本</Text></View>
-      <ScrollView contentContainerStyle={styles.pickerContent} style={styles.pickerList}>{availableBooks.map((book) => { const checked = selectedBookIds.has(book.id); return <Pressable key={book.id} accessibilityRole="checkbox" accessibilityState={{ checked }} onPress={() => toggleBook(book.id)} style={({ pressed }) => [styles.pickerRow, pressed && styles.pressed]}><View style={[styles.checkbox, checked && styles.checkboxActive]}>{checked ? <SymbolView name={{ android: 'check', ios: 'checkmark', web: 'check' }} size={15} tintColor={colors.onLife} type="hierarchical" /> : null}</View><BookThumb book={book} media={media} /><View style={styles.pickerCopy}><Text numberOfLines={1} style={styles.bookTitle}>{book.title}</Text><Text numberOfLines={1} style={styles.bookMeta}>{book.author || '作者未知'} · {book.format.toUpperCase()}</Text></View></Pressable>; })}{!availableBooks.length ? <View style={styles.pickerEmpty}><Text style={styles.emptyText}>书架中的书都已加入这个书单</Text></View> : null}</ScrollView>
+      <ScrollView contentContainerStyle={styles.pickerContent} nestedScrollEnabled style={styles.pickerList}>{availableBooks.map((book) => { const checked = selectedBookIds.has(book.id); return <Pressable key={book.id} accessibilityRole="checkbox" accessibilityState={{ checked }} onPress={() => toggleBook(book.id)} style={({ pressed }) => [styles.pickerRow, pressed && styles.pressed]}><View style={[styles.checkbox, checked && styles.checkboxActive]}>{checked ? <SymbolView name={{ android: 'check', ios: 'checkmark', web: 'check' }} size={15} tintColor={colors.onLife} type="hierarchical" /> : null}</View><BookThumb book={book} media={media} /><View style={styles.pickerCopy}><Text numberOfLines={1} style={styles.bookTitle}>{book.title}</Text><View style={styles.bookMetaRow}><Text numberOfLines={1} style={styles.bookMetaText}>{book.author || '作者未知'}</Text><View style={styles.formatBadge}><Text style={styles.formatBadgeText}>{book.format.toUpperCase()}</Text></View></View></View></Pressable>; })}{!availableBooks.length ? <View style={styles.pickerEmpty}><Text style={styles.emptyText}>书架中的书都已加入这个书单</Text></View> : null}</ScrollView>
       <Pressable disabled={!selectedBookIds.size} onPress={() => void addSelectedBooks()} style={[styles.confirmButton, !selectedBookIds.size && styles.disabled]}><Text style={styles.confirmButtonText}>添加 {selectedBookIds.size ? `${selectedBookIds.size} 本` : '书籍'}</Text></Pressable>
     </DraggableBottomSheet>
 
@@ -130,7 +130,7 @@ export default function BookListScreen() {
 }
 
 function BookRow({ book, media, onPress, onRemove }: { book: Book; media: Media[]; onPress(): void; onRemove(): void }) {
-  return <View style={styles.bookRow}><Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.bookMain, pressed && styles.pressed]}><BookThumb book={book} media={media} /><View style={styles.bookCopy}><Text numberOfLines={2} style={styles.bookTitle}>{book.title}</Text><Text numberOfLines={1} style={styles.bookMeta}>{book.author || '作者未知'} · {progressLabel(book)}</Text></View></Pressable><Pressable accessibilityLabel={`将 ${book.title} 移出书单`} onPress={onRemove} style={styles.removeButton}><SymbolView name={{ android: 'remove_circle_outline', ios: 'minus.circle', web: 'remove_circle_outline' }} size={20} tintColor={colors.inkFaint} type="hierarchical" /></Pressable></View>;
+  return <View style={styles.bookRow}><Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.bookMain, pressed && styles.pressed]}><BookThumb book={book} media={media} /><View style={styles.bookCopy}><Text numberOfLines={2} style={styles.bookTitle}>{book.title}</Text><View style={styles.bookMetaRow}><Text numberOfLines={1} style={styles.bookMetaText}>{book.author || '作者未知'}</Text><Text style={styles.bookProgress}>{progressLabel(book)}</Text></View></View></Pressable><Pressable accessibilityLabel={`将 ${book.title} 移出书单`} onPress={onRemove} style={styles.removeButton}><SymbolView name={{ android: 'remove_circle_outline', ios: 'minus.circle', web: 'remove_circle_outline' }} size={20} tintColor={colors.inkFaint} type="hierarchical" /></Pressable></View>;
 }
 
 function BookThumb({ book, media }: { book: Book; media: Media[] }) {
@@ -157,52 +157,56 @@ const styles = createThemedStyles(() => ({
   summary: { paddingTop: spacing.md, paddingBottom: spacing.lg, flexDirection: 'row', alignItems: 'center' },
   summaryCopy: { flex: 1, minWidth: 0, marginLeft: spacing.md },
   summaryTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 23, lineHeight: 30 },
-  summaryMeta: { marginTop: 5, color: colors.inkFaint, fontSize: 10 },
+  summaryMeta: { marginTop: 5, color: colors.inkFaint, fontSize: 11, ...TABULAR_NUMS },
   listHeader: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   listTitleRow: { flexDirection: 'row', alignItems: 'baseline' },
   listTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 18 },
-  listCount: { marginLeft: spacing.sm, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9 },
+  listCount: { marginLeft: spacing.sm, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS },
   addButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   bookRow: { minHeight: 82, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
   bookMain: { flex: 1, minWidth: 0, minHeight: 82, flexDirection: 'row', alignItems: 'center' },
-  bookCover: { width: 38, height: 52, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  bookCover: { width: 38, height: 52, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderRadius: 6 },
   coverImage: { width: '100%', height: '100%' },
   coverInitial: { color: colors.ink, fontFamily: typography.display, fontSize: 16 },
   bookCopy: { flex: 1, minWidth: 0, marginLeft: spacing.md },
   bookTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 14, lineHeight: 20 },
-  bookMeta: { marginTop: 4, color: colors.inkFaint, fontSize: 10 },
+  bookMetaRow: { marginTop: 4, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  bookMetaText: { flexShrink: 1, color: colors.inkFaint, fontSize: 11 },
+  bookProgress: { flexShrink: 0, color: colors.inkSoft, fontSize: 11, ...TABULAR_NUMS },
+  formatBadge: { paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, backgroundColor: colors.sheetSubtle },
+  formatBadgeText: { color: colors.inkSoft, fontFamily: typography.mono, fontSize: 11 },
   removeButton: { width: 44, height: 54, alignItems: 'center', justifyContent: 'center' },
-  empty: { marginTop: spacing.xl, padding: spacing.xl, alignItems: 'center', backgroundColor: colors.sheet, borderRadius: 6 },
+  empty: { marginTop: spacing.xl, padding: spacing.xl, alignItems: 'center', borderWidth: 1, borderColor: colors.line, backgroundColor: colors.sheet, borderRadius: 14 },
   emptyTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 18 },
-  emptyText: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 11, textAlign: 'center' },
-  emptyAction: { minHeight: 42, marginTop: spacing.lg, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lifeLine, borderRadius: 6 },
-  emptyActionText: { color: colors.life, fontSize: 11, fontWeight: '700' },
+  emptyText: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 12, textAlign: 'center' },
+  emptyAction: { minHeight: 42, marginTop: spacing.lg, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 12 },
+  emptyActionText: { color: colors.life, fontSize: 12, fontWeight: '700' },
   pickerSheet: { height: '82%', paddingHorizontal: spacing.lg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, backgroundColor: colors.sheet },
   sheetHeading: { minHeight: 58, justifyContent: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   sheetTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 20 },
-  sheetMeta: { marginTop: 3, color: colors.inkFaint, fontSize: 10 },
-  pickerList: { flex: 1 },
+  sheetMeta: { marginTop: 3, color: colors.inkFaint, fontSize: 11, ...TABULAR_NUMS },
+  pickerList: { minHeight: 0, flexGrow: 0, flexShrink: 1 },
   pickerContent: { paddingBottom: spacing.md },
   pickerRow: { minHeight: 70, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
-  checkbox: { width: 22, height: 22, marginRight: spacing.md, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, borderRadius: 5 },
+  checkbox: { width: 22, height: 22, marginRight: spacing.md, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 6 },
   checkboxActive: { borderColor: colors.life, backgroundColor: colors.life },
   pickerCopy: { flex: 1, minWidth: 0, marginLeft: spacing.md },
   pickerEmpty: { paddingVertical: spacing.xxl },
-  confirmButton: { minHeight: 50, marginTop: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.life },
+  confirmButton: { minHeight: 50, marginTop: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.life },
   confirmButtonText: { color: colors.onLife, fontSize: 12, fontWeight: '700' },
   actionSheet: { paddingHorizontal: spacing.lg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, backgroundColor: colors.sheet },
   actionHeader: { minHeight: 84, paddingBottom: spacing.md, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   actionCopy: { flex: 1, minWidth: 0, marginLeft: spacing.md },
-  actionLabel: { color: colors.life, fontFamily: typography.mono, fontSize: 9 },
+  actionLabel: { color: colors.life, fontFamily: typography.mono, fontSize: 11 },
   actionTitle: { marginTop: 3, color: colors.ink, fontFamily: typography.display, fontSize: 17, lineHeight: 22 },
-  actionMeta: { marginTop: 3, color: colors.inkFaint, fontSize: 10 },
+  actionMeta: { marginTop: 3, color: colors.inkFaint, fontSize: 11, ...TABULAR_NUMS },
   actionOption: { minHeight: 56, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
   actionOptionText: { color: colors.ink, fontSize: 13 },
   actionOptionDanger: { color: colors.danger },
-  cancelAction: { minHeight: 48, marginTop: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.paper },
-  cancelText: { color: colors.inkSoft, fontSize: 11, fontWeight: '600' },
+  cancelAction: { minHeight: 48, marginTop: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.sheetSubtle },
+  cancelText: { color: colors.inkSoft, fontSize: 12, fontWeight: '600' },
   editSheet: { paddingHorizontal: spacing.lg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, backgroundColor: colors.sheet },
-  editInput: { minHeight: 50, marginTop: spacing.lg, paddingHorizontal: spacing.md, borderRadius: 6, backgroundColor: colors.paper, color: colors.ink, fontSize: 14 },
+  editInput: { minHeight: 50, marginTop: spacing.lg, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.paper, color: colors.ink, fontSize: 14 },
   disabled: { opacity: 0.4 },
   pressed: { opacity: 0.64 },
 }));

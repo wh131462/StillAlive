@@ -8,6 +8,7 @@ export interface EditorTheme {
   colorScheme: 'light' | 'dark';
   paper: string;
   sheet: string;
+  sheetSubtle: string;
   ink: string;
   inkSoft: string;
   inkFaint: string;
@@ -24,6 +25,52 @@ export interface EditorTheme {
   overlay: string;
   codeBackground: string;
   codeForeground: string;
+}
+
+export const TABULAR_NUMS: TextStyle = { fontVariant: ['tabular-nums'] };
+
+export const HERO_BOOK_RADIUS = {
+  borderTopLeftRadius: 4,
+  borderBottomRightRadius: 4,
+  borderTopRightRadius: 24,
+  borderBottomLeftRadius: 24,
+} as const;
+
+export const FLOATING_SHADOW = {
+  shadowColor: '#1D2420',
+  shadowOffset: { width: 0, height: 4 },
+  shadowOpacity: 0.06,
+  shadowRadius: 16,
+  elevation: 3,
+} as const;
+
+export const DARK_FLOATING_SHADOW = {
+  shadowColor: '#000000',
+  shadowOffset: { width: 0, height: 6 },
+  shadowOpacity: 0.34,
+  shadowRadius: 16,
+  elevation: 6,
+} as const;
+
+/** Theme-aware floating shadow helper for use inside `createThemedStyles`. */
+export function floatingShadow() {
+  return getActiveColorTheme() === 'midnight' ? DARK_FLOATING_SHADOW : FLOATING_SHADOW;
+}
+
+export const PRESS_ROW = { opacity: 0.72 } as const;
+export const PRESS_BUTTON = { opacity: 0.84, transform: [{ scale: 0.98 }] } as const;
+
+/** Deterministic Morandi avatar background and serif initial ink color for a seed string. */
+export function avatarTone(seed: string): { backgroundColor: string; color: string } {
+  const palette = colors.avatarPalette;
+  let hash = 0;
+  for (let index = 0; index < seed.length; index += 1) {
+    hash = (hash * 31 + seed.charCodeAt(index)) >>> 0;
+  }
+  return {
+    backgroundColor: palette[hash % palette.length],
+    color: colors.avatarInk,
+  };
 }
 
 export const THEME_OPTIONS: ReadonlyArray<{ id: AppThemeId; label: string; colors: ColorTokens }> = [
@@ -86,6 +133,7 @@ export function editorTheme(): EditorTheme {
     colorScheme: getActiveColorTheme() === 'midnight' ? 'dark' : 'light',
     paper: colors.paper,
     sheet: colors.sheet,
+    sheetSubtle: colors.sheetSubtle,
     ink: colors.ink,
     inkSoft: colors.inkSoft,
     inkFaint: colors.inkFaint,

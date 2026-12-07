@@ -4,12 +4,11 @@ import type { ComponentProps, ReactNode } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { colors, radius } from '@still-alive/tokens';
 import { AppKeyboardAvoidingView } from './app-keyboard-avoiding-view';
-import { createThemedStyles } from '../theme/app-theme';
+import { createThemedStyles, floatingShadow } from '../theme/app-theme';
 
 const DISMISS_THRESHOLD = 110;
 const DISMISS_VELOCITY = 0.85;
 const ANIMATION_DURATION = 240;
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 interface DraggableBottomSheetProps {
   children: ReactNode;
@@ -17,7 +16,7 @@ interface DraggableBottomSheetProps {
   onClose(): void;
   onRequestClose?(): void;
   accessibilityLabel?: string;
-  accessibilityRole?: ComponentProps<typeof Pressable>['accessibilityRole'];
+  accessibilityRole?: ComponentProps<typeof View>['accessibilityRole'];
   backdropStyle?: StyleProp<ViewStyle>;
   dismissDisabled?: boolean;
   handleStyle?: StyleProp<ViewStyle>;
@@ -79,12 +78,13 @@ export function DraggableBottomSheet({ accessibilityLabel, accessibilityRole, ba
   }), [dismiss, dismissDisabled, translateY]);
 
   const body = (
-    <Pressable onPress={dismiss} style={[styles.backdrop, backdropStyle]}>
-      <AnimatedPressable accessibilityRole={accessibilityRole} accessibilityViewIsModal onPress={(event) => event.stopPropagation()} style={[styles.sheet, sheetStyle, styles.sheetTopAligned, { transform: [{ translateY }] }]}>
-        <View {...pan.panHandlers} accessibilityLabel={accessibilityLabel ?? '向下拖动关闭'} accessibilityRole="button" hitSlop={12} style={styles.grabber}><View style={[styles.handle, handleStyle]} /></View>
+    <View style={[styles.backdrop, backdropStyle]}>
+      <Pressable accessible={false} onPress={dismiss} style={styles.backdropDismiss} />
+      <Animated.View accessibilityRole={accessibilityRole} accessibilityViewIsModal style={[styles.sheet, sheetStyle, styles.sheetTopAligned, { transform: [{ translateY }] }]}>
+        <View {...pan.panHandlers} accessibilityLabel={accessibilityLabel ?? '向下拖动关闭'} accessibilityRole="button" hitSlop={{ top: 12, right: 24, bottom: 8, left: 24 }} style={styles.grabber}><View style={[styles.handle, handleStyle]} /></View>
         {children}
-      </AnimatedPressable>
-    </Pressable>
+      </Animated.View>
+    </View>
   );
 
   return <Modal animationType="none" onRequestClose={onRequestClose ?? dismiss} statusBarTranslucent={statusBarTranslucent} transparent visible={open}>{keyboardAvoiding ? <AppKeyboardAvoidingView style={styles.flex}>{body}</AppKeyboardAvoidingView> : body}</Modal>;
@@ -93,7 +93,17 @@ export function DraggableBottomSheet({ accessibilityLabel, accessibilityRole, ba
 const styles = createThemedStyles(() => ({
   flex: { flex: 1 },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.backdrop },
-  sheet: { borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, backgroundColor: colors.sheet },
+  backdropDismiss: { flex: 1, width: '100%' },
+  sheet: {
+    maxHeight: '92%',
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    borderTopWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.sheet,
+    ...floatingShadow(),
+    elevation: 6,
+  },
   sheetTopAligned: { paddingTop: 0 },
   grabber: { width: 64, height: 20, alignSelf: 'center', alignItems: 'center', justifyContent: 'center' },
   handle: { width: 38, height: 4, borderRadius: 2, backgroundColor: colors.line },

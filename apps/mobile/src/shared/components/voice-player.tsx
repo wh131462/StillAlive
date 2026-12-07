@@ -1,8 +1,8 @@
 import { Pressable, Text, View } from 'react-native';
 import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from 'expo-audio';
 import { SymbolView } from 'expo-symbols';
-import { colors, radius, spacing, typography } from '@still-alive/tokens';
-import { createThemedStyles } from '../theme/app-theme';
+import { colors, spacing, typography } from '@still-alive/tokens';
+import { createThemedStyles, TABULAR_NUMS } from '../theme/app-theme';
 
 const WAVE_HEIGHTS = [10, 16, 24, 15, 30, 19, 12, 27, 17, 32, 21, 14, 25, 18, 11, 22, 29, 16];
 
@@ -47,7 +47,7 @@ export function formatDuration(durationMs: number | null): string {
 }
 
 const styles = createThemedStyles(() => ({
-  card: { minHeight: 74, padding: spacing.md, flexDirection: 'row', alignItems: 'center', borderTopRightRadius: radius.lg, borderBottomLeftRadius: radius.lg, backgroundColor: colors.lifeLight },
+  card: { minHeight: 74, padding: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 12, backgroundColor: colors.lifeLight },
   pressed: { opacity: 0.72 },
   playButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 21, backgroundColor: colors.life },
   content: { flex: 1, marginLeft: spacing.md },
@@ -55,6 +55,6 @@ const styles = createThemedStyles(() => ({
   waveBar: { width: 3, borderRadius: 2, backgroundColor: colors.lifeLine },
   waveBarPlayed: { backgroundColor: colors.life },
   meta: { marginTop: 3, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  label: { color: colors.life, fontFamily: typography.mono, fontSize: 9, letterSpacing: 0.8 },
-  duration: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9 },
+  label: { color: colors.life, fontFamily: typography.mono, fontSize: 11, letterSpacing: 0.6 },
+  duration: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS },
 }));

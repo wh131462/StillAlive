@@ -13,7 +13,7 @@ import type { ProfileCollectionCryptoCommand, ProfileCollectionCryptoResult } fr
 import { useAppState } from '../../application/state/app-state';
 import { encodeProfileCollectionInvitation, PROFILE_COLLECTION_INVITATION_DAYS, profileCollectionInvitationUrl } from './profile-collection';
 import type { ProfileCollectionInvitationV1, ProfileCollectionTagOption } from './profile-collection';
-import { createThemedStyles } from '../../shared/theme/app-theme';
+import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { ToolPageHeader } from '../../shared/components/tool-page-header';
 import { executeProfileCollectionCrypto, isNativeProfileCollectionCryptoAvailable } from './profile-collection-crypto';
 
@@ -183,31 +183,31 @@ function formatExpiry(value: string): string {
 const styles = createThemedStyles(() => ({
   safeArea: { flex: 1, backgroundColor: colors.paper },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl },
-  intro: { padding: spacing.lg, borderRadius: 6, backgroundColor: colors.life },
+  intro: { padding: spacing.lg, borderRadius: 14, backgroundColor: colors.life },
   introEyebrow: { color: colors.sunInk, fontFamily: typography.mono, fontSize: typography.size.meta, letterSpacing: 1.2 },
   introTitle: { marginTop: spacing.md, color: colors.onLife, fontFamily: typography.display, fontSize: 25, lineHeight: 34 },
   introText: { marginTop: spacing.sm, color: colors.onLife, opacity: 0.72, fontSize: 11, lineHeight: 19 },
-  fieldList: { marginTop: spacing.lg, paddingHorizontal: spacing.md, overflow: 'hidden', borderRadius: 6, backgroundColor: colors.sheet },
+  fieldList: { marginTop: spacing.lg, paddingHorizontal: spacing.md, overflow: 'hidden', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   fieldRow: { minHeight: 72, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   fieldRowLast: { borderBottomWidth: 0 },
   checkbox: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 12 },
   checkboxSelected: { borderColor: colors.life, backgroundColor: colors.life },
   fieldCopy: { flex: 1, marginLeft: spacing.md },
   fieldTitle: { color: colors.ink, fontSize: 13, fontWeight: '600' },
-  fieldHint: { marginTop: 5, color: colors.inkFaint, fontSize: 10 },
-  primaryButton: { minHeight: 54, marginTop: spacing.xl, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.life },
+  fieldHint: { marginTop: 5, color: colors.inkFaint, fontSize: 11 },
+  primaryButton: { minHeight: 54, marginTop: spacing.xl, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.life },
   primaryButtonDisabled: { opacity: 0.42 },
   primaryButtonText: { color: colors.onLife, fontSize: 12, fontWeight: '700' },
-  secondaryButton: { minHeight: 44, marginTop: spacing.sm, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 6 },
+  secondaryButton: { minHeight: 44, marginTop: spacing.sm, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 12 },
   secondaryButtonText: { color: colors.life, fontSize: 11, fontWeight: '700' },
   doneButton: { minHeight: 44, marginTop: spacing.sm, alignItems: 'center', justifyContent: 'center' },
   doneButtonText: { color: colors.inkFaint, fontSize: 11 },
-  successCard: { marginTop: spacing.lg, padding: spacing.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lifeLine, borderRadius: 6, backgroundColor: colors.sheet },
+  successCard: { marginTop: spacing.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 14, backgroundColor: colors.sheet },
   successEyebrow: { color: colors.life, fontFamily: typography.mono, fontSize: typography.size.meta, letterSpacing: 1.2 },
   successTitle: { marginTop: spacing.md, color: colors.ink, fontFamily: typography.display, fontSize: 22 },
   successText: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 11, lineHeight: 18 },
-  linkText: { marginTop: spacing.md, padding: spacing.md, borderRadius: 6, backgroundColor: colors.paper, color: colors.ink, fontSize: 10, lineHeight: 16 },
-  expiryText: { marginTop: spacing.sm, color: colors.inkFaint, fontSize: 10 },
+  linkText: { marginTop: spacing.md, padding: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 10, backgroundColor: colors.paper, color: colors.ink, fontSize: 11, lineHeight: 17 },
+  expiryText: { marginTop: spacing.sm, color: colors.inkFaint, fontSize: 11, ...TABULAR_NUMS },
   pressed: { opacity: 0.72 },
   missing: { margin: spacing.xl, color: colors.inkSoft },
   cryptoWorker: { position: 'absolute', width: 1, height: 1, opacity: 0 },

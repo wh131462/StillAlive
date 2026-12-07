@@ -6,7 +6,7 @@ import type { PersonEvent } from '@still-alive/types';
 import { colors, spacing, typography } from '@still-alive/tokens';
 import { useAppState } from '../../application/state/app-state';
 import { personDisplayName } from './person-profile';
-import { createThemedStyles, nameTextStyle } from '../../shared/theme/app-theme';
+import { createThemedStyles, nameTextStyle, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { AppKeyboardAvoidingView } from '../../shared/components/app-keyboard-avoiding-view';
 import { ToolPageHeader, ToolPageHeaderTextAction } from '../../shared/components/tool-page-header';
 import { feedback } from '../../shared/feedback';
@@ -87,18 +87,16 @@ export default function PersonEventEditorScreen() {
           <View style={styles.field}>
             <Text style={styles.fieldLabel}>大约发生在</Text>
             <TextInput accessibilityLabel="经历时间" maxLength={40} onChangeText={setTimeText} placeholder="可以模糊一些，如：2018 年夏天" placeholderTextColor={colors.inkFaint} style={styles.input} value={timeText} />
-            <Text style={styles.helper}>不确定具体日期也没关系，留下你记得的时间。</Text>
           </View>
           <View style={styles.field}>
             <Text style={styles.fieldLabel}>写下细节</Text>
             <TextInput accessibilityLabel="经历描述" maxLength={1000} multiline onChangeText={setDescription} placeholder="当时发生了什么？你记住了什么？" placeholderTextColor={colors.inkFaint} style={[styles.input, styles.descriptionInput]} textAlignVertical="top" value={description} />
-            <View style={styles.descriptionFooter}><Text style={styles.helper}>想到什么就写什么，之后还可以继续编辑。</Text><Text style={styles.counter}>{description.length}/1000</Text></View>
+            <View style={styles.descriptionFooter}><Text style={styles.counter}>{description.length}/1000</Text></View>
           </View>
         </View>
 
         <View style={styles.participantCard}>
           <Text style={styles.fieldLabel}>谁也在场</Text>
-          <Text style={styles.helper}>选择参与这段经历的人，至少保留当前人物。</Text>
           <View style={styles.participantList}>{people.map((member) => {
             const selected = participantIds.includes(member.id);
             return <Pressable key={member.id} accessibilityRole="checkbox" accessibilityState={{ checked: selected }} onPress={() => setParticipantIds((current) => {
@@ -109,7 +107,6 @@ export default function PersonEventEditorScreen() {
         </View>
 
         <Pressable accessibilityRole="button" disabled={saving} onPress={() => void save()} style={({ pressed }) => [styles.saveButton, saving && styles.disabled, pressed && styles.pressed]}><Text style={styles.saveButtonText}>{saving ? '正在保存…' : event ? '保存修改' : '保存这段经历'}</Text></Pressable>
-        <Text style={styles.bottomHint}>这段经历会出现在人物详情的共同回忆中。</Text>
       </ScrollView>
     </AppKeyboardAvoidingView>
   </SafeAreaView>;
@@ -119,26 +116,24 @@ const styles = createThemedStyles(() => ({
   flex: { flex: 1 },
   safeArea: { flex: 1, backgroundColor: colors.paper },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl },
-  formCard: { marginTop: spacing.lg, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm, borderRadius: 6, backgroundColor: colors.sheet },
+  formCard: { marginTop: spacing.lg, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   field: { paddingVertical: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   fieldLabel: { color: colors.inkSoft, fontSize: 11, fontWeight: '800' },
   titleInput: { minHeight: 55, marginTop: spacing.sm, padding: 0, color: colors.ink, fontFamily: typography.display, fontSize: 23 },
-  input: { minHeight: 50, marginTop: spacing.sm, paddingHorizontal: spacing.md, borderRadius: 6, backgroundColor: colors.paper, color: colors.ink, fontSize: 13 },
+  input: { minHeight: 50, marginTop: spacing.sm, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.paper, color: colors.ink, fontSize: 13 },
   descriptionInput: { minHeight: 170, paddingTop: spacing.md, lineHeight: 21 },
-  helper: { flex: 1, marginTop: 7, color: colors.inkFaint, fontSize: 10, lineHeight: 16 },
-  counter: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9 },
-  descriptionFooter: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-  participantCard: { marginTop: spacing.md, padding: spacing.lg, borderRadius: 6, backgroundColor: colors.sheet },
+  counter: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS },
+  descriptionFooter: { marginTop: 6, flexDirection: 'row', justifyContent: 'flex-end' },
+  participantCard: { marginTop: spacing.md, padding: spacing.lg, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   participantList: { marginTop: spacing.md, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  participant: { minHeight: 38, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, borderRadius: 20, backgroundColor: colors.paper },
+  participant: { minHeight: 38, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 19, backgroundColor: colors.paper },
   participantSelected: { borderColor: colors.life, backgroundColor: colors.lifeLight },
   dot: { width: 8, height: 8, marginRight: 7, borderRadius: 4, backgroundColor: colors.line },
   dotSelected: { backgroundColor: colors.life },
   participantText: { color: colors.inkSoft, fontSize: 11 },
   participantTextSelected: { color: colors.life, fontWeight: '700' },
-  saveButton: { minHeight: 54, marginTop: spacing.xl, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.life },
-  saveButtonText: { color: colors.onLife, fontSize: 12, fontWeight: '800' },
-  bottomHint: { marginTop: spacing.md, color: colors.inkFaint, fontSize: 10, lineHeight: 17, textAlign: 'center' },
+  saveButton: { minHeight: 54, marginTop: spacing.xl, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.life },
+  saveButtonText: { color: colors.onLife, fontSize: 13, fontWeight: '800' },
   missing: { marginTop: spacing.xxl, padding: spacing.lg, color: colors.inkSoft, fontFamily: typography.display, fontSize: 17 },
   disabled: { opacity: 0.45 },
   pressed: { opacity: 0.62 },

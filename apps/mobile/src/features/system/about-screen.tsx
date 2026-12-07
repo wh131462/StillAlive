@@ -6,7 +6,7 @@ import { ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, 
 import { feedback } from '../../shared/feedback';
 import { useEffect, useRef, useState } from 'react';
 import { colors, radius, spacing, typography } from '@still-alive/tokens';
-import { createThemedStyles } from '../../shared/theme/app-theme';
+import { createThemedStyles, floatingShadow, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { ToolPageHeader } from '../../shared/components/tool-page-header';
 import { AndroidUpdateDialog, type AndroidUpdateNotice } from './android-update-dialog';
 import { checkForAndroidUpdate, getCurrentAndroidVersion, type AndroidUpdateManifest } from './android-update';
@@ -80,6 +80,7 @@ export default function AboutScreen() {
           </View>
           {checkingUpdate ? <ActivityIndicator color={colors.life} size="small" /> : <SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} size={18} tintColor={colors.inkFaint} type="hierarchical" />}
         </Pressable>
+        <View style={styles.separator} />
         <Pressable accessibilityRole="button" onPress={() => router.push('/privacy-policy' as RelativePathString)} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
           <View style={styles.linkIcon}><SymbolView name={{ android: 'shield', ios: 'checkmark.shield', web: 'shield' }} size={20} tintColor={colors.life} type="hierarchical" /></View>
           <View style={styles.linkCopy}><Text style={styles.linkText}>隐私协议</Text></View>
@@ -99,12 +100,12 @@ const styles = createThemedStyles(() => ({
   safeArea: { flex: 1, backgroundColor: colors.paper },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl },
   hero: { alignItems: 'center', paddingVertical: spacing.xl },
-  logoButton: { width: 132, height: 132, overflow: 'hidden', borderRadius: 34, backgroundColor: colors.life, shadowColor: colors.ink, shadowOpacity: 0.12, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 5 },
+  logoButton: { width: 132, height: 132, overflow: 'hidden', borderRadius: 34, backgroundColor: colors.life, ...floatingShadow() },
   logo: { width: '100%', height: '100%' },
   name: { marginTop: spacing.lg, color: colors.ink, fontFamily: typography.display, fontSize: 26 },
-  version: { marginTop: spacing.sm, color: colors.life, fontFamily: typography.mono, fontSize: typography.size.meta, letterSpacing: 1.2 },
+  version: { marginTop: spacing.sm, color: colors.life, fontFamily: typography.mono, fontSize: typography.size.meta, letterSpacing: 1.2, ...TABULAR_NUMS },
   tagline: { marginTop: spacing.md, color: colors.inkSoft, fontSize: typography.size.caption },
-  links: { marginTop: spacing.md, overflow: 'hidden', borderRadius: 6, backgroundColor: colors.sheet },
+  links: { marginTop: spacing.md, overflow: 'hidden', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   link: { minHeight: 64, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center' },
   linkIcon: { width: 36, height: 36, marginRight: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: colors.lifeLight },
   linkCopy: { flex: 1 },

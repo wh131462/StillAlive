@@ -8,7 +8,7 @@ import { SymbolView } from 'expo-symbols';
 import type { MusicPlaybackMode, MusicTrack } from '@still-alive/types';
 import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import { useAppState } from '../../application/state/app-state';
-import { createThemedStyles } from '../../shared/theme/app-theme';
+import { createThemedStyles, floatingShadow } from '../../shared/theme/app-theme';
 import { orderMusicTracksByCollectionEntries } from './music-library';
 import { MusicCover, resolveMusicCoverUri } from './music-cover';
 import { writePersistentError } from '../../infrastructure/platform/persistent-log';
@@ -371,6 +371,7 @@ export function useMusicPlayer(): MusicPlayerValue {
 
 function MiniPlayer({ collapsed, onCollapse, onExpand, onOpen }: { collapsed: boolean; onCollapse(): void; onExpand(): void; onOpen(): void }) {
   const { close, currentTime, currentTrack, duration, next, playing, previous, toggle } = useMusicPlayer();
+  const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const { media, preferences, updatePreferences } = useAppState();
@@ -383,7 +384,7 @@ function MiniPlayer({ collapsed, onCollapse, onExpand, onOpen }: { collapsed: bo
   const initialised = useRef(false);
   const animatedPosition = useRef(new Animated.ValueXY()).current;
   const animatedTranslateY = useMemo(() => Animated.multiply(animatedPosition.y, -1), [animatedPosition.y]);
-  const baseBottom = Math.max(84, insets.bottom + spacing.md);
+  const baseBottom = pathname === '/ai' ? Math.max(118, insets.bottom + 112) : Math.max(92, insets.bottom + 76);
 
   const metricsFor = useCallback((isCollapsed: boolean, isDragging = false) => {
     const compactSize = isDragging ? MINI_PLAYER_DRAG_SIZE : MINI_PLAYER_COLLAPSED_SIZE;
@@ -580,9 +581,9 @@ function animateMiniPlayerLayout(): void {
 
 const styles = createThemedStyles(() => ({
   miniDismissLayer: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 1 },
-  mini: { position: 'absolute', left: 0, zIndex: 2, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.sheet, shadowColor: colors.ink, shadowOpacity: 0.14, shadowRadius: 12, elevation: 6 },
-  miniExpanded: { padding: spacing.xs, overflow: 'hidden', borderWidth: 1, borderColor: colors.lineSoft, borderRadius: 6 },
-  miniCollapsed: { justifyContent: 'center', borderWidth: 1, borderColor: colors.lifeLine, backgroundColor: colors.lifeDeep, shadowOpacity: 0.18, shadowRadius: 8, elevation: 5 },
+  mini: { position: 'absolute', left: 0, zIndex: 2, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.sheet, ...floatingShadow(), elevation: 6 },
+  miniExpanded: { padding: spacing.xs, overflow: 'hidden', borderWidth: 1, borderColor: colors.line, borderRadius: 14 },
+  miniCollapsed: { justifyContent: 'center', borderWidth: 1, borderColor: colors.lifeLine, backgroundColor: colors.lifeDeep, ...floatingShadow(), elevation: 5 },
   miniCollapsedLeft: { borderTopLeftRadius: 0, borderTopRightRadius: 22, borderBottomRightRadius: 22, borderBottomLeftRadius: 0 },
   miniCollapsedRight: { borderTopLeftRadius: 22, borderTopRightRadius: 0, borderBottomRightRadius: 0, borderBottomLeftRadius: 22 },
   miniDragging: { borderRadius: 28 },
@@ -591,8 +592,8 @@ const styles = createThemedStyles(() => ({
   miniInfo: { minWidth: 0, flex: 1, flexDirection: 'row', alignItems: 'center' },
   disc: { borderRadius: 17, borderWidth: 1, borderColor: colors.lifeLine },
   copy: { minWidth: 0, flex: 1, marginLeft: spacing.sm },
-  title: { color: colors.ink, fontFamily: typography.display, fontSize: 12 },
-  artist: { marginTop: 1, color: colors.inkFaint, fontSize: 9 },
+  title: { color: colors.ink, fontFamily: typography.display, fontSize: 13 },
+  artist: { marginTop: 1, color: colors.inkFaint, fontSize: 11 },
   playAction: { width: 34, height: 34, marginLeft: spacing.xs, alignItems: 'center', justifyContent: 'center', borderRadius: 17, backgroundColor: colors.life },
   skipAction: { width: 28, height: 34, alignItems: 'center', justifyContent: 'center' },
   closeAction: { width: 34, height: 42, alignItems: 'center', justifyContent: 'center' },

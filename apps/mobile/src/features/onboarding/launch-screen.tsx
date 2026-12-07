@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Image, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-const BRAND_GREEN = '#1D6B49';
-const BRAND_PAPER = '#F4F6EF';
+const BRAND_GREEN = '#1E5C45';
+const BRAND_PAPER = '#FAF9F5';
 const BRAND_GOLD = '#D4A84F';
 const MINIMUM_VISIBLE_MS = 1250;
 const EXIT_DURATION_MS = 360;
@@ -274,6 +274,7 @@ const styles = StyleSheet.create({
     color: 'rgba(244, 246, 239, 0.68)',
     fontFamily: 'monospace',
     fontSize: 9,
+    fontVariant: ['tabular-nums'],
     fontWeight: '600',
     letterSpacing: 0,
   },

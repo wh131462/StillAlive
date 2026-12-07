@@ -17,7 +17,7 @@ export function richTextContentCss(theme: EditorTheme): string {
     h4 { font-size: 1.16em; } h5 { font-size: 1em; } h6 { color: ${theme.inkSoft}; font-size: 0.9em; letter-spacing: 0.04em; }
     strong { font-weight: 760; } em { font-style: italic; } del { color: ${theme.inkFaint}; }
     a { color: ${theme.life}; text-decoration-color: ${theme.lifeLine}; text-underline-offset: 3px; }
-    blockquote { margin: 1.2em 0; padding: 0.15em 0 0.15em 16px; border-left: 3px solid ${theme.sun}; color: ${theme.inkSoft}; }
+    blockquote { margin: 1.2em 0; padding: ${theme.colorScheme === 'dark' ? '0.45em 12px 0.45em 14px' : '0.15em 0 0.15em 16px'}; border-left: 3px solid ${theme.sun}; border-radius: 0 8px 8px 0; background: ${theme.colorScheme === 'dark' ? 'rgba(255, 255, 255, 0.03)' : 'transparent'}; color: ${theme.inkSoft}; }
     blockquote p:last-child { margin-bottom: 0; }
     ul, ol { margin: 0.5em 0 0.7em; padding-left: 1.45em; list-style-position: outside; }
     ul { list-style-type: disc; } ol { list-style-type: decimal; }
@@ -30,13 +30,14 @@ export function richTextContentCss(theme: EditorTheme): string {
     .task-list-item > input[type="checkbox"]:checked { border-color: ${theme.life}; background: ${theme.life}; }
     .task-list-item > input[type="checkbox"]:checked::after { position: absolute; top: 2px; left: 5px; width: 4px; height: 8px; border: solid ${theme.onLife}; border-width: 0 2px 2px 0; content: ""; transform: rotate(45deg); }
     code { padding: 0.15em 0.36em; border-radius: 5px; background: ${theme.lifeLight}; color: ${theme.life}; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82em; }
-    pre { overflow-x: auto; margin: 1.2em 0; padding: 15px 16px; border-radius: 14px; background: ${theme.codeBackground}; color: ${theme.codeForeground}; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78em; line-height: 1.65; white-space: pre-wrap; }
+    pre { overflow-x: auto; margin: 1.2em 0; padding: 15px 16px; border: 1px solid ${theme.line}; border-radius: 14px; background: ${theme.codeBackground}; color: ${theme.codeForeground}; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78em; line-height: 1.65; white-space: pre-wrap; }
     pre code { padding: 0; background: transparent; color: inherit; font-size: inherit; }
     hr { display: block; width: 100%; height: 0; margin: 2em 0; border: 0; border-top: 1px solid ${theme.line}; background: transparent; }
-    table { display: block; width: 100%; margin: 1.2em 0; overflow-x: auto; border-collapse: collapse; font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, sans-serif; font-size: 0.78em; }
+    ol { font-variant-numeric: tabular-nums; }
+    table { display: block; width: 100%; margin: 1.2em 0; overflow-x: auto; border-collapse: collapse; font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, sans-serif; font-size: 0.78em; font-variant-numeric: tabular-nums; }
     th, td { min-width: 110px; padding: 9px 10px; border: 1px solid ${theme.line}; text-align: left; }
     th[align="right"], td[align="right"] { text-align: right; }
     th[align="center"], td[align="center"] { text-align: center; }
-    th { background: ${theme.paper}; font-weight: 700; }
+    th { background: ${theme.sheetSubtle}; font-weight: 700; }
   `;
 }

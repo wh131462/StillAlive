@@ -3,10 +3,11 @@ import { AppKeyboardAvoidingView } from '../../shared/components/app-keyboard-av
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Image, Pressable, ScrollView, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
+import { LayoutAnimation, Pressable, ScrollView, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SymbolView } from 'expo-symbols';
 import { feedback } from '../../shared/feedback';
 import { toDayKey } from '../../shared/core/day-key';
-import { colors, radius, spacing, typography } from '@still-alive/tokens';
+import { colors, spacing, typography } from '@still-alive/tokens';
 import type { BirthdayCalendar, CheckIn, DayKey, Media, Person, Post, PostComment } from '@still-alive/types';
 import type { NameStyleId } from '@still-alive/types';
 import { useAppState } from '../../application/state/app-state';
@@ -24,7 +25,7 @@ import { birthdayForCalendar, birthdayFromDateString, nextBirthday } from '../pe
 import { resolveDeviceLocation, warmDeviceLocation } from '../../infrastructure/platform/device-location';
 import { ensureAppPermission } from '../../infrastructure/platform/app-permissions';
 import { writePersistentError } from '../../infrastructure/platform/persistent-log';
-import { createThemedStyles, editorTheme } from '../../shared/theme/app-theme';
+import { avatarTone, createThemedStyles, editorTheme, HERO_BOOK_RADIUS, PRESS_BUTTON, PRESS_ROW, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { MusicShareCard } from '../../application/components/music-share-card';
 import { ReadingShareCard } from '../../application/components/reading-share-card';
 import { extractMusicShares, withoutMusicShares } from '../../application/music-share';
@@ -49,7 +50,7 @@ interface BirthdayPrompt {
 }
 
 const AUDIO_WAVE_HEIGHTS = [7, 13, 19, 11, 23, 15, 9, 20, 12, 17, 8, 14];
-const POST_PREVIEW_MAX_HEIGHT = 168;
+const POST_PREVIEW_MAX_HEIGHT = 124;
 
 export default function SpaceScreen() {
   const router = useRouter();
@@ -80,7 +81,6 @@ export default function SpaceScreen() {
   const yesterday = toDayKey(new Date(new Date().setDate(new Date().getDate() - 1)));
   const returningAfterBreak = Boolean(lastCheckInDay && lastCheckInDay !== today && lastCheckInDay !== yesterday);
   const mediaById = useMemo(() => new Map(media.map((item) => [item.id, item])), [media]);
-  const profileAvatar = preferences.profileAvatarMediaId ? mediaById.get(preferences.profileAvatarMediaId) ?? null : null;
   const timelineSections = useMemo(() => buildTimelineSections(posts, checkIns), [checkIns, posts]);
   const upcomingBirthday = useMemo(() => findUpcomingBirthday(people, today), [people, today]);
   const memoryImageId = homeMemory ? firstMediaId(homeMemory.post.bodyMarkdown) : null;
@@ -139,24 +139,41 @@ export default function SpaceScreen() {
     void resolveCheckInCity(todayCheckIn.id, false);
   }, [ready, resolveCheckInCity, todayCheckIn]);
 
+  const handleCheckIn = async () => {
+    if (todayCheckIn) {
+      if (!todayCheckIn.city) void resolveCheckInCity(todayCheckIn.id, true);
+      else feedback.notice(`今天已在${todayCheckIn.city}留下坐标`);
+      return;
+    }
+    try {
+      checkInActionInProgressRef.current = true;
+      setCheckingIn(true);
+      warmDeviceLocation('city');
+      const checkIn = await checkInToday();
+      haptic('success');
+      void resolveCheckInCity(checkIn.id);
+    } catch (cause: unknown) {
+      feedback.alert('暂时无法打卡', cause instanceof Error ? cause.message : '请稍后重试。');
+    } finally {
+      checkInActionInProgressRef.current = false;
+      setCheckingIn(false);
+    }
+  };
+
   const handlePrimaryAction = async () => {
     if (!todayCheckIn) {
-      try {
-        checkInActionInProgressRef.current = true;
-        setCheckingIn(true);
-        warmDeviceLocation('city');
-        const checkIn = await checkInToday();
-        haptic('success');
-        void resolveCheckInCity(checkIn.id);
-      } catch (cause: unknown) {
-        feedback.alert('暂时无法打卡', cause instanceof Error ? cause.message : '请稍后重试。');
-      } finally {
-        checkInActionInProgressRef.current = false;
-        setCheckingIn(false);
-      }
+      await handleCheckIn();
       return;
     }
     router.push('/editor');
+  };
+
+  const handleQuickPhoto = () => {
+    if (!todayCheckIn) {
+      feedback.notice('先打卡留下今日坐标，再开始记录');
+      return;
+    }
+    router.push({ pathname: '/editor', params: { quickAction: 'photo' } });
   };
 
   const completeOnboarding = async () => {
@@ -181,10 +198,14 @@ export default function SpaceScreen() {
     setBirthDateCalendar(calendar);
   };
 
+  const nowDate = new Date();
+  const displayDateText = `${nowDate.getFullYear()}.${String(nowDate.getMonth() + 1).padStart(2, '0')}.${String(nowDate.getDate()).padStart(2, '0')}`;
+  const displayWeekday = weekdayLabel(toDayKey(nowDate));
+
   const listHeader = (
     <View>
       <TabPageHeader
-        action={<Text style={styles.date}>{formatDisplayDate(new Date())}</Text>}
+        action={<View style={styles.dateWrap}><Text style={styles.date}>{displayDateText}</Text><Text style={styles.weekday}>{displayWeekday}</Text></View>}
         eyebrow="STILL ALIVE / SPACE"
         title="空间"
       />
@@ -201,7 +222,14 @@ export default function SpaceScreen() {
       >
         <View pointerEvents="none" style={[styles.checkCardAccent, !showMemoryTrace && !todayCheckIn && styles.checkCardPendingAccent]} />
         <View style={styles.cardMetaRow}>
-          <Text style={[styles.cardMeta, showMemoryTrace && styles.memoryTraceMeta]}>{showMemoryTrace ? 'MEMORY TRACE' : `TODAY ${today.slice(5).replace('-', '.')}`}</Text>
+          {showMemoryTrace ? (
+            <Text style={[styles.cardMeta, styles.memoryTraceMeta]}>MEMORY TRACE</Text>
+          ) : (
+            <View style={styles.cardMetaGroup}>
+              <Text style={styles.cardMeta}>TODAY</Text>
+              <Text style={styles.cardMetaDate}>{today.slice(5).replace('-', '.')}</Text>
+            </View>
+          )}
           <View style={styles.cardPageDots}>
             <View style={[styles.cardPageDot, !showMemoryTrace && styles.cardPageDotActive, !showMemoryTrace && !todayCheckIn && styles.cardPageDotPending]} />
             <View style={[styles.cardPageDot, showMemoryTrace && styles.memoryPageDotActive]} />
@@ -225,31 +253,62 @@ export default function SpaceScreen() {
             <Text style={styles.cardTitle}>
               {!todayCheckIn
                 ? returningAfterBreak ? '欢迎回来，今天也可以重新开始' : '为今天留一个坐标'
-                : hasWritten ? `今天已记下 ${todayPosts.length} 条` : todayCheckIn.city ? `今天，已经在${todayCheckIn.city}留下坐标` : '今天，已经留下了坐标'}
+                : hasWritten
+                  ? <>今天已记下 <Text style={styles.cardTitleCount}>{todayPosts.length}</Text> 条</>
+                  : todayCheckIn.city ? `今天已在${todayCheckIn.city}留下坐标` : '今天，已经留下了坐标'}
             </Text>
-            <Pressable
-              accessibilityRole="button"
-              disabled={!ready || Boolean(error) || checkingIn}
-              onPress={(event) => { event.stopPropagation(); void handlePrimaryAction(); }}
-              style={({ pressed }) => [styles.primaryButton, todayCheckIn && styles.secondaryButton, (!ready || Boolean(error) || checkingIn) && styles.disabled, pressed && styles.pressed]}
-            >
-              <Text style={[styles.primaryButtonText, todayCheckIn && styles.secondaryButtonText]}>
-                {checkingIn ? '正在打卡…' : !todayCheckIn ? '打卡' : '写一条记录'}
-              </Text>
-            </Pressable>
+            <View style={styles.heroActions}>
+              <Pressable
+                accessibilityRole="button"
+                disabled={!ready || Boolean(error) || checkingIn}
+                onPress={(event) => { event.stopPropagation(); void handlePrimaryAction(); }}
+                style={({ pressed }) => [styles.primaryButton, (!ready || Boolean(error) || checkingIn) && styles.disabled, pressed && styles.pressed]}
+              >
+                <SymbolView
+                  name={todayCheckIn ? { android: 'edit', ios: 'square.and.pencil', web: 'edit' } : { android: 'location_on', ios: 'mappin.and.ellipse', web: 'location_on' }}
+                  size={16}
+                  tintColor={colors.onLife}
+                  type="hierarchical"
+                />
+                <Text style={styles.primaryButtonText}>
+                  {checkingIn ? '正在打卡…' : !todayCheckIn ? '打卡' : '写一条记录'}
+                </Text>
+              </Pressable>
+              <Pressable
+                accessibilityLabel="快速拍照或图文记录"
+                accessibilityRole="button"
+                disabled={!ready || Boolean(error)}
+                onPress={(event) => { event.stopPropagation(); handleQuickPhoto(); }}
+                style={({ pressed }) => [styles.quickSubButton, (!ready || Boolean(error)) && styles.disabled, pressed && styles.pressed]}
+              >
+                <SymbolView name={{ android: 'photo_camera', ios: 'camera', web: 'photo_camera' }} size={18} tintColor={colors.life} type="hierarchical" />
+              </Pressable>
+              <Pressable
+                accessibilityLabel="留下今日坐标"
+                accessibilityRole="button"
+                disabled={!ready || Boolean(error) || checkingIn}
+                onPress={(event) => { event.stopPropagation(); void handleCheckIn(); }}
+                style={({ pressed }) => [styles.quickSubButton, (!ready || Boolean(error) || checkingIn) && styles.disabled, pressed && styles.pressed]}
+              >
+                <SymbolView name={{ android: 'my_location', ios: 'location', web: 'my_location' }} size={18} tintColor={colors.life} type="hierarchical" />
+              </Pressable>
+            </View>
           </View>
         )}
       </Pressable>
 
-      {upcomingBirthday ? (
-        <Pressable accessibilityRole="button" onPress={() => router.push(`/person/${upcomingBirthday.person.id}`)} style={({ pressed }) => [styles.birthdayCard, pressed && styles.pressed]}>
-          <View style={styles.birthdayAvatar}><Text style={styles.birthdayAvatarText}>{personDisplayName(upcomingBirthday.person).slice(0, 1)}</Text></View>
-          <View style={styles.birthdayContent}>
-            <Text style={styles.birthdayTitle}>{birthdayPromptTitle(upcomingBirthday)}</Text>
-            <Text style={styles.promptFoot}>去看看　›</Text>
-          </View>
-        </Pressable>
-      ) : null}
+      {upcomingBirthday ? (() => {
+        const birthdayTone = avatarTone(upcomingBirthday.person.id);
+        return (
+          <Pressable accessibilityRole="button" onPress={() => router.push(`/person/${upcomingBirthday.person.id}`)} style={({ pressed }) => [styles.birthdayCard, pressed && styles.pressed]}>
+            <View style={[styles.birthdayAvatar, { backgroundColor: birthdayTone.backgroundColor }]}><Text style={[styles.birthdayAvatarText, { color: birthdayTone.color }]}>{personDisplayName(upcomingBirthday.person).slice(0, 1)}</Text></View>
+            <View style={styles.birthdayContent}>
+              <Text style={styles.birthdayTitle}>{birthdayPromptTitle(upcomingBirthday)}</Text>
+              <Text style={styles.promptFoot}>去看看 ›</Text>
+            </View>
+          </Pressable>
+        );
+      })() : null}
 
       {showMemory && homeMemory ? (
         <View style={styles.memory}>
@@ -299,21 +358,25 @@ export default function SpaceScreen() {
         ListEmptyComponent={<Text style={styles.empty}>还没有记录。今天，可以从一个小小的坐标开始。</Text>}
         ListHeaderComponent={listHeader}
         onScrollToIndexFailed={(info) => (listRef.current as unknown as { scrollToOffset?: (params: { offset: number; animated?: boolean }) => void } | null)?.scrollToOffset?.({ offset: info.averageItemLength * info.index, animated: true })}
-        renderItem={({ item }) => item.kind === 'post' ? (
-          <PostCard
-            authorName={preferences.nickname || preferences.profileName || '我'}
-            avatarUri={profileAvatar?.localPath ?? null}
-            mediaById={mediaById}
-            onComment={(comment) => openComment(item.post.id, comment)}
-            onImagePress={(imageIndex, images) => router.push({ pathname: '/file-preview', params: previewRouteParams(images.map(toSelectedPreviewFile), imageIndex) })}
-            onPress={() => router.push(`/post/${item.post.id}`)}
-            post={item.post}
-            highlighted={item.post.id === highlightedPostId}
-            readingSource={readingNoteSources.find((source) => source.postId === item.post.id) ?? null}
-            signature={preferences.profileSignature}
-            nameStyle={preferences.selfNameStyle}
-          />
-        ) : <CheckInRow checkIn={item.checkIn} />}
+        renderItem={({ item, index, section }) => {
+          const isFirst = index === 0;
+          const isLast = index === section.data.length - 1;
+          return item.kind === 'post' ? (
+            <PostCard
+              authorName={preferences.nickname || preferences.profileName || '我'}
+              highlighted={item.post.id === highlightedPostId}
+              isFirst={isFirst}
+              isLast={isLast}
+              mediaById={mediaById}
+              nameStyle={preferences.selfNameStyle}
+              onComment={(comment) => openComment(item.post.id, comment)}
+              onImagePress={(imageIndex, images) => router.push({ pathname: '/file-preview', params: previewRouteParams(images.map(toSelectedPreviewFile), imageIndex) })}
+              onPress={() => router.push(`/post/${item.post.id}`)}
+              post={item.post}
+              readingSource={readingNoteSources.find((source) => source.postId === item.post.id) ?? null}
+            />
+          ) : <CheckInRow checkIn={item.checkIn} isFirst={isFirst} isLast={isLast} />;
+        }}
         renderSectionHeader={({ section }) => <DayHeader dayKey={section.title} today={today} />}
         sections={timelineSections}
         showsVerticalScrollIndicator={false}
@@ -323,7 +386,7 @@ export default function SpaceScreen() {
       </AppKeyboardAvoidingView>
 
       <DraggableBottomSheet accessibilityLabel="首次设置" backdropStyle={styles.onboardingBackdrop} dismissDisabled keyboardAvoiding onClose={() => undefined} open={ready && !preferences.onboardingCompleted} sheetStyle={styles.onboardingSheet}>
-            <ScrollView contentContainerStyle={styles.onboardingContent} keyboardShouldPersistTaps="handled" style={styles.onboardingScroll}>
+            <ScrollView contentContainerStyle={styles.onboardingContent} keyboardShouldPersistTaps="handled" nestedScrollEnabled showsVerticalScrollIndicator={false} style={styles.onboardingScroll}>
               <Text style={styles.onboardingLabel}>STILL ALIVE 仍在</Text>
               <Text style={styles.onboardingTitle}>每天留下一点，{`\n`}慢慢得到一份生命档案。</Text>
               <Text style={styles.onboardingText}>无需注册。记录、人物和媒体默认只保存在这台设备，可以随时完整导出。</Text>
@@ -345,53 +408,104 @@ export default function SpaceScreen() {
 function DayHeader({ dayKey, today }: { dayKey: DayKey; today: DayKey }) {
   return (
     <View style={styles.dayHeader}>
-      <View>
-        <Text style={styles.dayTitle}>{formatDayTitle(dayKey, today)}</Text>
-        <Text style={styles.dayMeta}>{dayKey.replaceAll('-', '.')} / {weekdayLabel(dayKey)}</Text>
+      <Text style={styles.dayTitle}>{formatDayTitle(dayKey, today)}</Text>
+      <View style={styles.dayMetaGroup}>
+        <Text style={styles.dayMeta}>{dayKey.replaceAll('-', '.')}</Text>
+        <Text style={styles.dayWeekday}>{weekdayLabel(dayKey)}</Text>
       </View>
       <View style={styles.dayLine} />
     </View>
   );
 }
 
-function CheckInRow({ checkIn }: { checkIn: CheckIn }) {
+function TimelineRail({ createdAt, doubleRing = false, isFirst, isLast }: { createdAt: string; doubleRing?: boolean; isFirst: boolean; isLast: boolean }) {
   return (
-    <View accessibilityLabel={`${checkIn.dayKey} ${checkIn.city ? `${checkIn.city} ` : ''}${formatTime(checkIn.createdAt)} 留下坐标`} style={styles.checkInRow}>
-      <View style={styles.checkInMarker}><View style={styles.checkInDot}><View style={styles.checkInDotCore} /></View></View>
-      <View style={styles.checkInContent}>
-        <Text style={styles.checkInTitle}>留下坐标</Text>
-        <Text style={styles.checkInMeta}>{checkIn.city ? `${checkIn.city} / ` : ''}{formatTime(checkIn.createdAt)}</Text>
+    <View style={styles.railCol}>
+      <Text style={styles.railTime}>{formatTime(createdAt)}</Text>
+      <View style={styles.railAxis}>
+        <View style={[styles.railLineTop, isFirst && styles.railLineHidden]} />
+        {doubleRing ? (
+          <View style={styles.checkInDot}><View style={styles.checkInDotCore} /></View>
+        ) : (
+          <View style={styles.postDot} />
+        )}
+        <View style={[styles.railLineBottom, isLast && styles.railLineHidden]} />
       </View>
     </View>
   );
 }
 
-function PostCard({ authorName, avatarUri, mediaById, nameStyle, onComment, onImagePress, onPress, post, readingSource, signature, highlighted }: { authorName: string; avatarUri: string | null; mediaById: Map<string, Media>; nameStyle: NameStyleId; onComment(comment?: PostComment): void; onImagePress(index: number, images: Media[]): void; onPress(): void; post: Post; readingSource: ReturnType<typeof useAppState>['readingNoteSources'][number] | null; signature: string; highlighted?: boolean }) {
+function CheckInRow({ checkIn, isFirst, isLast }: { checkIn: CheckIn; isFirst: boolean; isLast: boolean }) {
+  return (
+    <View accessibilityLabel={`${checkIn.dayKey} ${checkIn.city ? `${checkIn.city} ` : ''}${formatTime(checkIn.createdAt)} 留下坐标`} style={styles.timelineItem}>
+      <TimelineRail createdAt={checkIn.createdAt} doubleRing isFirst={isFirst} isLast={isLast} />
+      <View style={[styles.timelineRight, styles.checkInBody]}>
+        <View style={styles.checkInRow}>
+          <Text style={styles.checkInTitle}>留下坐标</Text>
+          {checkIn.city ? (
+            <View style={styles.checkInLocation}>
+              <SymbolView name={{ android: 'location_on', ios: 'mappin', web: 'location_on' }} size={11} tintColor={colors.inkFaint} type="hierarchical" />
+              <Text numberOfLines={1} style={styles.checkInCity}>{checkIn.city}</Text>
+            </View>
+          ) : null}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function PostCard({ authorName, highlighted, isFirst, isLast, mediaById, nameStyle, onComment, onImagePress, onPress, post, readingSource }: { authorName: string; highlighted?: boolean; isFirst: boolean; isLast: boolean; mediaById: Map<string, Media>; nameStyle: NameStyleId; onComment(comment?: PostComment): void; onImagePress(index: number, images: Media[]): void; onPress(): void; post: Post; readingSource: ReturnType<typeof useAppState>['readingNoteSources'][number] | null }) {
   const [bodyOverflowed, setBodyOverflowed] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const mediaIds = extractMediaIds(post.bodyMarkdown);
   const images = mediaIds.map((id) => mediaById.get(id)).filter((item): item is Media => Boolean(item));
   const orderedMarkdown = withoutReadingSourceQuote(withoutMusicShares(post.bodyMarkdown), readingSource);
   const audioEmbeds = extractAudioEmbeds(post.bodyMarkdown);
   const musicShare = extractMusicShares(post.bodyMarkdown)[0] ?? null;
-  const hasHiddenContent = bodyOverflowed || images.length > 9 || audioEmbeds.length > 2;
+  const hasOverflow = bodyOverflowed || images.length > 9 || audioEmbeds.length > 2;
+
+  const toggleExpanded = () => {
+    LayoutAnimation.configureNext({
+      duration: 200,
+      create: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity },
+      update: { type: LayoutAnimation.Types.easeInEaseOut },
+      delete: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity },
+    });
+    setExpanded((value) => !value);
+  };
 
   return (
-    <Pressable accessibilityLabel={`打开 ${post.dayKey} ${formatTime(post.createdAt)} 的记录`} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.postCard, highlighted && styles.postCardHighlighted, pressed && styles.feedPressed]}>
-      <ProfileAvatar name={authorName} uri={avatarUri} />
-      <View style={styles.postContent}>
-        <View style={styles.postHeader}>
-          <View style={styles.postAuthorRow}>
-            <StyledName style={styles.postAuthor} value={authorName} variant={nameStyle} />
-            {post.pinned ? <Text style={styles.postPinned}>已置顶</Text> : null}
-          </View>
-          {signature ? <Text numberOfLines={1} style={styles.postSignature}>{signature}</Text> : null}
+    <Pressable accessibilityLabel={`打开 ${post.dayKey} ${formatTime(post.createdAt)} 的记录`} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.timelineItem, highlighted && styles.postCardHighlighted, pressed && styles.feedPressed]}>
+      <TimelineRail createdAt={post.createdAt} isFirst={isFirst} isLast={isLast} />
+      <View style={styles.timelineRight}>
+        <View style={styles.postAuthorRow}>
+          <StyledName numberOfLines={1} style={styles.postAuthor} value={authorName} variant={nameStyle} />
+          {post.pinned ? <View style={styles.postPinnedBadge}><Text style={styles.postPinned}>置顶</Text></View> : null}
         </View>
-        {renderPostPreviewSegments({ displayMarkdown: orderedMarkdown, mediaById, onImagePress, onOverflowChange: setBodyOverflowed })}
+        {renderPostPreviewSegments({ displayMarkdown: orderedMarkdown, expanded, mediaById, onImagePress, onOverflowChange: setBodyOverflowed })}
+        {hasOverflow && !expanded ? (
+          <Pressable accessibilityRole="button" hitSlop={6} onPress={(event) => { event.stopPropagation(); toggleExpanded(); }} style={({ pressed }) => [styles.expandButton, pressed && styles.rowPressed]}>
+            <Text style={styles.expandButtonText}>展开全文</Text>
+          </Pressable>
+        ) : expanded ? (
+          <Pressable accessibilityRole="button" hitSlop={6} onPress={(event) => { event.stopPropagation(); toggleExpanded(); }} style={({ pressed }) => [styles.expandButton, pressed && styles.rowPressed]}>
+            <Text style={styles.expandButtonText}>收起</Text>
+          </Pressable>
+        ) : null}
         {readingSource ? <View style={styles.readingShare}><ReadingShareCard source={readingSource} /></View> : null}
         {musicShare ? <View style={styles.musicShare}><MusicShareCard share={musicShare} /></View> : null}
-        {hasHiddenContent ? <Text style={styles.postOverflowMark}>…</Text> : null}
-        <View style={[styles.postFooter, hasHiddenContent && styles.postFooterAfterMore]}>
-          <Text numberOfLines={1} style={styles.postTime}>{post.locationName ? `${post.locationName} / ` : ''}{formatTime(post.createdAt)}{post.updatedAt !== post.createdAt ? ' / 修改过' : ''}</Text>
+        <View style={styles.postFooter}>
+          <View style={styles.postLocationGroup}>
+            {post.locationName ? (
+              <View style={styles.postLocationItem}>
+                <SymbolView name={{ android: 'location_on', ios: 'mappin', web: 'location_on' }} size={12} tintColor={colors.inkFaint} type="hierarchical" />
+                <Text numberOfLines={1} style={styles.postTime}>{post.locationName}</Text>
+              </View>
+            ) : null}
+            {post.updatedAt !== post.createdAt ? (
+              <View style={styles.postEditedBadge}><Text style={styles.postEditedText}>已编辑</Text></View>
+            ) : null}
+          </View>
           <PostCommentMenu onComment={() => onComment()} />
         </View>
         <PostCommentPreview post={post} onEdit={onComment} />
@@ -400,20 +514,82 @@ function PostCard({ authorName, avatarUri, mediaById, nameStyle, onComment, onIm
   );
 }
 
-function renderPostPreviewSegments({ displayMarkdown, mediaById, onImagePress, onOverflowChange }: { displayMarkdown: string; mediaById: Map<string, Media>; onImagePress(index: number, images: Media[]): void; onOverflowChange(overflowed: boolean): void }) {
-  const segments = splitPreviewSegments(displayMarkdown);
-  const images = [...segments].filter((segment): segment is { type: 'image'; id: string; alt: string } => segment.type === 'image').map((segment) => mediaById.get(segment.id)).filter((item): item is Media => Boolean(item));
+type RenderSegment =
+  | { type: 'markdown'; value: string }
+  | { type: 'image-group'; items: Array<{ id: string; alt: string }> }
+  | { type: 'audio'; id: string; durationMs: number };
+
+function groupPreviewSegments(segments: PreviewSegment[]): RenderSegment[] {
+  const grouped: RenderSegment[] = [];
+  for (const segment of segments) {
+    if (segment.type === 'markdown') {
+      if (!segment.value.trim()) continue;
+      grouped.push(segment);
+      continue;
+    }
+    if (segment.type === 'image') {
+      const last = grouped[grouped.length - 1];
+      if (last && last.type === 'image-group') {
+        last.items.push({ id: segment.id, alt: segment.alt });
+      } else {
+        grouped.push({ type: 'image-group', items: [{ id: segment.id, alt: segment.alt }] });
+      }
+      continue;
+    }
+    grouped.push(segment);
+  }
+  return grouped;
+}
+
+function renderPostPreviewSegments({ displayMarkdown, expanded, mediaById, onImagePress, onOverflowChange }: { displayMarkdown: string; expanded: boolean; mediaById: Map<string, Media>; onImagePress(index: number, images: Media[]): void; onOverflowChange(overflowed: boolean): void }) {
+  const segments = groupPreviewSegments(splitPreviewSegments(displayMarkdown));
+  const images = segments.flatMap((segment) => segment.type === 'image-group' ? segment.items : []).map((segment) => mediaById.get(segment.id)).filter((item): item is Media => Boolean(item));
   const imageIndexes = new Map(images.map((item, index) => [item.id, index]));
   return <>{segments.map((segment, index) => {
     if (segment.type === 'markdown') {
-      if (!segment.value.trim()) return null;
-      return <View key={`markdown_${index}`} pointerEvents="none" style={styles.postMarkdownFrame}><MarkdownView dom={{ containerStyle: styles.postMarkdown, matchContents: true, scrollEnabled: false, style: styles.postMarkdown }} markdown={segment.value.trim()} maxHeight={POST_PREVIEW_MAX_HEIGHT} media={[]} onOverflowChange={onOverflowChange} preview theme={editorTheme()} /></View>;
+      return <View key={`markdown_${index}`} pointerEvents="none" style={styles.postMarkdownFrame}><MarkdownView dom={{ containerStyle: styles.postMarkdown, matchContents: true, scrollEnabled: false, style: styles.postMarkdown }} markdown={segment.value.trim()} maxHeight={expanded ? undefined : POST_PREVIEW_MAX_HEIGHT} media={[]} onOverflowChange={onOverflowChange} preview theme={editorTheme()} variant="feed" /></View>;
     }
-    if (segment.type === 'image') {
-      const item = mediaById.get(segment.id);
-      if (!item) return null;
-      const imageIndex = imageIndexes.get(item.id) ?? 0;
-      return <Pressable key={`image_${index}`} accessibilityLabel={segment.alt || '预览记录媒体'} accessibilityRole="button" onPress={(event) => { event.stopPropagation(); onImagePress(imageIndex, images); }}><MediaThumbnail accessibilityLabel={segment.alt || '记录图片'} item={item} style={[styles.postSingleImage, { aspectRatio: previewAspectRatio(item) }]} /></Pressable>;
+    if (segment.type === 'image-group') {
+      const resolved = segment.items
+        .map((entry) => {
+          const item = mediaById.get(entry.id);
+          return item ? { ...entry, item } : null;
+        })
+        .filter((entry): entry is { id: string; alt: string; item: Media } => Boolean(entry));
+      if (!resolved.length) return null;
+      if (resolved.length === 1) {
+        const only = resolved[0];
+        const imageIndex = imageIndexes.get(only.item.id) ?? 0;
+        return (
+          <Pressable key={`image_${index}`} accessibilityLabel={only.alt || '预览记录媒体'} accessibilityRole="button" onPress={(event) => { event.stopPropagation(); onImagePress(imageIndex, images); }} style={({ pressed }) => [pressed && styles.rowPressed]}>
+            <MediaThumbnail accessibilityLabel={only.alt || '记录图片'} item={only.item} style={[styles.postSingleImage, { aspectRatio: previewAspectRatio(only.item) }]} />
+          </Pressable>
+        );
+      }
+      const twoColumn = resolved.length === 2 || resolved.length === 4;
+      const limitReached = !expanded && resolved.length > 9;
+      const visible = limitReached ? resolved.slice(0, 9) : resolved;
+      const overflowCount = resolved.length - 9;
+      return (
+        <View key={`image_group_${index}`} style={styles.postImageGrid}>
+          {visible.map((entry, tileIndex) => {
+            const imageIndex = imageIndexes.get(entry.item.id) ?? 0;
+            const showOverflowBadge = limitReached && tileIndex === 8 && overflowCount > 0;
+            return (
+              <Pressable
+                key={`${entry.id}_${tileIndex}`}
+                accessibilityLabel={entry.alt || '预览记录媒体'}
+                accessibilityRole="button"
+                onPress={(event) => { event.stopPropagation(); onImagePress(imageIndex, images); }}
+                style={({ pressed }) => [twoColumn ? styles.postGridTileTwo : styles.postGridTileThree, pressed && styles.rowPressed]}
+              >
+                <MediaThumbnail accessibilityLabel={entry.alt || '记录图片'} item={entry.item} style={styles.postGridMedia} />
+                {showOverflowBadge ? <View style={styles.postImageOverflowBadge}><Text style={styles.postImageOverflowText}>+{overflowCount}</Text></View> : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      );
     }
     const audio = extractAudioEmbeds(`![语音](audio://${segment.id}?duration=${segment.durationMs})`)[0];
     return audio ? <AudioPreviews key={`audio_${index}`} audioEmbeds={[audio]} mediaById={mediaById} /> : null;
@@ -435,41 +611,6 @@ function splitPreviewSegments(markdown: string): PreviewSegment[] {
   }
   if (offset < markdown.length) segments.push({ type: 'markdown', value: markdown.slice(offset) });
   return segments;
-}
-
-function ProfileAvatar({ name, uri }: { name: string; uri: string | null }) {
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => setFailed(false), [uri]);
-
-  return (
-    <View style={styles.postAvatar}>
-      {uri && !failed
-        ? <Image accessibilityLabel={`${name}的头像`} onError={() => setFailed(true)} resizeMode="cover" source={{ uri }} style={styles.postAvatarImage} />
-        : <Text style={styles.postAvatarText}>{name.slice(0, 1) || '我'}</Text>}
-    </View>
-  );
-}
-
-function PostImageGrid({ images, onPressImage, totalCount }: { images: Media[]; onPressImage(index: number): void; totalCount: number }) {
-  if (images.length === 1) {
-    return (
-      <Pressable accessibilityLabel="预览记录媒体" accessibilityRole="button" onPress={(event) => { event.stopPropagation(); onPressImage(0); }}>
-        <MediaThumbnail accessibilityLabel={images[0].mimeType.startsWith('video/') ? '记录视频' : '记录图片'} item={images[0]} style={[styles.postSingleImage, { aspectRatio: previewAspectRatio(images[0]) }]} />
-      </Pressable>
-    );
-  }
-  const visibleImages = images.slice(0, 9);
-  return (
-    <View style={styles.postImageGrid}>
-      {visibleImages.map((image, index) => (
-        <Pressable accessibilityLabel={`预览记录媒体 ${index + 1}`} accessibilityRole="button" key={`${image.id}_${index}`} onPress={(event) => { event.stopPropagation(); onPressImage(index); }} style={styles.postImageCell}>
-          <MediaThumbnail accessibilityLabel={image.mimeType.startsWith('video/') ? `记录视频 ${index + 1}` : `记录图片 ${index + 1}`} item={image} style={styles.postImage} />
-          {index === visibleImages.length - 1 && totalCount > visibleImages.length ? <View style={styles.postImageMore}><Text style={styles.postImageMoreText}>+{totalCount - visibleImages.length}</Text></View> : null}
-        </Pressable>
-      ))}
-    </View>
-  );
 }
 
 function AudioPreviews({ audioEmbeds, mediaById }: { audioEmbeds: ReturnType<typeof extractAudioEmbeds>; mediaById: Map<string, Media> }) {
@@ -549,10 +690,6 @@ function previewAspectRatio(media: Media): number {
   return Math.min(2, Math.max(1.15, media.width / media.height));
 }
 
-function formatDisplayDate(date: Date): string {
-  return `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, '0')}.${String(date.getDate()).padStart(2, '0')}\n${weekdayLabel(toDayKey(date))}`;
-}
-
 function formatDayTitle(dayKey: DayKey, today: DayKey): string {
   if (dayKey === today) return '今天';
   const [year, month, day] = today.split('-').map(Number);
@@ -618,129 +755,145 @@ function memoryLabel(memory: NonNullable<ReturnType<typeof useAppState>['homeMem
 const styles = createThemedStyles(() => ({
   safeArea: { flex: 1, backgroundColor: colors.paper },
   container: { padding: spacing.lg, paddingBottom: spacing.xxl + 96 },
-  date: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: typography.size.meta, lineHeight: 15, textAlign: 'right' },
+  dateWrap: { alignItems: 'flex-end' },
+  date: { color: colors.inkSoft, fontFamily: typography.mono, fontSize: 13, lineHeight: 18, textAlign: 'right', ...TABULAR_NUMS },
+  weekday: { color: colors.inkFaint, fontSize: 12, lineHeight: 16, textAlign: 'right' },
   stateMessage: { marginBottom: spacing.sm, color: colors.inkFaint, fontSize: typography.size.caption },
   errorMessage: { marginBottom: spacing.sm, color: colors.danger, fontSize: typography.size.caption, lineHeight: 18 },
-  checkCard: { height: 256, padding: spacing.lg, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderTopRightRadius: radius.xl, borderBottomLeftRadius: radius.xl, backgroundColor: colors.sheet },
+  checkCard: { padding: 20, overflow: 'hidden', borderWidth: 1, borderColor: colors.line, ...HERO_BOOK_RADIUS, backgroundColor: colors.sheet },
   checkCardDone: { borderColor: colors.lifeLine },
   memoryTraceCard: { borderColor: colors.lifeLine },
-  checkCardAccent: { position: 'absolute', top: 0, right: spacing.lg, width: 72, height: 4, borderBottomLeftRadius: 2, borderBottomRightRadius: 2, backgroundColor: colors.life },
+  checkCardAccent: { position: 'absolute', top: 0, right: 24, width: 64, height: 4, borderBottomLeftRadius: 2, borderBottomRightRadius: 2, backgroundColor: colors.life },
   checkCardPendingAccent: { backgroundColor: colors.sun },
-  cardPressed: { opacity: 0.9 },
+  cardPressed: { opacity: 0.92 },
   cardMetaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  cardMeta: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: typography.size.meta, letterSpacing: 1.3 },
+  cardMetaGroup: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  cardMeta: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1.1, ...TABULAR_NUMS },
+  cardMetaDate: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, letterSpacing: 0.6, ...TABULAR_NUMS },
   memoryTraceMeta: { color: colors.life },
   cardPageDots: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   cardPageDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.line },
   cardPageDotActive: { width: 13, backgroundColor: colors.life },
   cardPageDotPending: { backgroundColor: colors.sun },
   memoryPageDotActive: { width: 13, backgroundColor: colors.life },
-  cardBody: { flex: 1 },
-  cardTitle: { marginTop: spacing.xl, color: colors.ink, fontFamily: typography.display, fontSize: 26, lineHeight: 36 },
-  primaryButton: { minHeight: 48, marginTop: 'auto', alignItems: 'center', justifyContent: 'center', borderTopRightRadius: radius.md, borderBottomLeftRadius: radius.md, backgroundColor: colors.life },
-  secondaryButton: { backgroundColor: colors.lifeLight },
-  primaryButtonText: { color: colors.onLife, fontWeight: '600', letterSpacing: 1 },
-  secondaryButtonText: { color: colors.life },
-  memoryTraceDescription: { marginTop: spacing.xl, color: colors.inkSoft, fontSize: 15, lineHeight: 26 },
-  memoryTraceStats: { marginTop: 'auto', paddingTop: spacing.md, flexDirection: 'row', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.lifeLine },
+  cardBody: {},
+  cardTitle: { marginTop: 12, color: colors.ink, fontFamily: typography.display, fontSize: 24, lineHeight: 32 },
+  cardTitleCount: { fontFamily: typography.display, fontSize: 26, fontWeight: '600', ...TABULAR_NUMS },
+  heroActions: { marginTop: 20, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  primaryButton: { flex: 1, height: 44, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 12, backgroundColor: colors.life },
+  primaryButtonText: { color: colors.onLife, fontSize: 14.5, fontWeight: '600' },
+  quickSubButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.lifeLight },
+  memoryTraceDescription: { marginTop: 12, color: colors.inkSoft, fontSize: 14.5, lineHeight: 23 },
+  memoryTraceStats: { marginTop: 16, paddingTop: 12, flexDirection: 'row', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.lifeLine },
   memoryTraceStat: { flex: 1, alignItems: 'center' },
-  memoryTraceValue: { color: colors.life, fontFamily: typography.display, fontSize: 22 },
-  memoryTraceLabel: { marginTop: 2, color: colors.inkFaint, fontSize: 9 },
-  memoryTraceDivider: { width: StyleSheet.hairlineWidth, height: 26, backgroundColor: colors.lifeLine },
-  pressed: { opacity: 0.78, transform: [{ scale: 0.985 }] },
+  memoryTraceValue: { color: colors.life, fontFamily: typography.display, fontSize: 22, ...TABULAR_NUMS },
+  memoryTraceLabel: { marginTop: 2, color: colors.inkFaint, fontSize: 11 },
+  memoryTraceDivider: { width: StyleSheet.hairlineWidth, height: 24, backgroundColor: colors.lifeLine },
+  pressed: PRESS_BUTTON,
+  rowPressed: PRESS_ROW,
   disabled: { opacity: 0.5 },
-  birthdayCard: { marginTop: spacing.lg, padding: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, borderRadius: 6, backgroundColor: colors.sheet },
-  birthdayAvatar: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: colors.sunLight },
-  birthdayAvatarText: { color: colors.life, fontFamily: typography.display, fontSize: 20 },
+  birthdayCard: { marginTop: spacing.lg, padding: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
+  birthdayAvatar: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 23 },
+  birthdayAvatarText: { fontFamily: typography.display, fontSize: 20 },
   birthdayContent: { flex: 1, marginLeft: spacing.md },
-  birthdayTitle: { marginTop: 5, color: colors.ink, fontFamily: typography.display, fontSize: 17 },
-  promptFoot: { marginTop: 6, color: colors.inkFaint, fontSize: typography.size.meta },
+  birthdayTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 16 },
+  promptFoot: { marginTop: 4, color: colors.inkFaint, fontSize: 11 },
   memory: { marginTop: spacing.lg },
-  memoryHeader: { flexDirection: 'row', justifyContent: 'space-between' },
-  memoryLabel: { color: colors.inkSoft, fontFamily: typography.mono, fontSize: typography.size.meta, letterSpacing: 1.2 },
-  memoryDate: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: typography.size.meta },
+  memoryHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  memoryLabel: { color: colors.inkSoft, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1 },
+  memoryDate: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS },
   memoryHeaderRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  memoryShuffle: { minHeight: 32, paddingHorizontal: spacing.sm, justifyContent: 'center', borderRadius: 16, backgroundColor: colors.lifeLight },
-  memoryShuffleText: { color: colors.life, fontSize: 9, fontWeight: '700' },
-  memoryCard: { marginTop: spacing.sm, padding: spacing.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, backgroundColor: colors.sheet },
-  memoryImage: { width: '100%', height: 180, marginBottom: spacing.md, borderRadius: 4, backgroundColor: colors.lifeLight },
-  memoryText: { color: colors.ink, fontFamily: typography.display, fontSize: 17, lineHeight: 29 },
-  backupReminder: { marginTop: spacing.lg, padding: spacing.lg, borderTopRightRadius: radius.xl, borderBottomLeftRadius: radius.xl, backgroundColor: colors.sunLight },
-  backupTitle: { marginTop: spacing.md, color: colors.ink, fontFamily: typography.display, fontSize: 20 },
-  backupActions: { marginTop: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  backupPrimary: { minWidth: 88, minHeight: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.life },
-  backupPrimaryText: { color: colors.onLife, fontSize: 10, fontWeight: '700' },
-  backupLater: { minWidth: 88, minHeight: 42, alignItems: 'center', justifyContent: 'center' },
-  backupLaterText: { color: colors.inkSoft, fontSize: 10 },
-  timelineHeading: { marginTop: spacing.xxl, paddingBottom: spacing.sm, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
-  timelineTitle: { marginTop: 4, color: colors.ink, fontFamily: typography.display, fontSize: 25 },
-  timelineCount: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9, letterSpacing: 1 },
-  dayHeader: { marginTop: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xs, flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.paper },
-  dayTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 19 },
-  dayMeta: { marginTop: 3, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9, letterSpacing: 0.5 },
-  dayLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.line },
-  checkInRow: { minHeight: 58, paddingVertical: spacing.sm, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
-  checkInMarker: { width: 42, alignItems: 'center', justifyContent: 'center' },
-  checkInDot: { width: 14, height: 14, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lifeLine, borderRadius: 7, backgroundColor: colors.lifeLight },
-  checkInDotCore: { width: 4, height: 4, borderRadius: 2, backgroundColor: colors.life },
-  checkInContent: { flex: 1, marginLeft: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  checkInTitle: { color: colors.inkSoft, fontFamily: typography.body, fontSize: 12 },
-  checkInMeta: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9 },
-  postCard: { paddingTop: spacing.md, paddingBottom: spacing.lg, flexDirection: 'row', alignItems: 'flex-start', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
-  postCardHighlighted: { marginHorizontal: -spacing.sm, paddingHorizontal: spacing.sm, borderRadius: 6, backgroundColor: colors.lifeLight },
-  feedPressed: { opacity: 0.68 },
-  postAvatar: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: 21, backgroundColor: colors.life },
-  postAvatarImage: { width: '100%', height: '100%' },
-  postAvatarText: { color: colors.onLife, fontFamily: typography.display, fontSize: 17 },
-  postContent: { flex: 1, minWidth: 0, marginLeft: spacing.md },
-  postHeader: { minHeight: 24, alignItems: 'flex-start', justifyContent: 'center' },
-  postAuthorRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  postAuthor: { color: colors.life, fontFamily: typography.body, fontSize: 14, fontWeight: '700' },
-  postSignature: { maxWidth: '100%', marginTop: 3, color: colors.inkFaint, fontSize: typography.size.meta, lineHeight: 15 },
-  postPinned: { color: colors.life, fontSize: typography.size.meta, fontWeight: '700' },
-  postMarkdownFrame: { width: '100%', marginTop: spacing.sm },
+  memoryShuffle: { minHeight: 28, paddingHorizontal: 10, justifyContent: 'center', borderRadius: 14, backgroundColor: colors.lifeLight },
+  memoryShuffleText: { color: colors.life, fontSize: 11, fontWeight: '600' },
+  memoryCard: { marginTop: spacing.sm, padding: 16, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
+  memoryImage: { width: '100%', height: 180, marginBottom: spacing.md, borderRadius: 10, backgroundColor: colors.lifeLight },
+  memoryText: { color: colors.ink, fontFamily: typography.display, fontSize: 16.5, lineHeight: 27 },
+  backupReminder: { marginTop: spacing.lg, padding: 18, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sunLight },
+  backupTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 18 },
+  backupActions: { marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  backupPrimary: { minWidth: 88, minHeight: 40, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: colors.life },
+  backupPrimaryText: { color: colors.onLife, fontSize: 12, fontWeight: '700' },
+  backupLater: { minWidth: 88, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
+  backupLaterText: { color: colors.inkSoft, fontSize: 12 },
+  timelineHeading: { marginTop: 28, paddingBottom: 4, flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+  timelineTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 20 },
+  timelineCount: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1, ...TABULAR_NUMS },
+  dayHeader: { marginTop: 16, paddingTop: 10, paddingBottom: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.paper },
+  dayTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 17, fontWeight: '600' },
+  dayMetaGroup: { marginLeft: 8, flexDirection: 'row', alignItems: 'baseline', gap: 6 },
+  dayMeta: { color: colors.inkFaint, fontSize: 12, ...TABULAR_NUMS },
+  dayWeekday: { color: colors.inkFaint, fontSize: 12 },
+  dayLine: { flex: 1, marginLeft: 12, height: 1, backgroundColor: colors.line },
+  timelineItem: { flexDirection: 'row', alignItems: 'stretch' },
+  railCol: { width: 56, flexDirection: 'row', alignItems: 'stretch' },
+  railTime: { width: 38, color: colors.inkFaint, fontSize: 12, lineHeight: 20, includeFontPadding: false, textAlign: 'right', ...TABULAR_NUMS },
+  railAxis: { width: 18, alignItems: 'center', position: 'relative' },
+  railLineTop: { width: 1, height: 4, backgroundColor: colors.line },
+  railLineBottom: { flex: 1, width: 1, backgroundColor: colors.line },
+  railLineHidden: { backgroundColor: 'transparent' },
+  postDot: { width: 13, height: 13, borderRadius: 6.5, borderWidth: 3, borderColor: colors.paper, backgroundColor: colors.life },
+  checkInDot: { width: 12, height: 12, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.lifeLight },
+  checkInDotCore: { width: 5, height: 5, borderRadius: 2.5, backgroundColor: colors.life },
+  timelineRight: { flex: 1, minWidth: 0, marginLeft: 10, paddingBottom: 20 },
+  checkInBody: { paddingBottom: 14, justifyContent: 'flex-start' },
+  checkInRow: { minHeight: 20, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  checkInTitle: { color: colors.inkSoft, fontSize: 13, lineHeight: 20, includeFontPadding: false },
+  checkInLocation: { maxWidth: '72%', paddingHorizontal: 7, paddingVertical: 1, flexDirection: 'row', alignItems: 'center', gap: 3, borderRadius: 6, backgroundColor: colors.sheetSubtle },
+  checkInCity: { flexShrink: 1, color: colors.inkSoft, fontSize: 11.5 },
+  postCardHighlighted: { marginHorizontal: -spacing.sm, paddingHorizontal: spacing.sm, paddingTop: 6, borderRadius: 12, backgroundColor: colors.lifeLight },
+  feedPressed: PRESS_ROW,
+  postAuthorRow: { minHeight: 20, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  postAuthor: { color: colors.life, fontFamily: typography.body, fontSize: 13.5, lineHeight: 20, includeFontPadding: false, fontWeight: '600' },
+  postPinnedBadge: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: 4, backgroundColor: colors.lifeLight },
+  postPinned: { color: colors.life, fontSize: 11, fontWeight: '600' },
+  postMarkdownFrame: { width: '100%', marginTop: 4 },
   postMarkdown: { width: '100%', alignSelf: 'stretch', backgroundColor: 'transparent' },
-  musicShare: { marginTop: spacing.md },
-  readingShare: { marginTop: spacing.md },
-  postSingleImage: { width: '92%', marginTop: spacing.md, borderRadius: 4, backgroundColor: colors.lifeLight },
-  postImageGrid: { marginTop: spacing.md, flexDirection: 'row', flexWrap: 'wrap', gap: 3 },
-  postImageCell: { width: '32%', aspectRatio: 1, position: 'relative', overflow: 'hidden', borderRadius: 4, backgroundColor: colors.lifeLight },
-  postImage: { width: '100%', height: '100%' },
-  postImageMore: { position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.overlay },
-  postImageMoreText: { color: colors.onLife, fontFamily: typography.mono, fontSize: 15, fontWeight: '700' },
-  audioList: { marginTop: spacing.md, gap: 6 },
-  audioPreview: { minHeight: 58, padding: spacing.sm, flexDirection: 'row', alignItems: 'center', borderRadius: 6, backgroundColor: colors.lifeLight },
+  expandButton: { alignSelf: 'flex-start', marginTop: 4, paddingVertical: 2 },
+  expandButtonText: { color: colors.life, fontSize: 13, fontWeight: '600' },
+  musicShare: { marginTop: spacing.sm },
+  readingShare: { marginTop: spacing.sm },
+  postSingleImage: { width: '100%', maxHeight: 280, marginTop: spacing.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, borderRadius: 10, backgroundColor: colors.lifeLight },
+  postImageGrid: { marginTop: spacing.sm, flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  postGridTileTwo: { width: '48.6%', aspectRatio: 1, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, borderRadius: 10, backgroundColor: colors.lifeLight },
+  postGridTileThree: { width: '31.7%', aspectRatio: 1, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, borderRadius: 8, backgroundColor: colors.lifeLight },
+  postGridMedia: { width: '100%', height: '100%' },
+  postImageOverflowBadge: { position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(29, 36, 32, 0.45)' },
+  postImageOverflowText: { color: '#FAF9F5', fontFamily: typography.mono, fontSize: 16, fontWeight: '700', ...TABULAR_NUMS },
+  audioList: { marginTop: spacing.sm, gap: 6 },
+  audioPreview: { minHeight: 56, padding: spacing.sm, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 10, backgroundColor: colors.lifeLight },
   audioIcon: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: colors.life },
   audioIconText: { color: colors.onLife, fontSize: 15 },
   audioBody: { flex: 1, marginLeft: spacing.sm },
-  audioWave: { height: 25, flexDirection: 'row', alignItems: 'center', gap: 3 },
+  audioWave: { height: 24, flexDirection: 'row', alignItems: 'center', gap: 3 },
   audioWaveBar: { width: 3, borderRadius: 2, backgroundColor: colors.lifeLine },
   audioMetaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  audioLabel: { color: colors.life, fontFamily: typography.mono, fontSize: 9, letterSpacing: 0.7 },
-  audioDuration: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9 },
-  postOverflowMark: { marginTop: spacing.xs, color: colors.inkFaint, fontSize: 14 },
+  audioLabel: { color: colors.life, fontFamily: typography.mono, fontSize: 11, letterSpacing: 0.5 },
+  audioDuration: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS },
   feed: { flex: 1 },
-  postFooter: { marginTop: spacing.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  postFooterAfterMore: { marginTop: 0 },
-  postTime: { flex: 1, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 10 },
+  postFooter: { marginTop: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  postLocationGroup: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  postLocationItem: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 3 },
+  postTime: { flexShrink: 1, color: colors.inkFaint, fontSize: 12 },
+  postEditedBadge: { paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, backgroundColor: colors.sheetSubtle },
+  postEditedText: { color: colors.inkFaint, fontSize: 11 },
   empty: { paddingVertical: spacing.xl, color: colors.inkFaint, fontFamily: typography.display, fontSize: 15, lineHeight: 26 },
   onboardingBackdrop: { backgroundColor: colors.backdropStrong },
-  onboardingSheet: { maxHeight: '100%', backgroundColor: colors.sheet },
-  onboardingScroll: { flexGrow: 0, maxHeight: '100%' },
+  onboardingSheet: { maxHeight: '92%', backgroundColor: colors.sheet },
+  onboardingScroll: { minHeight: 0, flexGrow: 0, flexShrink: 1 },
   onboardingContent: { padding: spacing.lg, paddingBottom: spacing.xxl },
-  onboardingLabel: { color: colors.life, fontFamily: typography.mono, fontSize: typography.size.meta, letterSpacing: 1.5 },
-  onboardingTitle: { marginTop: spacing.md, color: colors.ink, fontFamily: typography.display, fontSize: 28, lineHeight: 39 },
-  onboardingText: { marginTop: spacing.md, color: colors.inkSoft, fontSize: 11, lineHeight: 20 },
-  onboardingInput: { minHeight: 50, marginTop: spacing.md, paddingHorizontal: spacing.md, borderRadius: 6, backgroundColor: colors.paper, color: colors.ink, fontSize: 14 },
+  onboardingLabel: { color: colors.life, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1.4 },
+  onboardingTitle: { marginTop: spacing.md, color: colors.ink, fontFamily: typography.display, fontSize: 27, lineHeight: 37 },
+  onboardingText: { marginTop: spacing.md, color: colors.inkSoft, fontSize: 13, lineHeight: 21 },
+  onboardingInput: { minHeight: 48, marginTop: spacing.md, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.paper, color: colors.ink, fontSize: 14 },
   onboardingCalendar: { marginTop: spacing.md },
-  onboardingCalendarLabel: { marginBottom: spacing.sm, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9, letterSpacing: 1 },
-  onboardingSegmented: { flexDirection: 'row', padding: 3, borderRadius: 6, backgroundColor: colors.paper },
-  onboardingSegment: { flex: 1, minHeight: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 6 },
+  onboardingCalendarLabel: { marginBottom: spacing.sm, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1 },
+  onboardingSegmented: { flexDirection: 'row', padding: 3, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.paper },
+  onboardingSegment: { flex: 1, minHeight: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
   onboardingSegmentActive: { backgroundColor: colors.sheet },
-  onboardingSegmentText: { color: colors.inkFaint, fontSize: 11 },
+  onboardingSegmentText: { color: colors.inkFaint, fontSize: 12 },
   onboardingSegmentTextActive: { color: colors.life, fontWeight: '700' },
-  onboardingButton: { minHeight: 50, marginTop: spacing.lg, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.life },
-  onboardingButtonText: { color: colors.onLife, fontSize: 11, fontWeight: '700' },
+  onboardingButton: { minHeight: 48, marginTop: spacing.lg, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.life },
+  onboardingButtonText: { color: colors.onLife, fontSize: 14, fontWeight: '600' },
   onboardingSkip: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  onboardingSkipText: { color: colors.inkFaint, fontSize: 10 },
+  onboardingSkipText: { color: colors.inkFaint, fontSize: 12 },
 }));

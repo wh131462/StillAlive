@@ -9,7 +9,7 @@ import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import type { Media, MusicPlaybackMode, MusicTrack } from '@still-alive/types';
 import { useMusicPlayer } from './music-player-state';
 import type { MusicQueueSource } from './music-player-state';
-import { createThemedStyles } from '../../shared/theme/app-theme';
+import { createThemedStyles, floatingShadow, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { useAppState } from '../../application/state/app-state';
 import { MusicCover } from './music-cover';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
@@ -299,7 +299,7 @@ function QueueSheet({ currentTrackId, onClose, onSelect, open }: { currentTrackI
               <View style={styles.queueHeaderCopy}><Text style={styles.queueTitle}>{selectingPerson ? '选择人物' : selectedPerson && player.queueSource === 'person' ? `${selectedPerson.name}喜欢的音乐` : '播放队列'}</Text><Text style={styles.queueCount}>{selectingPerson ? peopleWithMusic.length ? `${peopleWithMusic.length} 个人物有收藏` : '' : `${player.queue.length} 首`}</Text></View>
             </View>
             {selectingPerson ? (
-              <ScrollView contentContainerStyle={styles.peopleContent} style={styles.queueList}>
+              <ScrollView contentContainerStyle={styles.peopleContent} nestedScrollEnabled showsVerticalScrollIndicator={false} style={styles.queueList}>
                 {peopleWithMusic.map(({ person, count }) => {
                   const avatar = person.avatarMediaId ? media.find((item) => item.id === person.avatarMediaId) : null;
                   const selected = person.id === player.queuePersonId;
@@ -314,7 +314,7 @@ function QueueSheet({ currentTrackId, onClose, onSelect, open }: { currentTrackI
                   const selected = source.id === 'people' ? player.queueSource === 'person' : player.queueSource === source.id;
                   return <Pressable key={source.id} accessibilityState={{ selected }} onPress={() => selectSource(source.id)} style={[styles.source, selected && styles.sourceActive]}><Text style={[styles.sourceText, selected && styles.sourceTextActive]}>{source.label}</Text></Pressable>;
                 })}</View>
-                <ScrollView ref={queueListRef} contentContainerStyle={styles.queueContent} style={styles.queueList}>{player.queue.map((track, index) => <Pressable key={track.id} onPress={() => onSelect(track)} style={({ pressed }) => [styles.queueRow, track.id === currentTrackId && styles.queueRowActive, pressed && styles.pressed]}><View style={styles.queueState}><Text style={styles.queueIndex}>{index + 1}</Text></View><MusicCover media={media.find((item) => item.id === track.coverMediaId)} size={42} style={styles.queueCover} /><View style={styles.queueCopy}><View style={styles.queueTrackTitleRow}><Text numberOfLines={1} style={[styles.queueTrackTitle, track.id === currentTrackId && styles.queueTrackTitleActive]}>{track.title}</Text><MusicQualityBadge quality={track.quality} /></View><Text numberOfLines={1} style={styles.queueTrackMeta}>{track.artist || '未知艺术家'}{track.album ? ` / ${track.album}` : ''}</Text></View></Pressable>)}{player.queue.length === 0 ? <View style={styles.queueEmpty}><Text style={styles.emptyText}>当前来源没有音乐</Text></View> : null}</ScrollView>
+                <ScrollView ref={queueListRef} contentContainerStyle={styles.queueContent} nestedScrollEnabled showsVerticalScrollIndicator={false} style={styles.queueList}>{player.queue.map((track, index) => <Pressable key={track.id} onPress={() => onSelect(track)} style={({ pressed }) => [styles.queueRow, track.id === currentTrackId && styles.queueRowActive, pressed && styles.pressed]}><View style={styles.queueState}><Text style={styles.queueIndex}>{index + 1}</Text></View><MusicCover media={media.find((item) => item.id === track.coverMediaId)} size={42} style={styles.queueCover} /><View style={styles.queueCopy}><View style={styles.queueTrackTitleRow}><Text numberOfLines={1} style={[styles.queueTrackTitle, track.id === currentTrackId && styles.queueTrackTitleActive]}>{track.title}</Text><MusicQualityBadge quality={track.quality} /></View><Text numberOfLines={1} style={styles.queueTrackMeta}>{track.artist || '未知艺术家'}{track.album ? ` / ${track.album}` : ''}</Text></View></Pressable>)}{player.queue.length === 0 ? <View style={styles.queueEmpty}><Text style={styles.emptyText}>当前来源没有音乐</Text></View> : null}</ScrollView>
               </>
             )}
     </DraggableBottomSheet>
@@ -439,7 +439,7 @@ const styles = createThemedStyles(() => ({
   headerButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   headerCopy: { flex: 1, alignItems: 'center' },
   headerTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 16 },
-  headerMeta: { marginTop: 2, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 8 },
+  headerMeta: { marginTop: 2, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS },
   moreIcon: { width: 4, height: 17, alignItems: 'center', justifyContent: 'space-between' },
   moreDot: { width: 3, height: 3, borderRadius: 1.5, backgroundColor: colors.inkSoft },
   playerBody: { flex: 1, paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, alignItems: 'center' },
@@ -478,33 +478,33 @@ const styles = createThemedStyles(() => ({
   progressThumbScrubbing: { transform: [{ scale: 1.35 }] },
   progressThumb: { width: 14, height: 14, marginRight: -7, borderWidth: 2, borderColor: colors.sheet, borderRadius: 7, backgroundColor: colors.life, shadowColor: colors.ink, shadowOpacity: 0.18, shadowRadius: 3, elevation: 2 },
   timeRow: { marginTop: 2, flexDirection: 'row', justifyContent: 'space-between' },
-  timeText: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 10 },
+  timeText: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS },
   controls: { width: '100%', marginTop: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   utilityButton: { width: 42, height: 48, alignItems: 'center', justifyContent: 'center' },
   transportButton: { width: 52, height: 56, alignItems: 'center', justifyContent: 'center' },
   playButton: { width: 68, height: 68, alignItems: 'center', justifyContent: 'center', borderRadius: 34, backgroundColor: colors.life },
   statusActions: { minHeight: 30, marginTop: spacing.xs, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  modeLabel: { color: colors.inkFaint, fontSize: 10 },
+  modeLabel: { color: colors.inkFaint, fontSize: 11 },
   sleepTimer: { minHeight: 30, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  sleepTimerActive: { paddingHorizontal: spacing.sm, borderRadius: 6, backgroundColor: colors.lifeLight },
-  sleepTimerTextActive: { color: colors.life, fontSize: 10, fontWeight: '700' },
+  sleepTimerActive: { paddingHorizontal: spacing.sm, borderRadius: 10, backgroundColor: colors.lifeLight },
+  sleepTimerTextActive: { color: colors.life, fontSize: 11, fontWeight: '700', ...TABULAR_NUMS },
   menuBackdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 5 },
-  moreMenu: { position: 'absolute', zIndex: 6, minWidth: 170, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, borderRadius: 6, backgroundColor: colors.sheet, shadowColor: '#000', shadowOpacity: 0.16, shadowRadius: 12, shadowOffset: { width: 0, height: 5 }, elevation: 8 },
+  moreMenu: { position: 'absolute', zIndex: 6, minWidth: 170, overflow: 'hidden', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet, ...floatingShadow(), elevation: 6 },
   menuItem: { minHeight: 46, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  menuItemText: { color: colors.ink, fontSize: 11, fontWeight: '700' },
+  menuItemText: { color: colors.ink, fontSize: 12, fontWeight: '600' },
   pressed: { opacity: 0.58 },
-  error: { width: '100%', minHeight: 42, marginTop: spacing.sm, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 6, backgroundColor: colors.dangerLight },
-  errorText: { flex: 1, color: colors.danger, fontSize: 10 },
-  errorAction: { marginLeft: spacing.md, color: colors.danger, fontSize: 10, fontWeight: '700' },
+  error: { width: '100%', minHeight: 42, marginTop: spacing.sm, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 10, backgroundColor: colors.dangerLight },
+  errorText: { flex: 1, color: colors.danger, fontSize: 11 },
+  errorAction: { marginLeft: spacing.md, color: colors.danger, fontSize: 11, fontWeight: '700' },
   empty: { flex: 1, paddingHorizontal: spacing.lg, alignItems: 'center', justifyContent: 'center' },
   emptyDisc: { borderRadius: 48 },
   emptyTitle: { marginTop: spacing.lg, color: colors.ink, fontFamily: typography.display, fontSize: 19 },
-  emptyText: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 11, lineHeight: 18, textAlign: 'center' },
+  emptyText: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 12, lineHeight: 18, textAlign: 'center' },
   emptyActions: { marginTop: spacing.lg, flexDirection: 'row', gap: spacing.sm },
-  emptyPrimary: { minHeight: 44, paddingHorizontal: spacing.lg, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.life },
-  emptyPrimaryText: { color: colors.onLife, fontSize: 11, fontWeight: '700' },
-  emptySecondary: { minHeight: 44, paddingHorizontal: spacing.lg, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lifeLine, borderRadius: 6 },
-  emptySecondaryText: { color: colors.life, fontSize: 11, fontWeight: '700' },
+  emptyPrimary: { minHeight: 44, paddingHorizontal: spacing.lg, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.life },
+  emptyPrimaryText: { color: colors.onLife, fontSize: 12, fontWeight: '700' },
+  emptySecondary: { minHeight: 44, paddingHorizontal: spacing.lg, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 12 },
+  emptySecondaryText: { color: colors.life, fontSize: 12, fontWeight: '700' },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.backdropStrong },
   queueSheet: { maxHeight: '78%', paddingTop: spacing.md, paddingHorizontal: spacing.lg, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, backgroundColor: colors.sheet },
   queueSheetTouch: { flexShrink: 1 },
@@ -514,24 +514,24 @@ const styles = createThemedStyles(() => ({
   queueBack: { width: 40, height: 44, marginLeft: -spacing.sm, alignItems: 'center', justifyContent: 'center' },
   queueHeaderCopy: { flex: 1, minWidth: 0 },
   queueTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 18 },
-  queueCount: { marginTop: 3, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 8 },
-  sources: { marginTop: spacing.sm, padding: 3, flexDirection: 'row', borderRadius: 6, backgroundColor: colors.paper },
-  source: { flex: 1, minHeight: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 6 },
+  queueCount: { marginTop: 3, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS },
+  sources: { marginTop: spacing.sm, padding: 3, flexDirection: 'row', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.paper },
+  source: { flex: 1, minHeight: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
   sourceActive: { backgroundColor: colors.sheet },
-  sourceText: { color: colors.inkFaint, fontSize: 10 },
+  sourceText: { color: colors.inkFaint, fontSize: 11 },
   sourceTextActive: { color: colors.life, fontWeight: '700' },
-  queueList: { marginTop: spacing.md },
+  queueList: { minHeight: 0, flexGrow: 0, flexShrink: 1, marginTop: spacing.md },
   queueContent: { paddingBottom: spacing.md },
   queueRow: { minHeight: 62, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
   queueRowActive: { backgroundColor: colors.lifeLight },
   queueState: { width: 38, alignItems: 'center', justifyContent: 'center' },
-  queueIndex: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9 },
-  queueCover: { marginRight: spacing.sm, borderRadius: 6 },
+  queueIndex: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS },
+  queueCover: { marginRight: spacing.sm, borderRadius: 8 },
   queueCopy: { flex: 1, minWidth: 0, paddingRight: spacing.md },
   queueTrackTitle: { color: colors.ink, fontSize: 13, fontWeight: '600' },
   queueTrackTitleRow: { minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   queueTrackTitleActive: { color: colors.life },
-  queueTrackMeta: { marginTop: 4, color: colors.inkFaint, fontSize: 9 },
+  queueTrackMeta: { marginTop: 4, color: colors.inkFaint, fontSize: 11 },
   queueEmpty: { minHeight: 120, alignItems: 'center', justifyContent: 'center' },
   peopleContent: { paddingBottom: spacing.md },
   personChoice: { minHeight: 66, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
@@ -542,5 +542,5 @@ const styles = createThemedStyles(() => ({
   personChoiceCopy: { flex: 1, minWidth: 0, marginLeft: spacing.md },
   personChoiceName: { color: colors.ink, fontSize: 13, fontWeight: '600' },
   personChoiceNameSelected: { color: colors.life },
-  personChoiceMeta: { marginTop: 4, color: colors.inkFaint, fontSize: 9 },
+  personChoiceMeta: { marginTop: 4, color: colors.inkFaint, fontSize: 11, ...TABULAR_NUMS },
 }));

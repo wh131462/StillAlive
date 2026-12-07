@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentProps } from 'react';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -15,7 +15,7 @@ import { isAiRequestError } from '../../infrastructure/ai/ai-types';
 import { feedback } from '../../shared/feedback';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
 import { ToolPageHeader, ToolPageHeaderTextAction } from '../../shared/components/tool-page-header';
-import { createThemedStyles } from '../../shared/theme/app-theme';
+import { createThemedStyles, floatingShadow, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { LEDGER_CATEGORIES } from './domain/ledger-categories';
 import { DatePickerField } from '../people/date-time-picker';
 import type { DateParts } from '../people/date-time-picker';
@@ -29,6 +29,7 @@ type Filter = 'all' | LedgerTransactionType;
 
 export default function LedgerScreen() {
   const router = useRouter();
+  const { editId } = useLocalSearchParams<{ editId?: string }>();
   const { createLedgerTransaction, deleteLedgerTransaction, ledgerTransactions, today, updateLedgerTransaction } = useAppState();
   const [activeMonth, setActiveMonth] = useState(today.slice(0, 7));
   const [filter, setFilter] = useState<Filter>('all');
@@ -41,6 +42,18 @@ export default function LedgerScreen() {
   const [aiEntryBusy, setAiEntryBusy] = useState(false);
   const [aiDraft, setAiDraft] = useState<LedgerParseResult | null>(null);
   const aiParseAbortRef = useRef<AbortController | null>(null);
+  const handledEditIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!editId || handledEditIdRef.current === editId) return;
+    const target = ledgerTransactions.find((item) => item.id === editId);
+    if (!target) return;
+    handledEditIdRef.current = editId;
+    setActiveMonth(target.dayKey.slice(0, 7));
+    setAiDraft(null);
+    setEditing(target);
+    setFormOpen(true);
+  }, [editId, ledgerTransactions]);
 
   const monthTransactions = useMemo(() => ledgerTransactions.filter((item) => item.dayKey.startsWith(activeMonth)), [activeMonth, ledgerTransactions]);
   const visibleTransactions = useMemo(() => monthTransactions.filter((item) => filter === 'all' || item.type === filter), [filter, monthTransactions]);
@@ -227,20 +240,20 @@ function formatMonth(month: string): string { const [year, value] = month.split(
 function formatDay(dayKey: DayKey): string { const date = new Date(`${dayKey}T00:00:00`); return `${Number(dayKey.slice(5, 7))} 月 ${Number(dayKey.slice(8))} 日 星期${['日', '一', '二', '三', '四', '五', '六'][date.getDay()]}`; }
 function shiftMonth(month: string, offset: number): string { const [year, value] = month.split('-').map(Number); const date = new Date(year, value - 1 + offset, 1); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`; }
 
-const sheetLayoutStyles = StyleSheet.create({
+const sheetLayoutStyles = createThemedStyles(() => ({
   sheetContent: { flex: 1 },
   sheetHeader: { minHeight: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sheetTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 22 },
   controlRow: { minHeight: 42, marginTop: spacing.xs, flexDirection: 'row', alignItems: 'stretch', gap: spacing.sm },
-  typeRow: { flex: 1, padding: 3, flexDirection: 'row', borderRadius: 8, backgroundColor: colors.sheet },
-  typeButton: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 6 },
+  typeRow: { flex: 1, padding: 3, flexDirection: 'row', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet },
+  typeButton: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
   typeButtonActive: { backgroundColor: colors.lifeLight },
   typeButtonText: { color: colors.inkFaint, fontSize: 12 },
   typeButtonTextActive: { color: colors.life, fontWeight: '800' },
   compactDateField: { flex: 0.9, minHeight: 42, marginTop: 0, paddingHorizontal: spacing.sm },
   amountDisplay: { minWidth: 0, minHeight: 56, marginTop: spacing.xs, flexDirection: 'row', alignItems: 'center' },
   currency: { marginRight: spacing.sm, color: colors.ink, fontFamily: typography.display, fontSize: 27 },
-  amountText: { minWidth: 0, flex: 1, color: colors.ink, fontFamily: typography.display, fontSize: 44 },
+  amountText: { minWidth: 0, flex: 1, color: colors.ink, fontFamily: typography.display, fontSize: 44, ...TABULAR_NUMS },
   amountDivider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.line },
   categoryGrid: { marginTop: spacing.sm, flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.xs },
   categoryButton: { width: '25%', height: 54, alignItems: 'center', justifyContent: 'center' },
@@ -248,27 +261,27 @@ const sheetLayoutStyles = StyleSheet.create({
   categoryIconActive: { backgroundColor: colors.life },
   categoryIconText: { color: colors.inkSoft, fontFamily: typography.display, fontSize: 13 },
   categoryIconTextActive: { color: colors.onLife },
-  categoryButtonText: { marginTop: spacing.xs, color: colors.inkFaint, fontSize: 10 },
+  categoryButtonText: { marginTop: spacing.xs, color: colors.inkFaint, fontSize: 11 },
   categoryButtonTextActive: { color: colors.life, fontWeight: '800' },
   noteInput: { minHeight: 40, paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line, color: colors.ink, fontSize: 12, textAlignVertical: 'center' },
   spacer: { minHeight: spacing.xs, flex: 1 },
-  keypadAndConfirm: { height: KEYPAD_HEIGHT, marginTop: spacing.xs, flexDirection: 'row', gap: spacing.xs, overflow: 'hidden', borderRadius: 0, backgroundColor: colors.paper },
+  keypadAndConfirm: { height: KEYPAD_HEIGHT, marginTop: spacing.xs, flexDirection: 'row', gap: spacing.xs, overflow: 'hidden', borderRadius: 12, backgroundColor: colors.paper },
   keypad: { flex: 3, gap: spacing.xs },
   keypadRow: { flex: 1, flexDirection: 'row', gap: spacing.xs },
-  keypadKey: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.sheet },
+  keypadKey: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: colors.sheet },
   keypadZeroKey: { flexGrow: 2, flexShrink: 1, flexBasis: spacing.xs },
-  keypadKeyText: { color: colors.ink, fontFamily: typography.mono, fontSize: 21 },
+  keypadKeyText: { color: colors.ink, fontFamily: typography.mono, fontSize: 21, ...TABULAR_NUMS },
   keypadActions: { flex: 1, gap: spacing.xs },
-  deleteKey: { flex: 0, height: KEYPAD_ROW_HEIGHT, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.sheet },
+  deleteKey: { flex: 0, height: KEYPAD_ROW_HEIGHT, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: colors.sheet },
   deleteKeyText: { color: colors.life, fontSize: 21 },
-  confirmKey: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.life },
+  confirmKey: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: colors.life },
   confirmKeyText: { color: colors.onLife, fontSize: 13, fontWeight: '800', lineHeight: 21, textAlign: 'center' },
-});
+}));
 
 const styles = createThemedStyles(() => ({
-  safeArea: { flex: 1, backgroundColor: colors.paper }, content: { padding: spacing.lg, paddingBottom: 120 }, headerAdd: { minHeight: 38, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: colors.lifeLight }, headerAddText: { color: colors.life, fontSize: 11, fontWeight: '800' }, summaryCard: { overflow: 'hidden', borderTopRightRadius: radius.xl, borderBottomLeftRadius: radius.xl, backgroundColor: colors.life }, summaryHeader: { padding: spacing.lg }, summaryTitle: { marginTop: spacing.md, color: colors.onLife, fontFamily: typography.display, fontSize: 40 }, summaryLabel: { marginTop: 2, color: colors.onLife, fontSize: 11, opacity: 0.8 }, summaryStats: { minHeight: 68, paddingHorizontal: spacing.lg, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.lifeDeep }, summaryStat: { flex: 1 }, summaryStatValue: { color: colors.onLife, fontFamily: typography.mono, fontSize: 16 }, summaryStatLabel: { marginTop: 3, color: colors.onLife, fontSize: 10, opacity: 0.8 }, summaryDivider: { width: StyleSheet.hairlineWidth, height: 32, marginHorizontal: spacing.md, backgroundColor: colors.onLife, opacity: 0.3 }, monthRow: { marginTop: spacing.xl, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, monthTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 22 }, monthButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: colors.sheet }, monthButtonText: { color: colors.life, fontSize: 28, lineHeight: 30 }, filters: { marginTop: spacing.md, padding: 3, flexDirection: 'row', borderRadius: 8, backgroundColor: colors.sheet }, filter: { flex: 1, minHeight: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 6 }, filterActive: { backgroundColor: colors.lifeLight }, filterText: { color: colors.inkFaint, fontSize: 11 }, filterTextActive: { color: colors.life, fontWeight: '800' }, categorySummary: { marginTop: spacing.lg, padding: spacing.md, borderTopRightRadius: radius.lg, borderBottomLeftRadius: radius.lg, backgroundColor: colors.sheet }, categorySummaryTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 17 }, categorySummaryRow: { marginTop: spacing.md }, categorySummaryMeta: { flexDirection: 'row', justifyContent: 'space-between' }, categorySummaryName: { color: colors.inkSoft, fontSize: 10 }, categorySummaryValue: { color: colors.ink, fontFamily: typography.mono, fontSize: 10 }, categoryBar: { height: 6, marginTop: 5, overflow: 'hidden', borderRadius: 3, backgroundColor: colors.lifeLight }, categoryBarFill: { height: '100%', borderRadius: 3, backgroundColor: colors.life }, dayGroup: { marginTop: spacing.xl }, dayTitle: { marginBottom: spacing.sm, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 10, letterSpacing: 0.8 }, transactionRow: { minHeight: 68, marginBottom: spacing.sm, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', borderTopRightRadius: radius.md, borderBottomLeftRadius: radius.md, backgroundColor: colors.sheet }, transactionMain: { flex: 1, minWidth: 0, minHeight: 68, flexDirection: 'row', alignItems: 'center' }, categoryDot: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 19, backgroundColor: colors.lifeLight }, categoryDotIncome: { backgroundColor: colors.sunLight }, categoryDotText: { color: colors.life, fontFamily: typography.display, fontSize: 16 }, transactionCopy: { minWidth: 0, flex: 1, marginLeft: spacing.md }, transactionCategory: { color: colors.ink, fontFamily: typography.display, fontSize: 16 }, transactionNote: { marginTop: 3, color: colors.inkFaint, fontSize: 10 }, transactionAmount: { color: colors.ink, fontFamily: typography.mono, fontSize: 13 }, transactionAmountIncome: { color: colors.life }, moreButton: { width: 42, height: 54, alignItems: 'center', justifyContent: 'center' }, actionSheet: { padding: spacing.lg, paddingBottom: spacing.xxl, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, backgroundColor: colors.sheet }, actionHeader: { minHeight: 72, paddingBottom: spacing.md, justifyContent: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line }, actionLabel: { color: colors.life, fontFamily: typography.mono, fontSize: 9, letterSpacing: 1 }, actionTitle: { marginTop: 3, color: colors.ink, fontFamily: typography.display, fontSize: 18 }, actionMeta: { marginTop: 3, color: colors.inkFaint, fontSize: 10 }, actionOption: { minHeight: 54, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft }, actionOptionText: { color: colors.ink, fontSize: 12 }, actionOptionDanger: { color: colors.danger }, actionCancel: { minHeight: 48, marginTop: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.paper }, actionCancelText: { color: colors.inkSoft, fontSize: 11, fontWeight: '600' }, empty: { marginTop: spacing.xxl, padding: spacing.xl, alignItems: 'center', borderTopRightRadius: radius.lg, borderBottomLeftRadius: radius.lg, backgroundColor: colors.sheet }, emptyTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 20 }, emptyText: { marginTop: spacing.sm, color: colors.inkFaint, fontSize: 11, lineHeight: 18, textAlign: 'center' }, emptyAction: { minHeight: 44, marginTop: spacing.lg, paddingHorizontal: spacing.lg, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: colors.life }, emptyActionText: { color: colors.onLife, fontSize: 11, fontWeight: '800' }, floatingAdd: { position: 'absolute', right: spacing.lg, bottom: spacing.lg, minHeight: 48, paddingHorizontal: spacing.lg, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: colors.life, shadowColor: '#000', shadowOpacity: 0.14, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 4 }, floatingAddText: { color: colors.onLife, fontSize: 12, fontWeight: '800' }, sheet: { width: '100%', height: '92%', maxHeight: 590, paddingHorizontal: spacing.lg, paddingBottom: spacing.xl, backgroundColor: colors.paper }, pressed: { opacity: 0.68, transform: [{ scale: 0.985 }] },
+  safeArea: { flex: 1, backgroundColor: colors.paper }, content: { padding: spacing.lg, paddingBottom: 120 }, headerAdd: { minHeight: 38, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: colors.lifeLight }, headerAddText: { color: colors.life, fontSize: 11, fontWeight: '800' }, summaryCard: { overflow: 'hidden', borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 14, backgroundColor: colors.life }, summaryHeader: { padding: spacing.lg }, summaryTitle: { marginTop: spacing.sm, color: colors.onLife, fontFamily: typography.display, fontSize: 38, ...TABULAR_NUMS }, summaryLabel: { marginTop: 2, color: colors.onLife, fontSize: 11, opacity: 0.85 }, summaryStats: { minHeight: 68, paddingHorizontal: spacing.lg, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.lifeDeep }, summaryStat: { flex: 1 }, summaryStatValue: { color: colors.onLife, fontFamily: typography.mono, fontSize: 16, ...TABULAR_NUMS }, summaryStatLabel: { marginTop: 3, color: colors.onLife, fontSize: 11, opacity: 0.8 }, summaryDivider: { width: StyleSheet.hairlineWidth, height: 32, marginHorizontal: spacing.md, backgroundColor: colors.onLife, opacity: 0.3 }, monthRow: { marginTop: spacing.xl, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, monthTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 22, ...TABULAR_NUMS }, monthButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 20, backgroundColor: colors.sheet }, monthButtonText: { color: colors.life, fontSize: 26, lineHeight: 28 }, filters: { marginTop: spacing.md, padding: 3, flexDirection: 'row', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet }, filter: { flex: 1, minHeight: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 9 }, filterActive: { backgroundColor: colors.lifeLight }, filterText: { color: colors.inkFaint, fontSize: 12 }, filterTextActive: { color: colors.life, fontWeight: '700' }, categorySummary: { marginTop: spacing.lg, padding: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet }, categorySummaryTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 17 }, categorySummaryRow: { marginTop: spacing.md }, categorySummaryMeta: { flexDirection: 'row', justifyContent: 'space-between' }, categorySummaryName: { color: colors.inkSoft, fontSize: 11 }, categorySummaryValue: { color: colors.ink, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS }, categoryBar: { height: 6, marginTop: 5, overflow: 'hidden', borderRadius: 3, backgroundColor: colors.lifeLight }, categoryBarFill: { height: '100%', borderRadius: 3, backgroundColor: colors.life }, dayGroup: { marginTop: spacing.xl }, dayTitle: { marginBottom: spacing.sm, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, letterSpacing: 0.6, ...TABULAR_NUMS }, transactionRow: { minHeight: 68, marginBottom: spacing.sm, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet }, transactionMain: { flex: 1, minWidth: 0, minHeight: 68, flexDirection: 'row', alignItems: 'center' }, categoryDot: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 19, backgroundColor: colors.lifeLight }, categoryDotIncome: { backgroundColor: colors.sunLight }, categoryDotText: { color: colors.life, fontFamily: typography.display, fontSize: 16 }, transactionCopy: { minWidth: 0, flex: 1, marginLeft: spacing.md }, transactionCategory: { color: colors.ink, fontFamily: typography.display, fontSize: 16 }, transactionNote: { marginTop: 3, color: colors.inkFaint, fontSize: 11 }, transactionAmount: { color: colors.danger, fontFamily: typography.mono, fontSize: 14, fontWeight: '600', ...TABULAR_NUMS }, transactionAmountIncome: { color: colors.life }, moreButton: { width: 42, height: 54, alignItems: 'center', justifyContent: 'center' }, actionSheet: { padding: spacing.lg, paddingBottom: spacing.xxl, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, backgroundColor: colors.sheet }, actionHeader: { minHeight: 72, paddingBottom: spacing.md, justifyContent: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line }, actionLabel: { color: colors.life, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1 }, actionTitle: { marginTop: 3, color: colors.ink, fontFamily: typography.display, fontSize: 18 }, actionMeta: { marginTop: 3, color: colors.inkFaint, fontSize: 11, ...TABULAR_NUMS }, actionOption: { minHeight: 54, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft }, actionOptionText: { color: colors.ink, fontSize: 13 }, actionOptionDanger: { color: colors.danger }, actionCancel: { minHeight: 48, marginTop: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.sheetSubtle }, actionCancelText: { color: colors.inkSoft, fontSize: 12, fontWeight: '600' }, empty: { marginTop: spacing.xxl, padding: spacing.xl, alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet }, emptyTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 20 }, emptyText: { marginTop: spacing.sm, color: colors.inkFaint, fontSize: 12, lineHeight: 18, textAlign: 'center' }, emptyAction: { minHeight: 44, marginTop: spacing.lg, paddingHorizontal: spacing.lg, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.life }, emptyActionText: { color: colors.onLife, fontSize: 12, fontWeight: '700' }, floatingAdd: { position: 'absolute', right: spacing.lg, bottom: spacing.lg, minHeight: 48, paddingHorizontal: spacing.lg, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: colors.life, ...floatingShadow(), shadowColor: colors.life, shadowOpacity: 0.22 }, floatingAddText: { color: colors.onLife, fontSize: 13, fontWeight: '700' }, sheet: { width: '100%', height: '92%', maxHeight: 590, paddingHorizontal: spacing.lg, paddingBottom: spacing.xl, backgroundColor: colors.paper }, pressed: { opacity: 0.68, transform: [{ scale: 0.985 }] },
   aiDisabled: { opacity: 0.5 },
-  quickCard: { minHeight: 64, marginTop: spacing.md, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', borderTopRightRadius: radius.md, borderBottomLeftRadius: radius.md, backgroundColor: colors.sheet },
+  quickCard: { minHeight: 60, marginTop: spacing.md, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet },
   quickIcon: { width: 34, height: 34, marginRight: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 17, backgroundColor: colors.lifeLight },
   quickCopy: { minWidth: 0, flex: 1 },
   quickTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 15 },
@@ -278,12 +291,12 @@ const styles = createThemedStyles(() => ({
   aiSheetTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 24 },
   aiSheetHint: { marginTop: 6, color: colors.inkFaint, fontSize: typography.size.meta, lineHeight: 17 },
   aiChips: { marginTop: spacing.md, paddingHorizontal: spacing.lg, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  aiChip: { minHeight: 32, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: colors.paper },
+  aiChip: { minHeight: 32, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 16, backgroundColor: colors.paper },
   aiChipText: { color: colors.inkSoft, fontSize: typography.size.meta },
-  aiInput: { minHeight: 96, marginHorizontal: spacing.lg, marginTop: spacing.md, padding: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, borderRadius: radius.md, color: colors.ink, fontSize: typography.size.body, textAlignVertical: 'top', backgroundColor: colors.paper },
+  aiInput: { minHeight: 96, marginHorizontal: spacing.lg, marginTop: spacing.md, padding: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 12, color: colors.ink, fontSize: typography.size.body, textAlignVertical: 'top', backgroundColor: colors.paper },
   aiActions: { marginTop: spacing.md, paddingHorizontal: spacing.lg, flexDirection: 'row', gap: spacing.sm },
-  aiCancel: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm, backgroundColor: colors.paper },
+  aiCancel: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.sheetSubtle },
   aiCancelText: { color: colors.inkSoft, fontSize: typography.size.caption, fontWeight: '700' },
-  aiConfirm: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm, backgroundColor: colors.life },
+  aiConfirm: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.life },
   aiConfirmText: { color: colors.onLife, fontSize: typography.size.caption, fontWeight: '800' },
 }));

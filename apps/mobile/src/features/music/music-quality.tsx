@@ -1,5 +1,5 @@
 import { Text, View } from 'react-native';
-import { colors, radius } from '@still-alive/tokens';
+import { colors } from '@still-alive/tokens';
 import type { MusicQuality } from '@still-alive/types';
 import { createThemedStyles } from '../../shared/theme/app-theme';
 

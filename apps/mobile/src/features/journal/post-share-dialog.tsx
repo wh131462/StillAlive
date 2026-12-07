@@ -8,7 +8,7 @@ import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import type { DayKey } from '@still-alive/types';
 import { feedback } from '../../shared/feedback';
 import { FeedbackDialog } from '../../shared/components/feedback-dialog';
-import { createThemedStyles } from '../../shared/theme/app-theme';
+import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 
 interface PostShareDialogProps {
   children: ReactNode;
@@ -123,20 +123,20 @@ function formatTime(iso: string): string {
 const styles = createThemedStyles(() => ({
   dialogHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   dialogTitle: { marginTop: 4, color: colors.ink, fontFamily: typography.display, fontSize: 21 },
-  previewFrame: { height: 430, marginTop: spacing.md, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, backgroundColor: colors.sheet },
+  previewFrame: { height: 430, marginTop: spacing.md, overflow: 'hidden', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet },
   preview: { flex: 1, minHeight: 0, backgroundColor: colors.sheet },
   shareCanvas: { padding: spacing.xl, backgroundColor: colors.paper },
   cardBody: { width: '100%', flexGrow: 1 },
   cardBodyCentered: { justifyContent: 'center', paddingVertical: spacing.lg },
   cardFooter: { marginTop: spacing.xl, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
-  cardMeta: { color: colors.inkFaint, fontSize: 8, lineHeight: 14 },
+  cardMeta: { color: colors.inkFaint, fontSize: 11, lineHeight: 16, ...TABULAR_NUMS },
   brandRow: { marginTop: spacing.md, flexDirection: 'row', alignItems: 'center' },
   brandMark: { width: 6, height: 6, marginRight: spacing.xs, borderRadius: 3, backgroundColor: colors.life },
-  brand: { color: colors.inkSoft, fontFamily: typography.mono, fontSize: 7, fontWeight: '700', letterSpacing: 0.8 },
+  brand: { color: colors.inkSoft, fontFamily: typography.mono, fontSize: 11, fontWeight: '700', letterSpacing: 0.8 },
   actions: { marginTop: spacing.md, flexDirection: 'row', gap: spacing.sm },
-  cancelButton: { minHeight: 48, flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.paper },
+  cancelButton: { minHeight: 48, flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.sheetSubtle },
   cancelText: { color: colors.inkSoft, fontSize: typography.size.caption, fontWeight: '700' },
-  shareButton: { minHeight: 48, flex: 1.6, flexDirection: 'row', gap: spacing.sm, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.life },
+  shareButton: { minHeight: 48, flex: 1.6, flexDirection: 'row', gap: spacing.sm, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.life },
   shareText: { color: colors.onLife, fontSize: typography.size.caption, fontWeight: '700' },
   disabled: { opacity: 0.4 },
   pressed: { opacity: 0.66 },

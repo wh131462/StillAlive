@@ -15,7 +15,7 @@ import { pickLocalAudioAssetsWithFailures } from '../../infrastructure/files/loc
 import { persistPickedImage } from '../../infrastructure/files/local-media';
 import { pickMediaFromLibrary } from '../../infrastructure/platform/media-picker';
 import { useMusicPlayer } from './music-player-state';
-import { createThemedStyles } from '../../shared/theme/app-theme';
+import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
 import { ToolPageHeader, ToolPageHeaderAction, ToolPageOverview } from '../../shared/components/tool-page-header';
 import { orderMusicTracksByCollectionEntries } from './music-library';
@@ -391,7 +391,7 @@ export default function MusicBoxScreen() {
       setBatchMode(false);
       setSelectedTrackIds(new Set());
       if (failures.length) {
-        feedback.alert('批量处理完成', `已更新 ${updatedCount} 首，${failures.length} 首失败：\n${failures.map((title) => `· ${title}`).join('\n')}`);
+        feedback.alert('批量处理完成', `已更新 ${updatedCount} 首，${failures.length} 首失败：\n${failures.map((title, index) => `${index + 1}. ${title}`).join('\n')}`);
       } else {
         feedback.alert('批量处理完成', `已更新 ${updatedCount} 首歌曲的文件元数据。`);
       }
@@ -425,7 +425,7 @@ export default function MusicBoxScreen() {
         return next;
       });
       if (failures.length) {
-        feedback.alert('批量删除完成', `已删除 ${deletedCount} 首，${failures.length} 首失败：\n${failures.map((title) => `· ${title}`).join('\n')}`);
+        feedback.alert('批量删除完成', `已删除 ${deletedCount} 首，${failures.length} 首失败：\n${failures.map((title, index) => `${index + 1}. ${title}`).join('\n')}`);
       } else {
         feedback.alert('批量删除完成', `已永久删除 ${deletedCount} 首歌曲。`);
       }
@@ -611,25 +611,27 @@ export default function MusicBoxScreen() {
       <DraggableBottomSheet accessibilityLabel="选择歌单" backdropStyle={styles.backdrop} onClose={() => setPlaylistPickerTrack(null)} open={Boolean(playlistPickerTrack)} sheetStyle={styles.playlistPickerSheet}>
         <Text style={styles.editTitle}>添加到歌单</Text>
         <Text numberOfLines={1} style={styles.playlistPickerTrack}>{playlistPickerTrack?.title}</Text>
-        <ScrollView contentContainerStyle={styles.playlistPickerContent} showsVerticalScrollIndicator={false} style={styles.playlistPickerList}>
+        <ScrollView contentContainerStyle={styles.playlistPickerContent} nestedScrollEnabled showsVerticalScrollIndicator={false} style={styles.playlistPickerList}>
           {musicPlaylists.map((playlist) => <Pressable key={playlist.id} accessibilityRole="button" onPress={() => void addTrackToExistingPlaylist(playlist)} style={({ pressed }) => [styles.playlistPickerRow, pressed && styles.pressed]}><MusicCover media={media.find((item) => item.id === playlist.coverMediaId)} size={42} /><View style={styles.playlistPickerCopy}><Text numberOfLines={1} style={styles.playlistPickerName}>{playlist.name}</Text><Text style={styles.playlistPickerMeta}>{musicPlaylistEntries.filter((entry) => entry.playlistId === playlist.id).length} 首歌曲</Text></View><SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} size={17} tintColor={colors.inkFaint} type="hierarchical" /></Pressable>)}
           <Pressable accessibilityRole="button" onPress={() => playlistPickerTrack && createPlaylistWithTrack(playlistPickerTrack)} style={({ pressed }) => [styles.playlistPickerRow, pressed && styles.pressed]}><View style={styles.newPlaylistIcon}><SymbolView name={{ android: 'playlist_add', ios: 'text.badge.plus', web: 'playlist_add' }} size={21} tintColor={colors.life} type="hierarchical" /></View><Text style={styles.newPlaylistText}>新建歌单</Text></Pressable>
         </ScrollView>
       </DraggableBottomSheet>
 
-      <DraggableBottomSheet backdropStyle={styles.backdrop} keyboardAvoiding onClose={closeEditor} open={Boolean(editingTrack)} sheetStyle={styles.editSheet}>
+      <DraggableBottomSheet backdropStyle={styles.backdrop} keyboardAvoiding onClose={closeEditor} open={Boolean(editingTrack)} sheetStyle={[styles.editSheet, styles.editTrackSheet]}>
               <Text style={styles.editTitle}>编辑歌曲信息</Text>
-              <Pressable accessibilityRole="button" disabled={readingEditMetadata} onPress={() => void readTrackMetadata()} style={({ pressed }) => [styles.metadataButton, readingEditMetadata && styles.disabled, pressed && styles.pressed]}>{readingEditMetadata ? <ActivityIndicator color={colors.life} size="small" /> : <SymbolView name={{ android: 'refresh', ios: 'arrow.clockwise', web: 'refresh' }} size={17} tintColor={colors.life} type="hierarchical" />}<Text style={styles.metadataButtonText}>{readingEditMetadata ? '正在读取文件元数据' : '从文件读取元数据'}</Text></Pressable>
-              {editMetadataStatus ? <Text style={styles.metadataStatus}>{editMetadataStatus}</Text> : null}
-              <Text style={styles.inputLabel}>歌曲名称</Text>
-              <TextInput autoFocus maxLength={80} onChangeText={setEditingTitle} placeholder="未命名歌曲" placeholderTextColor={colors.inkFaint} returnKeyType="next" selectTextOnFocus style={styles.editInput} value={editingTitle} />
-              <Text style={styles.inputLabel}>艺术家</Text>
-              <TextInput maxLength={80} onChangeText={setEditingArtist} placeholder="未知艺术家" placeholderTextColor={colors.inkFaint} returnKeyType="next" style={styles.editInput} value={editingArtist} />
-              <Text style={styles.inputLabel}>专辑</Text>
-              <TextInput maxLength={80} onChangeText={setEditingAlbum} onSubmitEditing={() => void saveEdit()} placeholder="未收录专辑" placeholderTextColor={colors.inkFaint} returnKeyType="done" style={styles.editInput} value={editingAlbum} />
-              <Text style={styles.inputLabel}>音质标记</Text>
-              <View style={styles.qualityPicker}>{QUALITY_OPTIONS.map((option) => <Pressable key={option.value ?? 'none'} accessibilityRole="radio" accessibilityState={{ selected: editingQuality === option.value }} onPress={() => setEditingQuality(option.value)} style={[styles.qualityOption, editingQuality === option.value && styles.qualityOptionActive]}><Text style={[styles.qualityOptionText, editingQuality === option.value && styles.qualityOptionTextActive]}>{option.label}</Text></Pressable>)}</View>
-              <Pressable accessibilityRole="button" disabled={!editingTitle.trim() || readingEditMetadata} onPress={() => void saveEdit()} style={({ pressed }) => [styles.saveEdit, (!editingTitle.trim() || readingEditMetadata) && styles.disabled, pressed && styles.pressed]}><Text style={styles.saveEditText}>保存</Text></Pressable>
+              <ScrollView contentContainerStyle={styles.editContent} keyboardShouldPersistTaps="handled" nestedScrollEnabled showsVerticalScrollIndicator={false} style={styles.editScroll}>
+                <Pressable accessibilityRole="button" disabled={readingEditMetadata} onPress={() => void readTrackMetadata()} style={({ pressed }) => [styles.metadataButton, readingEditMetadata && styles.disabled, pressed && styles.pressed]}>{readingEditMetadata ? <ActivityIndicator color={colors.life} size="small" /> : <SymbolView name={{ android: 'refresh', ios: 'arrow.clockwise', web: 'refresh' }} size={17} tintColor={colors.life} type="hierarchical" />}<Text style={styles.metadataButtonText}>{readingEditMetadata ? '正在读取文件元数据' : '从文件读取元数据'}</Text></Pressable>
+                {editMetadataStatus ? <Text style={styles.metadataStatus}>{editMetadataStatus}</Text> : null}
+                <Text style={styles.inputLabel}>歌曲名称</Text>
+                <TextInput autoFocus maxLength={80} onChangeText={setEditingTitle} placeholder="未命名歌曲" placeholderTextColor={colors.inkFaint} returnKeyType="next" selectTextOnFocus style={styles.editInput} value={editingTitle} />
+                <Text style={styles.inputLabel}>艺术家</Text>
+                <TextInput maxLength={80} onChangeText={setEditingArtist} placeholder="未知艺术家" placeholderTextColor={colors.inkFaint} returnKeyType="next" style={styles.editInput} value={editingArtist} />
+                <Text style={styles.inputLabel}>专辑</Text>
+                <TextInput maxLength={80} onChangeText={setEditingAlbum} onSubmitEditing={() => void saveEdit()} placeholder="未收录专辑" placeholderTextColor={colors.inkFaint} returnKeyType="done" style={styles.editInput} value={editingAlbum} />
+                <Text style={styles.inputLabel}>音质标记</Text>
+                <View style={styles.qualityPicker}>{QUALITY_OPTIONS.map((option) => <Pressable key={option.value ?? 'none'} accessibilityRole="radio" accessibilityState={{ selected: editingQuality === option.value }} onPress={() => setEditingQuality(option.value)} style={[styles.qualityOption, editingQuality === option.value && styles.qualityOptionActive]}><Text style={[styles.qualityOptionText, editingQuality === option.value && styles.qualityOptionTextActive]}>{option.label}</Text></Pressable>)}</View>
+                <Pressable accessibilityRole="button" disabled={!editingTitle.trim() || readingEditMetadata} onPress={() => void saveEdit()} style={({ pressed }) => [styles.saveEdit, (!editingTitle.trim() || readingEditMetadata) && styles.disabled, pressed && styles.pressed]}><Text style={styles.saveEditText}>保存</Text></Pressable>
+              </ScrollView>
       </DraggableBottomSheet>
 
       <DraggableBottomSheet backdropStyle={styles.backdrop} keyboardAvoiding onClose={() => setCreatePlaylistVisible(false)} open={createPlaylistVisible} sheetStyle={styles.editSheet}>
@@ -643,7 +645,7 @@ export default function MusicBoxScreen() {
 }
 
 function TrackRow({ batchMode = false, media, selected, selectionSelected, track, onMore, onPlay, onSelect }: { batchMode?: boolean; media: Media[]; selected: boolean; selectionSelected?: boolean; track: MusicTrack; onMore(): void; onPlay(): void; onSelect?(): void }) {
-  return <View style={[styles.trackRow, selected && styles.trackRowActive, batchMode && selectionSelected && styles.trackRowSelected]}>{selected ? <View style={styles.playingRail} /> : null}{batchMode ? <Pressable accessibilityLabel={`${selectionSelected ? '取消选择' : '选择'} ${track.title}`} accessibilityRole="checkbox" accessibilityState={{ checked: Boolean(selectionSelected) }} onPress={onSelect} style={({ pressed }) => [styles.selectionButton, pressed && styles.pressed]}><View style={[styles.selectionBox, selectionSelected && styles.selectionBoxActive]}>{selectionSelected ? <SymbolView name={{ android: 'check', ios: 'checkmark', web: 'check' }} size={14} tintColor={colors.onLife} type="hierarchical" /> : null}</View></Pressable> : null}<Pressable accessibilityRole="button" disabled={batchMode} onPress={onPlay} style={({ pressed }) => [styles.trackMain, batchMode && styles.trackMainBatch, pressed && styles.pressed]}><MusicCover media={media.find((item) => item.id === track.coverMediaId)} size={46} style={styles.trackCover} /><View style={styles.trackCopy}><View style={styles.trackTitleRow}><Text numberOfLines={1} style={[styles.trackTitle, selected && styles.trackTitleActive]}>{track.title}</Text><MusicQualityBadge quality={track.quality} /></View><View style={styles.trackMetaRow}><Text numberOfLines={1} style={styles.trackMeta}>{track.artist || '未知艺术家'}{track.album ? ` / ${track.album}` : ''}</Text><MusicPlayCount count={track.playCount} /></View></View></Pressable>{batchMode ? null : <Pressable accessibilityLabel={`管理 ${track.title}`} onPress={onMore} style={styles.moreButton}><VerticalMoreIcon /></Pressable>}</View>;
+  return <View style={[styles.trackRow, selected && styles.trackRowActive, batchMode && selectionSelected && styles.trackRowSelected]}>{selected ? <View style={styles.playingRail} /> : null}{batchMode ? <Pressable accessibilityLabel={`${selectionSelected ? '取消选择' : '选择'} ${track.title}`} accessibilityRole="checkbox" accessibilityState={{ checked: Boolean(selectionSelected) }} onPress={onSelect} style={({ pressed }) => [styles.selectionButton, pressed && styles.pressed]}><View style={[styles.selectionBox, selectionSelected && styles.selectionBoxActive]}>{selectionSelected ? <SymbolView name={{ android: 'check', ios: 'checkmark', web: 'check' }} size={14} tintColor={colors.onLife} type="hierarchical" /> : null}</View></Pressable> : null}<Pressable accessibilityRole="button" disabled={batchMode} onPress={onPlay} style={({ pressed }) => [styles.trackMain, batchMode && styles.trackMainBatch, pressed && styles.pressed]}><MusicCover media={media.find((item) => item.id === track.coverMediaId)} size={40} style={styles.trackCover} /><View style={styles.trackCopy}><View style={styles.trackTitleRow}><Text numberOfLines={1} style={[styles.trackTitle, selected && styles.trackTitleActive]}>{track.title}</Text><MusicQualityBadge quality={track.quality} /></View><View style={styles.trackMetaRow}><Text numberOfLines={1} style={styles.trackMeta}>{track.artist || '未知艺术家'}{track.album ? ` / ${track.album}` : ''}</Text><MusicPlayCount count={track.playCount} /></View></View></Pressable>{batchMode ? null : <Pressable accessibilityLabel={`管理 ${track.title}`} onPress={onMore} style={styles.moreButton}><VerticalMoreIcon /></Pressable>}</View>;
 }
 
 function TrackFileInfoSheet({ cover, file, loading, metadata, onClose, open, track }: { cover: Media | undefined; file: Media | undefined; loading: boolean; metadata: AudioFileMetadata | null; onClose(): void; open: boolean; track: MusicTrack | null }) {
@@ -657,7 +659,7 @@ function TrackFileInfoSheet({ cover, file, loading, metadata, onClose, open, tra
         <MusicCover media={cover} size={52} style={styles.infoCover} />
         <View style={styles.infoHeaderCopy}><View style={styles.infoTitleRow}><Text style={styles.infoTitle}>文件信息</Text>{loading ? <ActivityIndicator color={colors.life} size="small" /> : null}</View><Text numberOfLines={1} style={styles.infoTrackTitle}>{track.title}</Text><Text numberOfLines={1} style={styles.infoTrackMeta}>{track.artist || '未知艺术家'}</Text></View>
       </View>
-      <ScrollView contentContainerStyle={styles.infoContent} showsVerticalScrollIndicator={false} style={styles.infoScroll}>
+      <ScrollView contentContainerStyle={styles.infoContent} nestedScrollEnabled showsVerticalScrollIndicator={false} style={styles.infoScroll}>
         <Text style={styles.infoSectionLabel}>音频参数</Text>
         <View style={styles.infoAudioCard}>
           <View style={styles.infoPrimaryMetrics}>
@@ -785,15 +787,15 @@ const styles = createThemedStyles(() => ({
   sectionHeader: { minHeight: 54, marginTop: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sectionTitleRow: { flexDirection: 'row', alignItems: 'baseline' },
   sectionTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 18 },
-  sectionCount: { marginLeft: spacing.sm, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 10 },
+  sectionCount: { marginLeft: spacing.sm, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS },
   sectionAction: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
-  playlistContent: { paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, gap: spacing.xs },
+  playlistContent: { paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, gap: spacing.sm },
   playlistCard: { width: 96 },
-  playlistCover: { borderRadius: 6 },
+  playlistCover: { borderRadius: 10 },
   playlistName: { marginTop: spacing.sm, color: colors.ink, fontSize: 12, fontWeight: '600' },
-  playlistMeta: { marginTop: 3, color: colors.inkFaint, fontSize: 10 },
+  playlistMeta: { marginTop: 3, color: colors.inkFaint, fontSize: 10, ...TABULAR_NUMS },
   playlistEmptyArea: { paddingHorizontal: spacing.lg, paddingBottom: spacing.lg },
-  playlistEmpty: { minHeight: 66, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 6, backgroundColor: colors.sheet },
+  playlistEmpty: { minHeight: 62, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet },
   playlistEmptyTitle: { color: colors.ink, fontSize: 13, fontWeight: '600' },
   playlistEmptyAction: { color: colors.life, fontSize: 12, fontWeight: '700' },
   disabled: { opacity: 0.38 },
@@ -801,31 +803,31 @@ const styles = createThemedStyles(() => ({
   nowPlayingJump: { position: 'absolute', right: spacing.lg, zIndex: 4, width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: colors.life, shadowColor: colors.ink, shadowOpacity: 0.2, shadowRadius: 8, elevation: 5 },
   playlistPickerSheet: { maxHeight: '72%', paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
   playlistPickerTrack: { marginTop: spacing.xs, color: colors.inkFaint, fontSize: 11 },
-  playlistPickerList: { minHeight: 0, marginTop: spacing.md },
+  playlistPickerList: { minHeight: 0, flexGrow: 0, flexShrink: 1, marginTop: spacing.md },
   playlistPickerContent: { paddingBottom: spacing.sm },
   playlistPickerRow: { minHeight: 58, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
   playlistPickerCopy: { minWidth: 0, flex: 1, marginLeft: spacing.md },
   playlistPickerName: { color: colors.ink, fontSize: 13, fontWeight: '600' },
-  playlistPickerMeta: { marginTop: 3, color: colors.inkFaint, fontSize: 9 },
-  newPlaylistIcon: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.lifeLight },
+  playlistPickerMeta: { marginTop: 3, color: colors.inkFaint, fontSize: 10, ...TABULAR_NUMS },
+  newPlaylistIcon: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: colors.lifeLight },
   newPlaylistText: { marginLeft: spacing.md, color: colors.life, fontSize: 13, fontWeight: '700' },
   searchDock: { paddingTop: spacing.sm, paddingHorizontal: spacing.lg, backgroundColor: colors.paper },
-  searchBar: { minHeight: 46, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderRadius: 6, backgroundColor: colors.sheet },
-  searchInput: { flex: 1, minHeight: 46, paddingHorizontal: spacing.sm, color: colors.ink, fontSize: 12 },
+  searchBar: { minHeight: 46, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet },
+  searchInput: { flex: 1, minHeight: 46, paddingHorizontal: spacing.sm, color: colors.ink, fontSize: 13 },
   clearSearch: { width: 32, height: 40, alignItems: 'center', justifyContent: 'center' },
   listHeader: { minHeight: 50, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   listHeaderTitle: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'baseline' },
   listTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 18 },
-  listCount: { marginLeft: spacing.sm, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 10 },
+  listCount: { marginLeft: spacing.sm, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS },
   batchTextAction: { minHeight: 36, paddingHorizontal: spacing.xs, alignItems: 'center', justifyContent: 'center' },
   batchTextActionLabel: { color: colors.life, fontSize: 11, fontWeight: '700' },
   batchToolbar: { minHeight: 48, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
-  batchToolbarSummary: { flex: 1, minWidth: 0, color: colors.inkFaint, fontSize: 10 },
+  batchToolbarSummary: { flex: 1, minWidth: 0, color: colors.inkFaint, fontSize: 11 },
   batchToolbarActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   batchToolbarButton: { minHeight: 34, paddingHorizontal: spacing.xs, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
-  batchToolbarButtonText: { color: colors.life, fontSize: 10, fontWeight: '700' },
+  batchToolbarButtonText: { color: colors.life, fontSize: 11, fontWeight: '700' },
   batchToolbarDelete: { marginLeft: spacing.xs },
-  batchToolbarDeleteText: { color: colors.danger, fontSize: 10, fontWeight: '700' },
+  batchToolbarDeleteText: { color: colors.danger, fontSize: 11, fontWeight: '700' },
   trackRow: { minHeight: 70, paddingLeft: spacing.lg, paddingRight: spacing.md, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
   trackRowActive: { backgroundColor: colors.lifeLight },
   trackRowSelected: { backgroundColor: colors.lifeLight },
@@ -833,9 +835,9 @@ const styles = createThemedStyles(() => ({
   selectionButton: { width: 36, height: 52, alignItems: 'center', justifyContent: 'center' },
   selectionBox: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: colors.line, borderRadius: 7, backgroundColor: colors.paper },
   selectionBoxActive: { borderColor: colors.life, backgroundColor: colors.life },
-  trackMain: { flex: 1, minWidth: 0, minHeight: 70, flexDirection: 'row', alignItems: 'center' },
+  trackMain: { flex: 1, minWidth: 0, minHeight: 66, flexDirection: 'row', alignItems: 'center' },
   trackMainBatch: { opacity: 0.98 },
-  trackCover: { borderRadius: 6 },
+  trackCover: { borderRadius: 8 },
   trackCopy: { flex: 1, minWidth: 0, marginLeft: spacing.md },
   trackTitle: { color: colors.ink, fontSize: 14, fontWeight: '600' },
   trackTitleRow: { minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
@@ -849,8 +851,8 @@ const styles = createThemedStyles(() => ({
   emptyCover: { marginBottom: spacing.md, borderRadius: 44 },
   emptyTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 17 },
   emptyText: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 12, textAlign: 'center' },
-  emptyAction: { minHeight: 44, marginTop: spacing.lg, paddingHorizontal: spacing.lg, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.life },
-  emptyActionText: { color: colors.onLife, fontSize: 11, fontWeight: '700' },
+  emptyAction: { minHeight: 44, marginTop: spacing.lg, paddingHorizontal: spacing.lg, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.life },
+  emptyActionText: { color: colors.onLife, fontSize: 12, fontWeight: '700' },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.backdropStrong },
   actionSheet: { padding: spacing.lg, paddingBottom: spacing.xxl, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, backgroundColor: colors.sheet },
   actionSheetGrabber: { minHeight: 32, marginTop: -spacing.sm, alignItems: 'center', justifyContent: 'flex-start' },
@@ -859,51 +861,54 @@ const styles = createThemedStyles(() => ({
   actionPreview: { minHeight: 72, paddingBottom: spacing.md, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   previewCoverButton: { width: 58, height: 58 },
   previewCoverPressed: { opacity: 0.68 },
-  previewCover: { borderRadius: 6 },
+  previewCover: { borderRadius: 10 },
   previewCoverEdit: { position: 'absolute', right: 0, bottom: 0, width: 22, height: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.sheet, borderRadius: 11, backgroundColor: colors.paper },
   previewCopy: { flex: 1, minWidth: 0, marginLeft: spacing.md },
   previewTitle: { color: colors.ink, fontSize: 14, fontWeight: '600' },
-  previewMeta: { marginTop: 4, color: colors.inkFaint, fontSize: 10 },
+  previewMeta: { marginTop: 4, color: colors.inkFaint, fontSize: 11 },
   actionOption: { minHeight: 54, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
-  actionLabel: { color: colors.ink, fontSize: 12 },
+  actionLabel: { color: colors.ink, fontSize: 13 },
   actionLabelDanger: { color: colors.danger },
   cancelAction: { minHeight: 48, marginTop: spacing.md, alignItems: 'center', justifyContent: 'center' },
-  cancelText: { color: colors.inkSoft, fontSize: 11, fontWeight: '600' },
+  cancelText: { color: colors.inkSoft, fontSize: 12, fontWeight: '600' },
   infoSheet: { maxHeight: '88%', paddingHorizontal: spacing.lg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, backgroundColor: colors.sheet },
   infoHeader: { minHeight: 78, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
-  infoCover: { borderRadius: 6 },
+  infoCover: { borderRadius: 8 },
   infoHeaderCopy: { flex: 1, minWidth: 0, marginLeft: spacing.md },
   infoTitleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   infoTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 19 },
-  infoTrackTitle: { marginTop: 4, color: colors.inkSoft, fontSize: 11, fontWeight: '600' },
-  infoTrackMeta: { marginTop: 2, color: colors.inkFaint, fontSize: 10 },
-  infoScroll: { flexShrink: 1 },
+  infoTrackTitle: { marginTop: 4, color: colors.inkSoft, fontSize: 12, fontWeight: '600' },
+  infoTrackMeta: { marginTop: 2, color: colors.inkFaint, fontSize: 11 },
+  infoScroll: { minHeight: 0, flexGrow: 0, flexShrink: 1 },
   infoContent: { paddingTop: spacing.md },
-  infoSectionLabel: { marginBottom: spacing.sm, color: colors.inkFaint, fontSize: 10, fontWeight: '700', letterSpacing: 0.8 },
-  infoAudioCard: { marginBottom: spacing.lg, padding: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lifeLine, borderRadius: 6, backgroundColor: colors.lifeLight },
+  infoSectionLabel: { marginBottom: spacing.sm, color: colors.inkFaint, fontSize: 11, fontWeight: '700', letterSpacing: 0.8 },
+  infoAudioCard: { marginBottom: spacing.lg, padding: spacing.md, borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 12, backgroundColor: colors.lifeLight },
   infoPrimaryMetrics: { flexDirection: 'row', gap: spacing.sm },
   infoSecondaryMetrics: { flexDirection: 'row', gap: spacing.sm },
   infoMetricDivider: { height: StyleSheet.hairlineWidth, marginVertical: spacing.md, backgroundColor: colors.lifeLine },
   infoMetric: { flex: 1, minWidth: 0 },
-  infoMetricLabel: { color: colors.inkFaint, fontSize: 9 },
-  infoMetricValue: { marginTop: 5, color: colors.ink, fontFamily: typography.mono, fontSize: 12, fontWeight: '600' },
-  infoFileCard: { overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderRadius: 6, backgroundColor: colors.paper },
-  infoFileRow: { minHeight: 62, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, justifyContent: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
-  infoFileRowLast: { minHeight: 82, borderBottomWidth: 0 },
-  infoFileLabel: { color: colors.inkFaint, fontSize: 9 },
-  infoFileValue: { marginTop: 5, color: colors.ink, fontSize: 11, lineHeight: 17 },
+  infoMetricLabel: { color: colors.inkFaint, fontSize: 11 },
+  infoMetricValue: { marginTop: 5, color: colors.ink, fontFamily: typography.mono, fontSize: 12, fontWeight: '600', ...TABULAR_NUMS },
+  infoFileCard: { overflow: 'hidden', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.paper },
+  infoFileRow: { minHeight: 60, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, justifyContent: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  infoFileRowLast: { minHeight: 78, borderBottomWidth: 0 },
+  infoFileLabel: { color: colors.inkFaint, fontSize: 11 },
+  infoFileValue: { marginTop: 5, color: colors.ink, fontSize: 11, lineHeight: 17, ...TABULAR_NUMS },
   editSheet: { padding: spacing.lg, paddingBottom: spacing.xxl, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, backgroundColor: colors.sheet },
+  editTrackSheet: { maxHeight: '88%' },
+  editScroll: { minHeight: 0, flexGrow: 0, flexShrink: 1 },
+  editContent: { paddingBottom: spacing.xs },
   editTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 20 },
-  metadataButton: { minHeight: 44, marginTop: spacing.md, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lifeLine, borderRadius: 6, backgroundColor: colors.lifeLight },
-  metadataButtonText: { color: colors.life, fontSize: 11, fontWeight: '700' },
-  metadataStatus: { marginTop: spacing.sm, color: colors.inkFaint, fontSize: 10, lineHeight: 15, textAlign: 'center' },
+  metadataButton: { minHeight: 44, marginTop: spacing.md, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 12, backgroundColor: colors.lifeLight },
+  metadataButtonText: { color: colors.life, fontSize: 12, fontWeight: '700' },
+  metadataStatus: { marginTop: spacing.sm, color: colors.inkFaint, fontSize: 11, lineHeight: 16, textAlign: 'center' },
   inputLabel: { marginTop: spacing.md, color: colors.inkFaint, fontSize: typography.size.meta },
   qualityPicker: { marginTop: spacing.sm, flexDirection: 'row', gap: spacing.sm },
-  qualityOption: { minWidth: 72, minHeight: 40, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderRadius: 6, backgroundColor: colors.paper },
+  qualityOption: { minWidth: 72, minHeight: 40, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 10, backgroundColor: colors.paper },
   qualityOptionActive: { borderColor: colors.lifeLine, backgroundColor: colors.lifeLight },
   qualityOptionText: { color: colors.inkFaint, fontSize: 11, fontWeight: '700' },
   qualityOptionTextActive: { color: colors.life },
-  editInput: { minHeight: 52, marginTop: spacing.sm, paddingHorizontal: spacing.md, borderRadius: 6, backgroundColor: colors.paper, color: colors.ink, fontSize: 14 },
-  saveEdit: { minHeight: 52, marginTop: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.life },
-  saveEditText: { color: colors.onLife, fontSize: 11, fontWeight: '700' },
+  editInput: { minHeight: 50, marginTop: spacing.sm, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.paper, color: colors.ink, fontSize: 14 },
+  saveEdit: { minHeight: 50, marginTop: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.life },
+  saveEditText: { color: colors.onLife, fontSize: 13, fontWeight: '700' },
 }));

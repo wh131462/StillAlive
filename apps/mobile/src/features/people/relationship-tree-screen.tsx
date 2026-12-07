@@ -12,7 +12,7 @@ import { feedback } from '../../shared/feedback';
 import { haptic } from '../../shared/haptics';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
 import { ToolPageHeader, ToolPageHeaderAction } from '../../shared/components/tool-page-header';
-import { createThemedStyles, nameTextStyle } from '../../shared/theme/app-theme';
+import { avatarTone, createThemedStyles, floatingShadow, nameTextStyle, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { personDisplayName } from './person-profile';
 import { StyledName } from './styled-name';
 
@@ -342,7 +342,7 @@ export default function RelationshipTreeScreen() {
 
       <DraggableBottomSheet onClose={() => setSelectedMember(null)} open={Boolean(selectedMember)} sheetStyle={styles.memberSheet}>
         {selectedMember ? (
-          <>
+          <ScrollView bounces={false} nestedScrollEnabled showsVerticalScrollIndicator={false} style={styles.memberScroll}>
             <View style={styles.memberIdentity}>
               <PersonAvatar media={media} placeholder={selectedMember.node.kind === 'placeholder'} person={selectedMember.person} profileAvatarUri={selectedMember.key === SELF_KEY ? profileAvatar?.localPath ?? null : null} size={58} />
               <View style={styles.memberIdentityCopy}>
@@ -378,12 +378,12 @@ export default function RelationshipTreeScreen() {
                 <Pressable accessibilityRole="button" onPress={() => confirmUnbind(selectedMember)} style={({ pressed }) => [styles.tertiaryAction, pressed && styles.pressed]}><Text style={styles.secondaryActionText}>解除人物绑定</Text></Pressable>
               </>
             ) : <><Pressable accessibilityRole="button" onPress={() => openNewRelationship(selectedMember.node.id)} style={({ pressed }) => [styles.primaryAction, pressed && styles.pressed]}><Text style={styles.primaryActionText}>建立关系</Text><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={17} tintColor={colors.onLife} /></Pressable><Text style={styles.memberActionLabel}>补全这个节点</Text><View style={styles.memberSecondaryActions}><Pressable accessibilityRole="button" onPress={() => { setBindingNodeId(selectedMember.node.id); setSelectedMember(null); }} style={({ pressed }) => [styles.secondaryAction, pressed && styles.pressed]}><Text style={styles.secondaryActionText}>选择人物资料</Text></Pressable><Pressable accessibilityRole="button" onPress={() => createAndBindPerson(selectedMember.node)} style={({ pressed }) => [styles.secondaryAction, pressed && styles.pressed]}><Text style={styles.secondaryActionText}>新建人物资料</Text></Pressable></View></>}
-          </>
+          </ScrollView>
         ) : null}
       </DraggableBottomSheet>
 
       <DraggableBottomSheet dismissDisabled={saving} onClose={() => setEditorOpen(false)} open={editorOpen} sheetStyle={styles.editorSheet}>
-        <ScrollView contentContainerStyle={styles.editorContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={styles.editorContent} keyboardShouldPersistTaps="handled" nestedScrollEnabled showsVerticalScrollIndicator={false} style={styles.editorScroll}>
           <Text style={styles.editorTitle}>{editingId ? '编辑关系' : `从${sourceDisplayName}建立关系`}</Text>
 
           <Text style={styles.fieldLabel}>对方是{sourceNodeId === SELF_KEY ? '我' : sourceDisplayName}的</Text>
@@ -411,10 +411,12 @@ export default function RelationshipTreeScreen() {
 
       <DraggableBottomSheet onClose={() => setBindingNodeId(null)} open={Boolean(bindingNodeId)} sheetStyle={styles.bindingSheet}>
         <Text style={styles.editorTitle}>绑定已有人物</Text>
-        <View style={[styles.targetList, styles.bindingList]}>
-          {people.filter((person) => !personRelationshipNodes.some((node) => node.personId === person.id)).map((person, index, available) => <Pressable key={person.id} accessibilityRole="button" onPress={() => bindingNodeId && void bindExistingPerson(bindingNodeId, person.id)} style={({ pressed }) => [styles.targetRow, index === available.length - 1 && styles.targetRowLast, pressed && styles.pressed]}><PersonAvatar media={media} person={person} size={40} /><Text numberOfLines={1} style={[styles.targetName, nameTextStyle(preferences.friendNameStyle)]}>{personDisplayName(person)}</Text><SymbolView name={{ android: 'arrow_forward', ios: 'arrow.right', web: 'arrow_forward' }} size={16} tintColor={colors.life} /></Pressable>)}
-          {!people.some((person) => !personRelationshipNodes.some((node) => node.personId === person.id)) ? <Text style={styles.noTarget}>没有尚未绑定的人物，可以返回后选择“新建并绑定”。</Text> : null}
-        </View>
+        <ScrollView nestedScrollEnabled showsVerticalScrollIndicator={false} style={styles.bindingScroll}>
+          <View style={styles.targetList}>
+            {people.filter((person) => !personRelationshipNodes.some((node) => node.personId === person.id)).map((person, index, available) => <Pressable key={person.id} accessibilityRole="button" onPress={() => bindingNodeId && void bindExistingPerson(bindingNodeId, person.id)} style={({ pressed }) => [styles.targetRow, index === available.length - 1 && styles.targetRowLast, pressed && styles.pressed]}><PersonAvatar media={media} person={person} size={40} /><Text numberOfLines={1} style={[styles.targetName, nameTextStyle(preferences.friendNameStyle)]}>{personDisplayName(person)}</Text><SymbolView name={{ android: 'arrow_forward', ios: 'arrow.right', web: 'arrow_forward' }} size={16} tintColor={colors.life} /></Pressable>)}
+            {!people.some((person) => !personRelationshipNodes.some((node) => node.personId === person.id)) ? <Text style={styles.noTarget}>没有尚未绑定的人物，可以返回后选择“新建并绑定”。</Text> : null}
+          </View>
+        </ScrollView>
       </DraggableBottomSheet>
     </SafeAreaView>
   );
@@ -514,7 +516,8 @@ function PersonAvatar({ media, person, placeholder = false, profileAvatarUri = n
   const avatar = person?.avatarMediaId ? media.find((item) => item.id === person.avatarMediaId) : null;
   const uri = profileAvatarUri ?? avatar?.localPath ?? null;
   const label = person ? personDisplayName(person).slice(0, 1) : '我';
-  return <View style={[styles.avatar, placeholder && styles.placeholderAvatar, { width: size, height: size, borderRadius: size / 2 }]}>{uri ? <Image accessibilityLabel={`${label}的头像`} resizeMode="cover" source={{ uri }} style={styles.avatarImage} /> : placeholder ? <SymbolView name={{ android: 'person_add', ios: 'person.crop.circle.badge.plus', web: 'person_add' }} size={size * 0.42} tintColor={colors.life} type="hierarchical" /> : <Text style={[styles.avatarText, { fontSize: size * 0.36 }]}>{label}</Text>}</View>;
+  const tone = !uri && !placeholder ? avatarTone(person?.id ?? 'self') : null;
+  return <View style={[styles.avatar, placeholder && styles.placeholderAvatar, tone && { backgroundColor: tone.backgroundColor }, { width: size, height: size, borderRadius: size / 2 }]}>{uri ? <Image accessibilityLabel={`${label}的头像`} resizeMode="cover" source={{ uri }} style={styles.avatarImage} /> : placeholder ? <SymbolView name={{ android: 'person_add', ios: 'person.crop.circle.badge.plus', web: 'person_add' }} size={size * 0.42} tintColor={colors.life} type="hierarchical" /> : <Text style={[styles.avatarText, tone && { color: tone.color }, { fontSize: size * 0.36 }]}>{label}</Text>}</View>;
 }
 
 function buildTreeMembers(people: Person[], nodes: PersonRelationshipNode[], relationships: PersonRelationship[]): TreeMember[] {
@@ -735,96 +738,98 @@ const styles = createThemedStyles(() => ({
   graphRow: { width: '100%', height: GRAPH_HEADING_HEIGHT, position: 'absolute', left: 0 },
   graphNode: { width: NODE_WIDTH, height: NODE_HEIGHT, position: 'absolute', zIndex: 3 },
   generationHeading: { minHeight: 30, marginHorizontal: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  generationLabel: { color: colors.life, fontFamily: typography.mono, fontSize: 9, letterSpacing: 1.1 },
+  generationLabel: { color: colors.life, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1.1 },
   generationRule: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.lifeLine },
-  generationCount: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9 },
-  node: { width: 100, minHeight: 116, paddingHorizontal: 7, paddingTop: 10, paddingBottom: 11, alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderTopLeftRadius: 31, borderTopRightRadius: 31, borderBottomLeftRadius: radius.md, borderBottomRightRadius: radius.md, backgroundColor: colors.sheet, shadowColor: colors.ink, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.08, shadowRadius: 16, elevation: 2 },
+  generationCount: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS },
+  node: { width: 100, minHeight: 116, paddingHorizontal: 7, paddingTop: 10, paddingBottom: 11, alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderTopLeftRadius: 31, borderTopRightRadius: 31, borderBottomLeftRadius: radius.md, borderBottomRightRadius: radius.md, backgroundColor: colors.sheet, ...floatingShadow() },
   selfNode: { borderWidth: 1.5, borderColor: colors.life, backgroundColor: colors.sheet },
   placeholderNode: { borderStyle: 'dashed', borderColor: colors.lifeLine, backgroundColor: colors.paper },
   nodePressed: { opacity: 0.74, transform: [{ translateY: 2 }] },
-  nodeFocused: { borderWidth: 1.5, borderColor: colors.life, shadowOpacity: 0.16, shadowRadius: 20 },
+  nodeFocused: { borderWidth: 1.5, borderColor: colors.life },
   relationshipLineActive: { backgroundColor: colors.life, height: 2, opacity: 1 },
   rootBadge: { position: 'absolute', zIndex: 2, top: 4, right: 2, minWidth: 25, paddingHorizontal: 6, paddingVertical: 3, overflow: 'hidden', borderRadius: 10, backgroundColor: colors.life, color: colors.onLife, fontSize: 8, textAlign: 'center' },
   placeholderBadge: { position: 'absolute', zIndex: 2, top: 4, right: 2, paddingHorizontal: 6, paddingVertical: 3, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lifeLine, borderRadius: 10, backgroundColor: colors.paper, color: colors.life, fontSize: 8, textAlign: 'center' },
-  avatar: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: colors.life },
+  avatar: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: colors.lifeLight },
   placeholderAvatar: { borderWidth: 1, borderStyle: 'dashed', borderColor: colors.life, backgroundColor: colors.lifeLight },
   avatarImage: { width: '100%', height: '100%' },
-  avatarText: { color: colors.onLife, fontFamily: typography.display },
+  avatarText: { color: colors.ink, fontFamily: typography.display },
   nodeName: { width: '100%', marginTop: 8, color: colors.ink, fontFamily: typography.display, fontSize: 14, textAlign: 'center' },
   placeholderNodeName: { color: colors.inkSoft, fontSize: 12 },
   nodeRelation: { maxWidth: '100%', marginTop: 4, paddingHorizontal: 7, paddingVertical: 3, overflow: 'hidden', borderRadius: 10, backgroundColor: colors.lifeLight, color: colors.life, fontSize: 8 },
   relationshipLine: { height: 2, position: 'absolute', zIndex: 1, borderRadius: 1, backgroundColor: colors.life, opacity: 0.72 },
   edgeLabel: { width: 42, height: 18, position: 'absolute', zIndex: 2, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lifeLine, borderRadius: 9, backgroundColor: colors.paper },
   edgeLabelText: { color: colors.life, fontSize: 8, fontWeight: '700' },
-  emptyBlock: { position: 'absolute', top: 210, left: spacing.lg, right: spacing.lg, padding: spacing.xl, alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderTopRightRadius: radius.xl, borderBottomLeftRadius: radius.xl, backgroundColor: colors.sheet },
+  emptyBlock: { position: 'absolute', top: 210, left: spacing.lg, right: spacing.lg, padding: spacing.xl, alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   emptySprout: { width: 52, height: 58, position: 'relative' },
   emptyStem: { width: 1, height: 42, position: 'absolute', bottom: 0, left: 26, backgroundColor: colors.life },
   emptyLeaf: { width: 23, height: 13, position: 'absolute', borderTopLeftRadius: 14, borderBottomRightRadius: 14, backgroundColor: colors.lifeLight },
   emptyLeafLeft: { top: 16, left: 4, transform: [{ rotate: '20deg' }] },
   emptyLeafRight: { top: 5, right: 3, transform: [{ rotate: '-18deg' }] },
   emptyTitle: { marginTop: spacing.md, color: colors.ink, fontFamily: typography.display, fontSize: 21 },
-  emptyButton: { minHeight: 44, marginTop: spacing.lg, paddingHorizontal: spacing.lg, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: colors.life },
+  emptyButton: { minHeight: 44, marginTop: spacing.lg, paddingHorizontal: spacing.lg, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.life },
   emptyButtonText: { color: colors.onLife, fontSize: 11, fontWeight: '700' },
-  zoomDock: { position: 'absolute', bottom: 18, left: '50%', marginLeft: -116, width: 232, height: 50, padding: 5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, borderRadius: 25, backgroundColor: colors.toolbar, shadowColor: colors.ink, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.13, shadowRadius: 18, elevation: 5 },
+  zoomDock: { position: 'absolute', bottom: 18, left: '50%', marginLeft: -116, width: 232, height: 50, padding: 5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 25, backgroundColor: colors.toolbar, ...floatingShadow() },
   zoomButton: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 19 },
-  zoomValue: { width: 44, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9, textAlign: 'center' },
+  zoomValue: { width: 44, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, textAlign: 'center', ...TABULAR_NUMS },
   zoomDivider: { width: StyleSheet.hairlineWidth, height: 22, marginHorizontal: 5, backgroundColor: colors.line },
   panoramaButton: { width: 66, flexDirection: 'row', gap: 5 },
-  panoramaText: { color: colors.life, fontSize: 9, fontWeight: '700' },
+  panoramaText: { color: colors.life, fontSize: 11, fontWeight: '700' },
   pressed: { opacity: 0.68 },
   disabled: { opacity: 0.36 },
-  memberSheet: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
+  memberSheet: { maxHeight: '84%', paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
+  memberScroll: { minHeight: 0, flexGrow: 0, flexShrink: 1 },
   memberIdentity: { flexDirection: 'row', alignItems: 'center' },
   memberIdentityCopy: { minWidth: 0, flex: 1, marginLeft: spacing.md },
   memberName: { color: colors.ink, fontFamily: typography.display, fontSize: 24 },
-  memberRelation: { marginTop: 5, color: colors.life, fontSize: 10 },
-  directRelations: { marginTop: spacing.lg, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderRadius: 6, backgroundColor: colors.paper },
+  memberRelation: { marginTop: 5, color: colors.life, fontSize: 11 },
+  directRelations: { marginTop: spacing.lg, overflow: 'hidden', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.paper },
   directRelationsHeader: { minHeight: 36, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  directRelationsTitle: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9, letterSpacing: 1 },
+  directRelationsTitle: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1 },
   directRelationRow: { minHeight: 48, flexDirection: 'row', alignItems: 'stretch', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.lineSoft },
   directRelationMain: { minWidth: 0, flex: 1, paddingLeft: spacing.md, paddingRight: spacing.sm, flexDirection: 'row', alignItems: 'center' },
   directRelationName: { minWidth: 0, flex: 1, color: colors.ink, fontFamily: typography.display, fontSize: 12 },
-  directRelationKind: { marginHorizontal: spacing.sm, color: colors.life, fontSize: 9 },
+  directRelationKind: { marginHorizontal: spacing.sm, color: colors.life, fontSize: 11 },
   directRelationDivider: { width: StyleSheet.hairlineWidth, marginVertical: 10, backgroundColor: colors.lineSoft },
   directRelationRemove: { width: 66, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
   directRelationRemovePressed: { backgroundColor: colors.dangerLight, opacity: 0.76 },
-  directRelationRemoveText: { color: colors.danger, fontSize: 9, fontWeight: '700' },
+  directRelationRemoveText: { color: colors.danger, fontSize: 11, fontWeight: '700' },
   memoryCount: { minWidth: 68, paddingLeft: spacing.md, alignItems: 'flex-end', borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.line },
-  memoryCountValue: { color: colors.ink, fontFamily: typography.display, fontSize: 21 },
-  memoryCountLabel: { marginTop: 3, color: colors.inkFaint, fontSize: 8 },
-  primaryAction: { minHeight: 50, marginTop: spacing.lg, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderRadius: 6, backgroundColor: colors.life },
-  primaryActionText: { color: colors.onLife, fontSize: 11, fontWeight: '700' },
-  memberActionLabel: { marginTop: spacing.lg, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9, letterSpacing: 1 },
+  memoryCountValue: { color: colors.ink, fontFamily: typography.display, fontSize: 21, ...TABULAR_NUMS },
+  memoryCountLabel: { marginTop: 3, color: colors.inkFaint, fontSize: 11 },
+  primaryAction: { minHeight: 50, marginTop: spacing.lg, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderRadius: 12, backgroundColor: colors.life },
+  primaryActionText: { color: colors.onLife, fontSize: 12, fontWeight: '700' },
+  memberActionLabel: { marginTop: spacing.lg, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1 },
   memberSecondaryActions: { marginTop: spacing.sm, flexDirection: 'row', gap: spacing.sm },
   tertiaryAction: { minHeight: 36, marginTop: spacing.sm, alignItems: 'center', justifyContent: 'center' },
-  secondaryAction: { minHeight: 44, flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderRadius: 6 },
+  secondaryAction: { minHeight: 44, flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet },
   singleSecondaryAction: { width: '100%', marginTop: spacing.sm, paddingHorizontal: spacing.md, flex: 0 },
-  secondaryActionText: { color: colors.life, fontSize: 10, fontWeight: '700' },
-  removeActionText: { color: colors.danger, fontSize: 10, fontWeight: '700' },
+  secondaryActionText: { color: colors.life, fontSize: 11, fontWeight: '700' },
+  removeActionText: { color: colors.danger, fontSize: 11, fontWeight: '700' },
   editorSheet: { maxHeight: '91%', paddingHorizontal: 0 },
+  editorScroll: { minHeight: 0, flexGrow: 0, flexShrink: 1 },
   editorContent: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
   editorTitle: { marginTop: 6, color: colors.ink, fontFamily: typography.display, fontSize: 27 },
-  relationshipPreview: { minHeight: 50, marginTop: spacing.lg, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lifeLine, borderRadius: 6, backgroundColor: colors.lifeLight },
+  relationshipPreview: { minHeight: 50, marginTop: spacing.lg, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 12, backgroundColor: colors.lifeLight },
   relationshipPreviewName: { maxWidth: '25%', color: colors.lifeDeep, fontFamily: typography.display, fontSize: 13 },
-  relationshipPreviewConnector: { color: colors.inkFaint, fontSize: 9 },
-  relationshipPreviewKind: { paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: 10, backgroundColor: colors.sheet, color: colors.life, fontSize: 9, fontWeight: '700' },
-  fieldLabel: { marginTop: spacing.lg, marginBottom: spacing.sm, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9, letterSpacing: 1 },
+  relationshipPreviewConnector: { color: colors.inkFaint, fontSize: 11 },
+  relationshipPreviewKind: { paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: 10, backgroundColor: colors.sheet, color: colors.life, fontSize: 11, fontWeight: '700' },
+  fieldLabel: { marginTop: spacing.lg, marginBottom: spacing.sm, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1 },
   kindGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-  kindOption: { minWidth: '31%', minHeight: 42, paddingHorizontal: spacing.sm, flexGrow: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderRadius: 6, backgroundColor: colors.sheet },
+  kindOption: { minWidth: '31%', minHeight: 42, paddingHorizontal: spacing.sm, flexGrow: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet },
   kindOptionSelected: { borderColor: colors.life, backgroundColor: colors.lifeLight },
   kindLabel: { color: colors.ink, fontFamily: typography.display, fontSize: 15 },
   kindLabelSelected: { color: colors.lifeDeep },
-  targetModeControl: { padding: 4, flexDirection: 'row', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderRadius: 6, backgroundColor: colors.paper },
-  targetModeOption: { minHeight: 40, flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 6 },
-  targetModeOptionSelected: { backgroundColor: colors.sheet, shadowColor: colors.ink, shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.08, shadowRadius: 8, elevation: 1 },
-  targetModeText: { color: colors.inkFaint, fontSize: 10 },
+  targetModeControl: { padding: 4, flexDirection: 'row', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.paper },
+  targetModeOption: { minHeight: 40, flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
+  targetModeOptionSelected: { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, backgroundColor: colors.sheet },
+  targetModeText: { color: colors.inkFaint, fontSize: 11 },
   targetModeTextSelected: { color: colors.life, fontWeight: '700' },
-  placeholderNotice: { minHeight: 74, marginTop: spacing.md, padding: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, borderStyle: 'dashed', borderColor: colors.lifeLine, borderRadius: 6, backgroundColor: colors.lifeLight },
+  placeholderNotice: { minHeight: 74, marginTop: spacing.md, padding: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderStyle: 'dashed', borderColor: colors.lifeLine, borderRadius: 14, backgroundColor: colors.lifeLight },
   placeholderNoticeIcon: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 21, backgroundColor: colors.sheet },
   placeholderNoticeCopy: { minWidth: 0, flex: 1, marginLeft: spacing.md },
   placeholderNoticeTitle: { color: colors.lifeDeep, fontFamily: typography.display, fontSize: 15 },
-  placeholderNoticeText: { marginTop: 3, color: colors.inkSoft, fontSize: 9, lineHeight: 15 },
-  targetList: { overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderRadius: 6, backgroundColor: colors.sheet },
+  placeholderNoticeText: { marginTop: 3, color: colors.inkSoft, fontSize: 11, lineHeight: 16 },
+  targetList: { overflow: 'hidden', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   targetRow: { minHeight: 58, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   targetRowLast: { borderBottomWidth: 0 },
   targetRowSelected: { backgroundColor: colors.lifeLight },
@@ -832,10 +837,10 @@ const styles = createThemedStyles(() => ({
   radio: { width: 20, height: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 10 },
   radioSelected: { borderColor: colors.life },
   radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.life },
-  noTarget: { padding: spacing.lg, color: colors.inkFaint, fontSize: 10, textAlign: 'center' },
+  noTarget: { padding: spacing.lg, color: colors.inkFaint, fontSize: 11, textAlign: 'center' },
   bindingSheet: { maxHeight: '82%', paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
-  bindingList: { marginTop: spacing.lg },
-  saveButton: { minHeight: 52, marginTop: spacing.lg, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.life },
-  saveButtonText: { color: colors.onLife, fontSize: 11, fontWeight: '700' },
+  bindingScroll: { minHeight: 0, flexGrow: 0, flexShrink: 1, marginTop: spacing.lg },
+  saveButton: { minHeight: 52, marginTop: spacing.lg, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.life },
+  saveButtonText: { color: colors.onLife, fontSize: 12, fontWeight: '700' },
   removeRelationshipButton: { minHeight: 42, marginTop: spacing.sm, alignItems: 'center', justifyContent: 'center' },
 }));

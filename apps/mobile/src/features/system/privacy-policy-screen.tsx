@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, spacing, typography } from '@still-alive/tokens';
-import { createThemedStyles } from '../../shared/theme/app-theme';
+import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { ToolPageHeader } from '../../shared/components/tool-page-header';
 
 export default function PrivacyPolicyScreen() {
@@ -38,7 +38,7 @@ const styles = createThemedStyles(() => ({
   content: { padding: spacing.lg, paddingBottom: spacing.xxl },
   eyebrow: { marginTop: spacing.xl, color: colors.life, fontFamily: typography.mono, fontSize: typography.size.meta, letterSpacing: 1.3 },
   title: { marginTop: spacing.sm, color: colors.ink, fontFamily: typography.display, fontSize: 28 },
-  updated: { marginTop: spacing.sm, color: colors.inkFaint, fontFamily: typography.mono, fontSize: typography.size.meta },
+  updated: { marginTop: spacing.sm, color: colors.inkFaint, fontFamily: typography.mono, fontSize: typography.size.meta, ...TABULAR_NUMS },
   article: { marginTop: spacing.xl },
   lead: { color: colors.inkSoft, fontSize: typography.size.body, lineHeight: 23 },
   section: { marginTop: spacing.xl, paddingTop: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },

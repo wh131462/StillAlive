@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 import { colors, radius, spacing, typography } from '@still-alive/tokens';
-import { createThemedStyles } from '../theme/app-theme';
+import { createThemedStyles, TABULAR_NUMS } from '../theme/app-theme';
 
 interface ToolPageHeaderProps {
   backAccessibilityLabel?: string;
@@ -83,24 +83,24 @@ export function ToolPageOverview({ eyebrow, icon, subtitle, title, trailing }: T
 }
 
 const styles = createThemedStyles(() => ({
-  header: { minHeight: 56, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  header: { minHeight: 56, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.line },
   headerSide: { width: 88, alignItems: 'flex-start' },
   headerRight: { width: 88, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
   headerButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
   headerButtonActive: { backgroundColor: colors.lifeLight },
   headerCopy: { minWidth: 0, flex: 1, alignItems: 'center' },
   headerTitle: { maxWidth: '100%', color: colors.ink, fontFamily: typography.display, fontSize: 18, textAlign: 'center' },
-  headerSubtitle: { maxWidth: '100%', marginTop: 2, color: colors.inkFaint, fontSize: typography.size.meta, textAlign: 'center' },
+  headerSubtitle: { maxWidth: '100%', marginTop: 2, color: colors.inkFaint, fontSize: 11, textAlign: 'center', ...TABULAR_NUMS },
   headerTextButton: { minWidth: 44, maxWidth: 88, height: 44, paddingHorizontal: spacing.sm, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
   headerTextButtonEmphasized: { minWidth: 68, height: 44, backgroundColor: colors.life },
   headerText: { color: colors.life, fontSize: typography.size.caption, fontWeight: '800' },
   headerTextEmphasized: { color: colors.onLife },
-  overview: { minHeight: 112, padding: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderTopRightRadius: radius.xl, borderBottomLeftRadius: radius.xl, backgroundColor: colors.sheet },
-  overviewIcon: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderTopRightRadius: radius.md, borderBottomLeftRadius: radius.md, backgroundColor: colors.lifeLight },
+  overview: { minHeight: 108, padding: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, backgroundColor: colors.sheet },
+  overviewIcon: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: 10, backgroundColor: colors.lifeLight },
   overviewCopy: { minWidth: 0, flex: 1, marginLeft: spacing.md },
   overviewEyebrow: { color: colors.life, fontFamily: typography.mono, fontSize: typography.size.meta, letterSpacing: 1.1 },
   overviewTitle: { marginTop: 4, color: colors.ink, fontFamily: typography.display, fontSize: 21 },
-  overviewSubtitle: { marginTop: 5, color: colors.inkFaint, fontSize: typography.size.meta, lineHeight: 16 },
+  overviewSubtitle: { marginTop: 5, color: colors.inkFaint, fontSize: 11, lineHeight: 16, ...TABULAR_NUMS },
   overviewTrailing: { marginLeft: spacing.sm },
   disabled: { opacity: 0.38 },
   pressed: { opacity: 0.62 },

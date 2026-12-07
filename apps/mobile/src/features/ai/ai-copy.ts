@@ -17,7 +17,7 @@ export function isOutputTruncated(finishReason: string | null): boolean {
 export function providerStatusText(profile: AiProviderProfile): { text: string; tone: 'ok' | 'warn' | 'muted' } {
   if (!profile.lastProbeAt) return { text: '尚未检测', tone: 'muted' };
   if (profile.lastProbeStatus === 'ok') {
-    return { text: profile.lastProbeLatencyMs ? `已连接 · ${profile.lastProbeLatencyMs}ms` : '已连接', tone: 'ok' };
+    return { text: profile.lastProbeLatencyMs ? `已连接（${profile.lastProbeLatencyMs}ms）` : '已连接', tone: 'ok' };
   }
   if (profile.lastProbeStatus === 'auth_failed') return { text: 'Key 未通过验证', tone: 'warn' };
   if (profile.lastProbeStatus === 'network_failed') return { text: '网络不可达', tone: 'warn' };
@@ -42,9 +42,18 @@ export const AI_CONTEXT_TIER_LABELS: Record<AiContextTier, string> = { auto: '�
 
 export const AI_CONTEXT_TIER_OPTIONS = AI_CONTEXT_TIERS.map((value) => ({ value, label: AI_CONTEXT_TIER_LABELS[value] }));
 
+export function providerMetaParts(profile: AiProviderProfile): { kindLabel: string; modelLabel: string; effortLabel: string | null; keyHint: string | null } {
+  return {
+    kindLabel: providerKindLabel(profile.kind),
+    modelLabel: profile.modelId.trim() || '未选择模型',
+    effortLabel: profile.kind !== 'anthropic' && profile.reasoningEffort !== 'off' ? `推理${AI_REASONING_EFFORT_LABELS[profile.reasoningEffort]}` : null,
+    keyHint: profile.keyHint || null,
+  };
+}
+
 export function providerSubtitle(profile: AiProviderProfile): string {
-  const effort = profile.kind !== 'anthropic' && profile.reasoningEffort !== 'off' ? ` · 推理${AI_REASONING_EFFORT_LABELS[profile.reasoningEffort]}` : '';
-  return `${providerKindLabel(profile.kind)} · ${profile.modelId.trim() || '未选择模型'}${effort}${profile.keyHint ? ` · ${profile.keyHint}` : ''}`;
+  const parts = providerMetaParts(profile);
+  return [parts.kindLabel, parts.modelLabel, parts.effortLabel, parts.keyHint].filter(Boolean).join(' / ');
 }
 
 export function formatRelativeTime(iso: string | null, now = Date.now()): string {

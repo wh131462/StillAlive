@@ -12,7 +12,7 @@ import { aiErrorMessage } from '../ai/ai-copy';
 import { AiResultSheet } from '../ai/ai-result-sheet';
 import { feedback } from '../../shared/feedback';
 import { ToolPageHeader } from '../../shared/components/tool-page-header';
-import { createThemedStyles } from '../../shared/theme/app-theme';
+import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 
 interface ExcerptGroup {
   key: string;
@@ -159,7 +159,7 @@ const styles = createThemedStyles(() => ({
   content: { padding: spacing.lg, paddingBottom: spacing.xxl },
   intro: { paddingBottom: spacing.lg },
   subtitle: { color: colors.inkSoft, fontSize: 12, lineHeight: 19 },
-  searchField: { minHeight: 48, paddingLeft: spacing.md, paddingRight: spacing.xs, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderRadius: 6, backgroundColor: colors.sheet },
+  searchField: { minHeight: 48, paddingLeft: spacing.md, paddingRight: spacing.xs, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet },
   searchInput: { flex: 1, height: '100%', paddingVertical: 0, color: colors.ink, fontSize: 13 },
   clearButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   stateText: { marginTop: spacing.lg, color: colors.inkFaint, fontSize: 11 },
@@ -167,15 +167,15 @@ const styles = createThemedStyles(() => ({
   groupHeader: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', paddingBottom: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   groupCopy: { flex: 1, minWidth: 0, paddingRight: spacing.md },
   groupTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 20 },
-  groupMeta: { marginTop: 4, color: colors.inkFaint, fontSize: 9 },
-  groupCount: { color: colors.life, fontFamily: typography.mono, fontSize: 9, letterSpacing: 0.6 },
-  excerpt: { marginTop: spacing.sm, padding: spacing.md, borderLeftWidth: 2, borderLeftColor: colors.sunInk, borderRadius: 4, backgroundColor: colors.sheet },
-  quote: { color: colors.ink, fontFamily: typography.display, fontSize: 14, lineHeight: 24 },
-  note: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 10, lineHeight: 17 },
+  groupMeta: { marginTop: 4, color: colors.inkFaint, fontSize: 11 },
+  groupCount: { color: colors.life, fontFamily: typography.mono, fontSize: 11, letterSpacing: 0.6, ...TABULAR_NUMS },
+  excerpt: { marginTop: spacing.sm, padding: spacing.md, borderWidth: 1, borderColor: colors.line, borderLeftWidth: 3, borderLeftColor: colors.sunInk, borderRadius: 12, backgroundColor: colors.sheet },
+  quote: { color: colors.ink, fontFamily: typography.display, fontSize: 14.5, lineHeight: 24 },
+  note: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 11, lineHeight: 18 },
   excerptFooter: { marginTop: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  location: { flex: 1, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 8 },
+  location: { flex: 1, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS },
   moreButton: { width: 44, height: 32, alignItems: 'flex-end', justifyContent: 'center' },
-  empty: { marginTop: spacing.xl, padding: spacing.xl, alignItems: 'center', borderRadius: 6, backgroundColor: colors.sheet },
+  empty: { marginTop: spacing.xl, padding: spacing.xl, alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   emptyTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 20 },
   emptyText: { marginTop: spacing.sm, color: colors.inkFaint, fontSize: 11, lineHeight: 18, textAlign: 'center' },
   pressed: { opacity: 0.7 },

@@ -1,7 +1,7 @@
 import { Text, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 import { colors, typography } from '@still-alive/tokens';
-import { createThemedStyles } from '../../shared/theme/app-theme';
+import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 
 export function MusicPlayCount({ count }: { count: number }) {
   return (
@@ -14,5 +14,5 @@ export function MusicPlayCount({ count }: { count: number }) {
 
 const styles = createThemedStyles(() => ({
   root: { marginLeft: 8, flexDirection: 'row', alignItems: 'center', gap: 3 },
-  count: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9 },
+  count: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS },
 }));

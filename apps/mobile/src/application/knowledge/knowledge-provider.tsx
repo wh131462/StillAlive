@@ -457,6 +457,6 @@ function describeScope(query: KnowledgeQuery): string {
   if (query.scope.from || query.scope.to) parts.push(`${query.scope.from ?? '—'} 至 ${query.scope.to ?? '—'}`);
   if (query.scope.tag) parts.push(`标签 ${query.scope.tag}`);
   if (query.scope.bookId) parts.push('指定书籍');
-  return parts.join(' · ') || '全部记录';
+  return parts.join('、') || '全部记录';
 }
 

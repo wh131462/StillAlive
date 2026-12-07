@@ -6,7 +6,7 @@ import { colors, spacing, typography } from '@still-alive/tokens';
 import { useAi } from '../../application/ai/ai-provider';
 import type { AiUsageRecord } from '../../infrastructure/ai/ai-types';
 import { ToolPageHeader } from '../../shared/components/tool-page-header';
-import { createThemedStyles } from '../../shared/theme/app-theme';
+import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { AiSegmentedControl } from './ai-segmented-control';
 import { formatTokens, groupUsage, summarizeUsage, usageErrorLabel } from './ai-copy';
 
@@ -51,8 +51,14 @@ export default function AiUsageScreen() {
       <View style={styles.card}>
         {groups.length ? groups.map((group, index) => <View key={group.key} style={[styles.row, index === groups.length - 1 && styles.rowLast]}>
           <View style={styles.rowCopy}>
-            <Text numberOfLines={1} style={styles.rowTitle}>{providers.find((provider) => group.key.startsWith(`${provider.id}:`))?.label ?? '模型'} · {group.label}</Text>
-            <Text style={styles.rowDetail}>{group.summary.requests} 次 · 输入 {formatTokens(group.summary.inputTokens)} / 输出 {formatTokens(group.summary.outputTokens)}</Text>
+            <View style={styles.rowTitleRow}>
+              <Text numberOfLines={1} style={styles.rowTitle}>{group.label}</Text>
+              <View style={styles.metaBadge}><Text numberOfLines={1} style={styles.metaBadgeText}>{providers.find((provider) => group.key.startsWith(`${provider.id}:`))?.label ?? '模型'}</Text></View>
+            </View>
+            <View style={styles.rowDetailRow}>
+              <Text style={styles.rowDetail}>{group.summary.requests} 次</Text>
+              <Text style={styles.rowDetail}>输入 {formatTokens(group.summary.inputTokens)} / 输出 {formatTokens(group.summary.outputTokens)}</Text>
+            </View>
           </View>
           <Text style={styles.rowValue}>{Math.round(group.summary.durationMs / 1000)}s</Text>
         </View>) : <View style={styles.emptyRow}><Text style={styles.rowDetail}>这段时间还没有用量</Text></View>}
@@ -63,8 +69,16 @@ export default function AiUsageScreen() {
         {recent.length ? recent.map((record, index) => <View key={record.id} style={[styles.row, index === recent.length - 1 && styles.rowLast]}>
           <View style={[styles.dot, record.status === 'success' ? styles.dotOk : record.status === 'cancelled' ? styles.dotMuted : styles.dotWarn]} />
           <View style={styles.rowCopy}>
-            <Text numberOfLines={1} style={styles.rowTitle}>{record.modelId || '未命名模型'} · {taskLabel(record)}</Text>
-            <Text style={styles.rowDetail}>{formatRecordTime(record.createdAt)} · {formatTokens(record.inputTokens)} / {formatTokens(record.outputTokens)} · {Math.round(record.durationMs)}ms{record.errorCode ? ` · ${usageErrorLabel(record.errorCode)}` : ''}</Text>
+            <View style={styles.rowTitleRow}>
+              <Text numberOfLines={1} style={styles.rowTitle}>{record.modelId || '未命名模型'}</Text>
+              <View style={styles.metaBadge}><Text style={styles.metaBadgeText}>{taskLabel(record)}</Text></View>
+            </View>
+            <View style={styles.rowDetailRow}>
+              <Text style={styles.rowDetail}>{formatRecordTime(record.createdAt)}</Text>
+              <Text style={styles.rowDetail}>{formatTokens(record.inputTokens)} / {formatTokens(record.outputTokens)}</Text>
+              <Text style={styles.rowDetail}>{Math.round(record.durationMs)}ms</Text>
+              {record.errorCode ? <Text style={[styles.rowDetail, styles.rowDetailError]}>{usageErrorLabel(record.errorCode)}</Text> : null}
+            </View>
           </View>
         </View>) : <View style={styles.emptyRow}><Text style={styles.rowDetail}>还没有记录</Text></View>}
       </View>
@@ -112,18 +126,23 @@ function formatRecordTime(iso: string): string {
 const styles = createThemedStyles(() => ({
   safeArea: { flex: 1, backgroundColor: colors.paper },
   content: { paddingTop: spacing.md, paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl },
-  card: { marginTop: spacing.md, overflow: 'hidden', borderRadius: 12, backgroundColor: colors.sheet },
+  card: { marginTop: spacing.md, overflow: 'hidden', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   separator: { height: StyleSheet.hairlineWidth, marginLeft: 16, backgroundColor: colors.lineSoft },
   statRow: { minHeight: 46, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   statLabel: { color: colors.inkSoft, fontSize: typography.size.body },
-  statValue: { color: colors.ink, fontSize: typography.size.body, fontWeight: '600' },
+  statValue: { color: colors.ink, fontSize: typography.size.body, fontWeight: '600', ...TABULAR_NUMS },
   sectionHeader: { marginTop: spacing.xl, marginBottom: spacing.sm, color: colors.inkFaint, fontSize: typography.size.label },
   row: { minHeight: 60, paddingHorizontal: 16, paddingVertical: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
   rowLast: { borderBottomWidth: 0 },
   rowCopy: { minWidth: 0, flex: 1 },
-  rowTitle: { color: colors.ink, fontSize: typography.size.body },
-  rowDetail: { marginTop: 3, color: colors.inkFaint, fontSize: typography.size.caption },
-  rowValue: { color: colors.inkSoft, fontSize: typography.size.caption },
+  rowTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  rowTitle: { flexShrink: 1, color: colors.ink, fontSize: typography.size.body },
+  metaBadge: { maxWidth: '45%', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, backgroundColor: colors.sheetSubtle },
+  metaBadgeText: { color: colors.inkSoft, fontSize: 11, fontWeight: '500' },
+  rowDetailRow: { marginTop: 4, flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 2 },
+  rowDetail: { color: colors.inkFaint, fontSize: typography.size.caption, ...TABULAR_NUMS },
+  rowDetailError: { color: colors.danger },
+  rowValue: { color: colors.inkSoft, fontSize: typography.size.caption, ...TABULAR_NUMS },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.inkFaint },
   dotOk: { backgroundColor: colors.life },
   dotWarn: { backgroundColor: colors.danger },

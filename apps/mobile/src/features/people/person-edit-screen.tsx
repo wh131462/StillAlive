@@ -18,7 +18,7 @@ import { GenderPickerField } from './gender-picker';
 import { MbtiPickerField } from './mbti-picker';
 import { RelationshipPicker } from './relationship-picker';
 import { birthdayForCalendar } from './person-profile';
-import { createThemedStyles } from '../../shared/theme/app-theme';
+import { avatarTone, createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { pickMediaFromCamera, pickMediaFromLibrary } from '../../infrastructure/platform/media-picker';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
 import { ToolPageHeader, ToolPageHeaderTextAction } from '../../shared/components/tool-page-header';
@@ -323,7 +323,7 @@ export default function EditPersonScreen() {
         <ToolPageHeader backDisabled={saving} onBack={() => router.back()} right={<ToolPageHeaderTextAction disabled={saving} label={saving ? '保存中' : '保存'} onPress={() => void handleSave()} />} title="编辑人物" />
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <View style={styles.avatarCard}>
-            <Pressable accessibilityLabel={avatarUri ? '更换头像' : '添加头像'} accessibilityRole="button" onPress={() => setAvatarSourcePickerOpen(true)} style={({ pressed }) => [styles.avatarButton, pressed && styles.avatarPressed]}><View style={styles.avatar}>{avatarUri && !avatarFailed ? <Image accessibilityLabel="人物头像预览" onError={() => setAvatarFailed(true)} resizeMode="cover" source={{ uri: avatarUri }} style={styles.avatarImage} /> : <Text style={styles.avatarText}>{name.trim().slice(0, 1) || '人'}</Text>}<View style={styles.cameraBadge}><SymbolView name={{ android: 'photo_camera', ios: 'camera.fill', web: 'photo_camera' }} size={14} tintColor={colors.onLife} type="hierarchical" /></View></View></Pressable>
+            <Pressable accessibilityLabel={avatarUri ? '更换头像' : '添加头像'} accessibilityRole="button" onPress={() => setAvatarSourcePickerOpen(true)} style={({ pressed }) => [styles.avatarButton, pressed && styles.avatarPressed]}><View style={[styles.avatar, !(avatarUri && !avatarFailed) && { backgroundColor: avatarTone(person?.id ?? id ?? 'person').backgroundColor }]}>{avatarUri && !avatarFailed ? <Image accessibilityLabel="人物头像预览" onError={() => setAvatarFailed(true)} resizeMode="cover" source={{ uri: avatarUri }} style={styles.avatarImage} /> : <Text style={[styles.avatarText, { color: avatarTone(person?.id ?? id ?? 'person').color }]}>{name.trim().slice(0, 1) || '人'}</Text>}<View style={styles.cameraBadge}><SymbolView name={{ android: 'photo_camera', ios: 'camera.fill', web: 'photo_camera' }} size={14} tintColor={colors.onLife} type="hierarchical" /></View></View></Pressable>
           </View>
 
           <SectionHeader index="01" title="基本资料" />
@@ -456,16 +456,18 @@ export default function EditPersonScreen() {
               <View><Text style={styles.importantDateSheetEyebrow}>重要日期</Text><Text style={styles.importantDateSheetTitle}>{importantDates.some((item) => item.id === editingImportantDate.id) ? '编辑日期' : '新增日期'}</Text></View>
               <Pressable accessibilityLabel="关闭重要日期编辑" accessibilityRole="button" onPress={() => setEditingImportantDate(null)} style={({ pressed }) => [styles.importantDateSheetClose, pressed && styles.importantDateListActionPressed]}><SymbolView name={{ android: 'close', ios: 'xmark', web: 'close' }} size={19} tintColor={colors.inkSoft} type="hierarchical" /></Pressable>
             </View>
-            <Text style={styles.importantDateModalLabel}>日期名称</Text>
-            <TextInput autoFocus={!importantDates.some((item) => item.id === editingImportantDate.id)} maxLength={30} onChangeText={(value) => updateImportantDateDraft({ name: value })} placeholder="例如：认识日" placeholderTextColor={colors.inkFaint} style={styles.input} value={editingImportantDate.name} />
-            <ImportantDatePickerField value={editingImportantDate.date} onChange={(value) => updateImportantDateDraft({ date: value })} />
-            <Pressable accessibilityRole="switch" accessibilityState={{ checked: editingImportantDate.reminderEnabled }} onPress={() => updateImportantDateDraft({ reminderEnabled: !editingImportantDate.reminderEnabled })} style={({ pressed }) => [styles.dateReminderRow, pressed && styles.importantDateListActionPressed]}>
-              <View style={styles.dateReminderCopy}><Text style={styles.dateReminderLabel}>年度提醒</Text></View>
-              <View style={[styles.switchTrack, editingImportantDate.reminderEnabled && styles.switchTrackOn]}><View style={[styles.switchThumb, editingImportantDate.reminderEnabled && styles.switchThumbOn]} /></View>
-            </Pressable>
-            <Text style={styles.importantDateModalLabel}>备注</Text>
-            <TextInput maxLength={100} multiline onChangeText={(value) => updateImportantDateDraft({ note: value || null })} placeholder="补充一点说明（可选）" placeholderTextColor={colors.inkFaint} style={[styles.input, styles.importantDateModalNote]} textAlignVertical="top" value={editingImportantDate.note ?? ''} />
-            <Pressable accessibilityRole="button" disabled={!editingImportantDate.name.trim() || !editingImportantDate.date.trim()} onPress={saveImportantDateDraft} style={[styles.importantDateSaveButton, (!editingImportantDate.name.trim() || !editingImportantDate.date.trim()) && styles.importantDateSaveDisabled]}><Text style={styles.importantDateSaveButtonText}>保存日期</Text></Pressable>
+            <ScrollView keyboardShouldPersistTaps="handled" nestedScrollEnabled showsVerticalScrollIndicator={false} style={styles.importantDateScroll}>
+              <Text style={styles.importantDateModalLabel}>日期名称</Text>
+              <TextInput autoFocus={!importantDates.some((item) => item.id === editingImportantDate.id)} maxLength={30} onChangeText={(value) => updateImportantDateDraft({ name: value })} placeholder="例如：认识日" placeholderTextColor={colors.inkFaint} style={styles.input} value={editingImportantDate.name} />
+              <ImportantDatePickerField value={editingImportantDate.date} onChange={(value) => updateImportantDateDraft({ date: value })} />
+              <Pressable accessibilityRole="switch" accessibilityState={{ checked: editingImportantDate.reminderEnabled }} onPress={() => updateImportantDateDraft({ reminderEnabled: !editingImportantDate.reminderEnabled })} style={({ pressed }) => [styles.dateReminderRow, pressed && styles.importantDateListActionPressed]}>
+                <View style={styles.dateReminderCopy}><Text style={styles.dateReminderLabel}>年度提醒</Text></View>
+                <View style={[styles.switchTrack, editingImportantDate.reminderEnabled && styles.switchTrackOn]}><View style={[styles.switchThumb, editingImportantDate.reminderEnabled && styles.switchThumbOn]} /></View>
+              </Pressable>
+              <Text style={styles.importantDateModalLabel}>备注</Text>
+              <TextInput maxLength={100} multiline onChangeText={(value) => updateImportantDateDraft({ note: value || null })} placeholder="补充一点说明（可选）" placeholderTextColor={colors.inkFaint} style={[styles.input, styles.importantDateModalNote]} textAlignVertical="top" value={editingImportantDate.note ?? ''} />
+              <Pressable accessibilityRole="button" disabled={!editingImportantDate.name.trim() || !editingImportantDate.date.trim()} onPress={saveImportantDateDraft} style={[styles.importantDateSaveButton, (!editingImportantDate.name.trim() || !editingImportantDate.date.trim()) && styles.importantDateSaveDisabled]}><Text style={styles.importantDateSaveButtonText}>保存日期</Text></Pressable>
+            </ScrollView>
           </> : null}
         </DraggableBottomSheet>
         <DraggableBottomSheet accessibilityLabel="编辑自定义资料，向下拖动关闭" keyboardAvoiding onClose={() => setEditingCustomField(null)} open={Boolean(editingCustomField)} sheetStyle={styles.importantDateSheet}>
@@ -474,11 +476,13 @@ export default function EditPersonScreen() {
               <View><Text style={styles.importantDateSheetEyebrow}>自定义资料</Text><Text style={styles.importantDateSheetTitle}>{editingCustomField.index === null ? '新增资料' : '编辑资料'}</Text></View>
               <Pressable accessibilityLabel="关闭自定义资料编辑" accessibilityRole="button" onPress={() => setEditingCustomField(null)} style={({ pressed }) => [styles.importantDateSheetClose, pressed && styles.importantDateListActionPressed]}><SymbolView name={{ android: 'close', ios: 'xmark', web: 'close' }} size={19} tintColor={colors.inkSoft} type="hierarchical" /></Pressable>
             </View>
-            <Text style={styles.importantDateModalLabel}>资料名称</Text>
-            <TextInput autoFocus={editingCustomField.index === null} maxLength={20} onChangeText={(value) => updateCustomFieldDraft({ key: value })} placeholder="例如：外号" placeholderTextColor={colors.inkFaint} style={styles.input} value={editingCustomField.draft.key} />
-            <Text style={styles.importantDateModalLabel}>资料内容</Text>
-            <TextInput accessibilityLabel="自定义资料内容" maxLength={PERSON_CUSTOM_FIELD_VALUE_MAX_LENGTH} multiline onChangeText={(value) => updateCustomFieldDraft({ value })} placeholder="例如：小笨蛋 / 喜欢拿铁" placeholderTextColor={colors.inkFaint} scrollEnabled style={[styles.input, styles.customFieldModalValue]} textAlignVertical="top" value={editingCustomField.draft.value} />
-            <Pressable accessibilityRole="button" disabled={!editingCustomField.draft.key.trim() && !editingCustomField.draft.value.trim()} onPress={saveCustomFieldDraft} style={[styles.importantDateSaveButton, (!editingCustomField.draft.key.trim() && !editingCustomField.draft.value.trim()) && styles.importantDateSaveDisabled]}><Text style={styles.importantDateSaveButtonText}>保存资料</Text></Pressable>
+            <ScrollView keyboardShouldPersistTaps="handled" nestedScrollEnabled showsVerticalScrollIndicator={false} style={styles.importantDateScroll}>
+              <Text style={styles.importantDateModalLabel}>资料名称</Text>
+              <TextInput autoFocus={editingCustomField.index === null} maxLength={20} onChangeText={(value) => updateCustomFieldDraft({ key: value })} placeholder="例如：外号" placeholderTextColor={colors.inkFaint} style={styles.input} value={editingCustomField.draft.key} />
+              <Text style={styles.importantDateModalLabel}>资料内容</Text>
+              <TextInput accessibilityLabel="自定义资料内容" maxLength={PERSON_CUSTOM_FIELD_VALUE_MAX_LENGTH} multiline onChangeText={(value) => updateCustomFieldDraft({ value })} placeholder="例如：小笨蛋 / 喜欢拿铁" placeholderTextColor={colors.inkFaint} scrollEnabled style={[styles.input, styles.customFieldModalValue]} textAlignVertical="top" value={editingCustomField.draft.value} />
+              <Pressable accessibilityRole="button" disabled={!editingCustomField.draft.key.trim() && !editingCustomField.draft.value.trim()} onPress={saveCustomFieldDraft} style={[styles.importantDateSaveButton, (!editingCustomField.draft.key.trim() && !editingCustomField.draft.value.trim()) && styles.importantDateSaveDisabled]}><Text style={styles.importantDateSaveButtonText}>保存资料</Text></Pressable>
+            </ScrollView>
           </> : null}
         </DraggableBottomSheet>
         <DraggableBottomSheet accessibilityLabel="选择头像来源，向下拖动关闭" accessibilityRole="menu" onClose={() => setAvatarSourcePickerOpen(false)} open={avatarSourcePickerOpen} sheetStyle={styles.sourceSheet}>
@@ -523,12 +527,12 @@ const styles = createThemedStyles(() => ({
   flex: { flex: 1 },
   safeArea: { flex: 1, backgroundColor: colors.paper },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl },
-  avatarCard: { padding: spacing.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderTopRightRadius: radius.xl, borderBottomLeftRadius: radius.xl, backgroundColor: colors.sheet },
+  avatarCard: { padding: spacing.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   avatarButton: { alignItems: 'center' },
   avatarPressed: { opacity: 0.72 },
-  avatar: { width: 86, height: 86, alignItems: 'center', justifyContent: 'center', borderRadius: 43, backgroundColor: colors.life },
+  avatar: { width: 86, height: 86, alignItems: 'center', justifyContent: 'center', borderRadius: 43, backgroundColor: colors.lifeLight },
   avatarImage: { width: '100%', height: '100%', borderRadius: 43 },
-  avatarText: { color: colors.onLife, fontFamily: typography.display, fontSize: 32 },
+  avatarText: { color: colors.ink, fontFamily: typography.display, fontSize: 32 },
   cameraBadge: { position: 'absolute', right: 0, bottom: 0, width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: colors.sheet, borderRadius: 14, backgroundColor: colors.life },
   modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.backdrop },
   sourceSheet: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, backgroundColor: colors.sheet },
@@ -536,36 +540,36 @@ const styles = createThemedStyles(() => ({
   sourceOption: { minHeight: 60, alignItems: 'center', justifyContent: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   sourceOptionPressed: { opacity: 0.58 },
   sourceOptionText: { color: colors.ink, fontSize: 15, fontWeight: '600' },
-  sourceCancel: { minHeight: 54, marginTop: spacing.sm, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.paper },
+  sourceCancel: { minHeight: 54, marginTop: spacing.sm, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.sheetSubtle },
   sourceCancelText: { color: colors.inkSoft, fontSize: 14, fontWeight: '600' },
   sectionHeader: { marginTop: spacing.xl, paddingTop: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
-  sectionIndex: { width: 30, height: 24, paddingTop: 0, borderRadius: 6, backgroundColor: colors.lifeLight, color: colors.life, fontFamily: typography.mono, fontSize: typography.size.meta, letterSpacing: 1, lineHeight: 24, textAlign: 'center', textAlignVertical: 'center' },
+  sectionIndex: { width: 30, height: 24, paddingTop: 0, borderRadius: 8, backgroundColor: colors.lifeLight, color: colors.life, fontFamily: typography.mono, fontSize: typography.size.meta, letterSpacing: 1, lineHeight: 24, textAlign: 'center', textAlignVertical: 'center', ...TABULAR_NUMS },
   sectionCopy: { flex: 1 },
   sectionTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 21, letterSpacing: -0.2 },
   field: { marginTop: spacing.lg },
   fieldRow: { marginTop: spacing.md, flexDirection: 'row', gap: spacing.sm },
   fieldRowItem: { flex: 1, marginTop: 0 },
-  fieldLabel: { marginBottom: spacing.sm, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9, letterSpacing: 1 },
-  input: { minHeight: 52, paddingHorizontal: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderRadius: 6, backgroundColor: colors.sheet, color: colors.ink, fontSize: 15 },
+  fieldLabel: { marginBottom: spacing.sm, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1 },
+  input: { minHeight: 52, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet, color: colors.ink, fontSize: 15 },
   contactItem: { marginTop: spacing.sm },
   contactRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  contactType: { width: 112, minHeight: 52, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderRadius: 6, backgroundColor: colors.sheet },
+  contactType: { width: 112, minHeight: 52, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet },
   contactTypeOpen: { borderColor: colors.lifeLine },
   contactTypePressed: { opacity: 0.72 },
   contactTypeText: { minWidth: 0, flex: 1, color: colors.ink, fontSize: 14 },
   contactTypePlaceholder: { color: colors.inkFaint },
   contactValue: { minWidth: 0, flex: 1 },
   contactRemove: { width: 34, height: 52, alignItems: 'center', justifyContent: 'center' },
-  contactTypeMenu: { marginTop: spacing.sm, padding: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lifeLine, borderRadius: 6, backgroundColor: colors.sheet },
-  contactTypeMenuLabel: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9, letterSpacing: 1 },
+  contactTypeMenu: { marginTop: spacing.sm, padding: spacing.md, borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 12, backgroundColor: colors.sheet },
+  contactTypeMenuLabel: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1 },
   contactTypeOptions: { marginTop: spacing.sm, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  contactTypeOption: { minHeight: 34, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderRadius: 17, backgroundColor: colors.paper },
+  contactTypeOption: { minHeight: 34, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 17, backgroundColor: colors.paper },
   contactTypeOptionSelected: { borderColor: colors.life, backgroundColor: colors.life },
   contactTypeOptionPressed: { opacity: 0.72 },
   contactTypeOptionText: { color: colors.inkSoft, fontSize: 11 },
   contactTypeOptionTextSelected: { color: colors.onLife, fontWeight: '700' },
-  contactTypeCustomInput: { minHeight: 44, marginTop: spacing.md, paddingHorizontal: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderRadius: 6, backgroundColor: colors.paper, color: colors.ink, fontSize: 13 },
-  customFieldList: { marginTop: spacing.md, overflow: 'hidden', borderRadius: 6, backgroundColor: colors.sheet },
+  contactTypeCustomInput: { minHeight: 44, marginTop: spacing.md, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.paper, color: colors.ink, fontSize: 13 },
+  customFieldList: { marginTop: spacing.md, overflow: 'hidden', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   customFieldListRow: { minHeight: 68, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, flexDirection: 'row', alignItems: 'center' },
   customFieldListDivider: { marginLeft: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   customFieldListCopy: { minWidth: 0, flex: 1 },
@@ -573,80 +577,81 @@ const styles = createThemedStyles(() => ({
   customFieldListValue: { marginTop: 3, color: colors.inkSoft, fontSize: 11, lineHeight: 16 },
   customFieldEmpty: { marginTop: spacing.md, color: colors.inkFaint, fontSize: 11 },
   customFieldModalValue: { minHeight: 112, paddingTop: spacing.md, lineHeight: 22 },
-  importantDateList: { marginTop: spacing.md, overflow: 'hidden', borderRadius: 6, backgroundColor: colors.sheet },
+  importantDateList: { marginTop: spacing.md, overflow: 'hidden', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   importantDateListRow: { minHeight: 74, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, flexDirection: 'row', alignItems: 'center' },
   importantDateListDivider: { marginLeft: spacing.md + 40 + spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
-  importantDateListMarker: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: colors.lifeLight },
-  importantDateListMonth: { color: colors.life, fontFamily: typography.mono, fontSize: 7, letterSpacing: 0.5 },
-  importantDateListDay: { marginTop: 1, color: colors.life, fontFamily: typography.display, fontSize: 16, lineHeight: 18 },
+  importantDateListMarker: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: colors.lifeLight },
+  importantDateListMonth: { color: colors.life, fontFamily: typography.mono, fontSize: 9, letterSpacing: 0.5, ...TABULAR_NUMS },
+  importantDateListDay: { marginTop: 1, color: colors.life, fontFamily: typography.display, fontSize: 16, lineHeight: 18, ...TABULAR_NUMS },
   importantDateListCopy: { minWidth: 0, flex: 1, marginLeft: spacing.md },
   importantDateListName: { color: colors.ink, fontFamily: typography.display, fontSize: 14, lineHeight: 18 },
   importantDateListMeta: { marginTop: 3, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  importantDateListValue: { color: colors.inkSoft, fontFamily: typography.mono, fontSize: 9 },
-  importantDateListReminder: { color: colors.life, fontSize: 8 },
+  importantDateListValue: { color: colors.inkSoft, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS },
+  importantDateListReminder: { color: colors.life, fontSize: 11 },
   importantDateListReminderOff: { color: colors.inkFaint },
-  importantDateListNote: { marginTop: 3, color: colors.inkFaint, fontSize: 9, lineHeight: 14 },
-  importantDateListAction: { width: 36, height: 40, marginLeft: spacing.xs, alignItems: 'center', justifyContent: 'center', borderRadius: 6 },
+  importantDateListNote: { marginTop: 3, color: colors.inkFaint, fontSize: 11, lineHeight: 16 },
+  importantDateListAction: { width: 36, height: 40, marginLeft: spacing.xs, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
   importantDateListEdit: { backgroundColor: colors.lifeLight },
   importantDateListDelete: { backgroundColor: colors.dangerLight },
   importantDateListActionPressed: { opacity: 0.62 },
   importantDateEmpty: { marginTop: spacing.md, color: colors.inkFaint, fontSize: 11 },
-  dateAddButton: { minHeight: 48, marginTop: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lifeLine, borderRadius: 6, backgroundColor: colors.lifeLight },
+  dateAddButton: { minHeight: 48, marginTop: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 12, backgroundColor: colors.lifeLight },
   dateAddButtonText: { color: colors.life, fontSize: 13, fontWeight: '700' },
   importantDateField: { marginTop: spacing.md },
   dateReminderRow: { minHeight: 58, marginTop: spacing.md, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft },
   dateReminderCopy: { flex: 1, paddingRight: spacing.md },
   dateReminderLabel: { color: colors.ink, fontSize: 12, fontWeight: '600' },
   importantDateSheet: { maxHeight: '92%', paddingHorizontal: spacing.lg, paddingBottom: spacing.lg },
+  importantDateScroll: { minHeight: 0, flexGrow: 0, flexShrink: 1 },
   importantDateSheetHeader: { minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  importantDateSheetEyebrow: { color: colors.life, fontFamily: typography.mono, fontSize: 9, letterSpacing: 1.1 },
+  importantDateSheetEyebrow: { color: colors.life, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1.1 },
   importantDateSheetTitle: { marginTop: spacing.xs, color: colors.ink, fontFamily: typography.display, fontSize: 22 },
   importantDateSheetClose: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: colors.paper },
-  importantDateModalLabel: { marginTop: spacing.md, marginBottom: spacing.sm, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9, letterSpacing: 1 },
+  importantDateModalLabel: { marginTop: spacing.md, marginBottom: spacing.sm, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1 },
   importantDateModalNote: { minHeight: 80, paddingTop: spacing.md, lineHeight: 21 },
-  importantDateSaveButton: { minHeight: 50, marginTop: spacing.lg, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.life },
+  importantDateSaveButton: { minHeight: 50, marginTop: spacing.lg, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.life },
   importantDateSaveButtonText: { color: colors.onLife, fontSize: 12, fontWeight: '800' },
   importantDateSaveDisabled: { opacity: 0.45 },
   addContact: { minHeight: 44, marginTop: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   addContactText: { color: colors.life, fontSize: 13, fontWeight: '700' },
   inputMultiline: { minHeight: 96, paddingTop: spacing.md, lineHeight: 23 },
-  segmented: { flexDirection: 'row', padding: 3, borderRadius: 6, backgroundColor: colors.sheet },
-  segment: { flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 6 },
+  segmented: { flexDirection: 'row', padding: 3, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet },
+  segment: { flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
   segmentActive: { backgroundColor: colors.paper },
   segmentText: { color: colors.inkFaint, fontSize: 11 },
   segmentTextActive: { color: colors.life, fontWeight: '700' },
-  reminderCard: { marginTop: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.md, borderRadius: 6, backgroundColor: colors.sheet },
+  reminderCard: { marginTop: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   reminderHead: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   reminderCopy: { flex: 1, paddingRight: spacing.md },
   reminderTitle: { color: colors.ink, fontSize: 12, fontWeight: '600' },
-  reminderStatus: { marginTop: 5, color: colors.inkFaint, fontSize: 10 },
+  reminderStatus: { marginTop: 5, color: colors.inkFaint, fontSize: 11 },
   switchTrack: { width: 42, height: 24, padding: 2, borderRadius: 12, backgroundColor: colors.line },
   switchTrackOn: { backgroundColor: colors.life },
   switchThumb: { width: 20, height: 20, borderRadius: 10, backgroundColor: colors.paper },
   switchThumbOn: { transform: [{ translateX: 18 }] },
-  reminderAction: { marginTop: spacing.sm, minHeight: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.life },
-  reminderActionText: { color: colors.onLife, fontSize: 10, fontWeight: '700' },
+  reminderAction: { marginTop: spacing.sm, minHeight: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: colors.life },
+  reminderActionText: { color: colors.onLife, fontSize: 11, fontWeight: '700' },
   reminderError: { marginTop: spacing.sm, color: colors.danger, fontSize: typography.size.meta, lineHeight: 16 },
   useDefaultTime: { minHeight: 40, alignItems: 'flex-end', justifyContent: 'center' },
-  useDefaultTimeText: { color: colors.life, fontSize: 10, fontWeight: '700' },
+  useDefaultTimeText: { color: colors.life, fontSize: 11, fontWeight: '700' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { minHeight: 34, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center', borderRadius: 17, backgroundColor: colors.sheet },
-  chipActive: { backgroundColor: colors.life },
-  chipText: { color: colors.inkSoft, fontSize: 10 },
+  chip: { minHeight: 34, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 17, backgroundColor: colors.sheet },
+  chipActive: { borderColor: colors.life, backgroundColor: colors.life },
+  chipText: { color: colors.inkSoft, fontSize: 11 },
   chipTextActive: { color: colors.onLife },
   inlineCreate: { marginTop: spacing.md, flexDirection: 'row', gap: spacing.sm },
-  inlineInput: { flex: 1, minHeight: 44, paddingHorizontal: spacing.md, borderRadius: 6, backgroundColor: colors.sheet, color: colors.ink },
-  inlineButton: { width: 64, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.life },
-  inlineButtonText: { color: colors.onLife, fontSize: 10, fontWeight: '700' },
-  privacyCard: { marginTop: spacing.xl, padding: spacing.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderRadius: 6, backgroundColor: colors.sheet },
+  inlineInput: { flex: 1, minHeight: 44, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet, color: colors.ink },
+  inlineButton: { width: 64, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.life },
+  inlineButtonText: { color: colors.onLife, fontSize: 11, fontWeight: '700' },
+  privacyCard: { marginTop: spacing.xl, padding: spacing.lg, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   privacyCardHeader: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  dangerZone: { marginTop: spacing.lg, padding: spacing.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.dangerLine, borderRadius: 6, backgroundColor: colors.dangerLight },
+  dangerZone: { marginTop: spacing.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.dangerLine, borderRadius: 14, backgroundColor: colors.dangerLight },
   dangerHeader: { flexDirection: 'row', alignItems: 'flex-start' },
   dangerIcon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 17, backgroundColor: colors.paper },
   dangerCopy: { minWidth: 0, flex: 1, marginLeft: spacing.sm },
   dangerTitle: { color: colors.danger, fontFamily: typography.display, fontSize: 17 },
-  dangerHint: { marginTop: spacing.xs, color: colors.inkFaint, fontSize: 10, lineHeight: 17 },
-  deleteButton: { minHeight: 48, marginTop: spacing.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.dangerLine, borderRadius: 6, backgroundColor: colors.paper },
+  dangerHint: { marginTop: spacing.xs, color: colors.inkFaint, fontSize: 11, lineHeight: 17 },
+  deleteButton: { minHeight: 48, marginTop: spacing.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, borderWidth: 1, borderColor: colors.dangerLine, borderRadius: 12, backgroundColor: colors.paper },
   deletePressed: { opacity: 0.58 },
   deleteText: { color: colors.danger, fontSize: typography.size.meta, fontWeight: '700' },
   missing: { margin: spacing.lg, color: colors.inkSoft, fontFamily: typography.display, fontSize: 17 },

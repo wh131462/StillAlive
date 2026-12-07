@@ -2,16 +2,16 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, LayoutAnimation, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Birthday, BirthdayCalendar, CheckIn, DayKey, LedgerTransaction, Person, Post } from '@still-alive/types';
 import { toDayKey } from '../../shared/core/day-key';
-import { colors, radius, spacing, typography } from '@still-alive/tokens';
+import { colors, spacing, typography } from '@still-alive/tokens';
 import { SolarDay } from 'tyme4ts';
 import { useAppState } from '../../application/state/app-state';
 import { extractAudioEmbeds, withoutEmbeddedAttachments } from '../journal/embedded-media';
 import { birthdayFromDateString, birthdayInSolarYear, birthdaySolarDate, toLocalDayKey } from '../people/person-profile';
 import { TabPageHeader } from '../../shared/components/tab-page-header';
-import { createThemedStyles } from '../../shared/theme/app-theme';
+import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { extractMusicShares } from '../../application/music-share';
 import { readingSourceTitle, withoutReadingSourceQuote } from '../../application/reading-share';
 
@@ -102,6 +102,7 @@ function BirthdayCakeIcon({ size }: { size: number }) {
 }
 
 function CalendarView({ activeMonth, checkInDays, ledgerTransactions, onChangeMonth, onOpenPost, onSelectDay, onWrite, people, posts, readingNoteSources, selectedCheckIn, selectedDay, selectedPosts, selfBirthday, today }: CalendarViewProps) {
+  const [almanacExpanded, setAlmanacExpanded] = useState(false);
   const weeks = useMemo(() => {
     const cells = calendarCells(activeMonth);
     return Array.from({ length: cells.length / 7 }, (_, index) => cells.slice(index * 7, index * 7 + 7));
@@ -155,11 +156,8 @@ function CalendarView({ activeMonth, checkInDays, ledgerTransactions, onChangeMo
               const dayPosts = postsByDay.get(dayKey) ?? [];
               const dayBirthdays = birthdaysByDay.get(dayKey) ?? [];
               const itemCount = dayPosts.length + Number(checkInDays.has(dayKey));
-              const markers: CalendarMarkerKind[] = [
-                ...(ledgerDays.has(dayKey) ? ['ledger' as const] : []),
-                ...(checkInDays.has(dayKey) ? ['check-in' as const] : []),
-                ...dayPosts.map((post) => postMarkerKind(post.bodyMarkdown)),
-              ].slice(0, 3);
+              const activityCount = Math.min(3, itemCount + Number(ledgerDays.has(dayKey)));
+              const activityDots = activityDotColors(activityCount);
               const outsideMonth = !dayKey.startsWith(activeMonth);
               const selected = dayKey === selectedDay;
               const isToday = dayKey === today;
@@ -177,10 +175,10 @@ function CalendarView({ activeMonth, checkInDays, ledgerTransactions, onChangeMo
                     {isToday ? <View style={styles.todayMark}><Text style={styles.todayMarkText}>今</Text></View> : null}
                   </View>
                   {lunarDate ? <Text numberOfLines={1} style={[styles.lunarDay, outsideMonth && styles.lunarDayOutsideMonth, lunarDate.emphasis && styles.lunarFestival, selected && styles.lunarDaySelected]}>{lunarDate.shortLabel}</Text> : null}
-                  {dayBirthdays.length || markers.length ? (
+                  {dayBirthdays.length || activityDots.length ? (
                     <View style={styles.calendarIndicators}>
                       {dayBirthdays.length ? <BirthdayCakeIcon size={11} /> : null}
-                      {markers.length ? <View style={styles.calendarMarks}>{markers.map((kind, index) => <View key={`${dayKey}_mark_${index}`} style={[styles.calendarMark, { backgroundColor: markerColor(kind) }]} />)}</View> : null}
+                      {activityDots.length ? <View style={styles.calendarMarks}>{activityDots.map((dotColor, index) => <View key={`${dayKey}_mark_${index}`} style={[styles.calendarMark, { backgroundColor: dotColor }]} />)}</View> : null}
                     </View>
                   ) : null}
                 </Pressable>
@@ -191,41 +189,22 @@ function CalendarView({ activeMonth, checkInDays, ledgerTransactions, onChangeMo
       </View>
 
       <View style={styles.calendarLegend}>
-        <LegendItem kind="check-in" label="打卡" />
-        <LegendItem kind="text" label="文字" />
-        <LegendItem kind="image" label="影像" />
-        <LegendItem kind="audio" label="录音" />
-        <LegendItem kind="ledger" label="账本" />
-        <View style={styles.legendItem}><BirthdayCakeIcon size={11} /><Text style={styles.legendText}>生日</Text></View>
-        <Text style={styles.legendText}>内容最多 3 个</Text>
-      </View>
-
-      {selectedAlmanac ? (
-        <View accessibilityLabel={`黄历宜忌，${selectedAlmanac.luck}，宜：${selectedAlmanac.recommends.join('、')}，忌：${selectedAlmanac.avoids.join('、')}`} style={styles.almanacCard}>
-          <View style={styles.almanacHeader}>
-            <View>
-              <Text style={styles.almanacEyebrow}>DAILY ALMANAC</Text>
-              <Text style={styles.almanacTitle}>黄历宜忌</Text>
-            </View>
-            <View style={[styles.almanacSeal, selectedAlmanac.luck === '吉' ? styles.almanacLuckySeal : styles.almanacUnluckySeal]}>
-              <View style={[styles.almanacSealInner, selectedAlmanac.luck === '吉' ? styles.almanacLuckySeal : styles.almanacUnluckySeal]}><Text style={[styles.almanacSealText, selectedAlmanac.luck === '吉' ? styles.almanacLuckySealText : styles.almanacUnluckySealText]}>{selectedAlmanac.luck}</Text></View>
-            </View>
+        <View style={styles.legendItem}>
+          <View style={styles.legendDots}>
+            {activityDotColors(3).map((dotColor, index) => <View key={`legend_${index}`} style={[styles.legendMark, { backgroundColor: dotColor }]} />)}
           </View>
-          <View style={styles.almanacRow}>
-            <View style={[styles.almanacBadge, styles.almanacRecommendBadge]}><Text style={[styles.almanacBadgeText, styles.almanacRecommendBadgeText]}>宜</Text></View>
-            <Text style={styles.almanacText}>{selectedAlmanac.recommends.join('、') || '诸事不宜'}</Text>
-          </View>
-          <View style={[styles.almanacRow, styles.almanacAvoidRow]}>
-            <View style={[styles.almanacBadge, styles.almanacAvoidBadge]}><Text style={[styles.almanacBadgeText, styles.almanacAvoidBadgeText]}>忌</Text></View>
-            <Text style={styles.almanacText}>{selectedAlmanac.avoids.join('、') || '诸事不忌'}</Text>
-          </View>
+          <Text style={styles.legendText}>记录活跃度</Text>
         </View>
-      ) : null}
+        <View style={styles.legendItem}><BirthdayCakeIcon size={11} /><Text style={styles.legendText}>生日</Text></View>
+      </View>
 
       <View style={styles.selectedPanel}>
         <View style={styles.selectedHeader}>
           <View style={styles.selectedDateBlock}>
-            <Text style={styles.selectedDate}>{selectedDay.replaceAll('-', '.')} {chineseWeekdayLabel(selectedDay)}</Text>
+            <View style={styles.selectedDateRow}>
+              <Text style={styles.selectedDate}>{selectedDay.replaceAll('-', '.')}</Text>
+              <Text style={styles.selectedWeekday}>{chineseWeekdayLabel(selectedDay)}</Text>
+            </View>
             {selectedLunarDate ? <Text style={styles.selectedLunar}>农历 {selectedLunarDate.fullLabel}{selectedLunarDate.term ? ` ${selectedLunarDate.term}` : ''}</Text> : null}
             {!selectedBirthdays.length && !selectedItemCount && !selectedLedger.length && !selectedEcho ? <Text style={styles.selectedHint}>这一天还没有内容</Text> : null}
           </View>
@@ -246,7 +225,7 @@ function CalendarView({ activeMonth, checkInDays, ledgerTransactions, onChangeMo
               <View style={styles.selectedEntry}>
                 <View style={styles.selectedEntryRail}><View style={[styles.selectedEntryDot, { backgroundColor: markerColor('check-in') }]} /></View>
                 <View style={styles.selectedEntryContent}>
-                  <Text style={styles.selectedEntryMeta}>打卡/{selectedCheckIn.city ? `${selectedCheckIn.city}/` : ''}{formatTime(selectedCheckIn.createdAt)}</Text>
+                  <Text style={styles.selectedEntryMeta}>打卡 / {selectedCheckIn.city ? `${selectedCheckIn.city} / ` : ''}{formatTime(selectedCheckIn.createdAt)}</Text>
                   <Text style={styles.selectedEntryTitle}>在{selectedCheckIn.city || '这里'}留下记录</Text>
                 </View>
               </View>
@@ -255,7 +234,7 @@ function CalendarView({ activeMonth, checkInDays, ledgerTransactions, onChangeMo
               <View style={styles.selectedEntry} accessibilityLabel={`账本 ${selectedLedger.length} 笔，支出 ${formatLedgerMoney(selectedLedgerExpense)}，收入 ${formatLedgerMoney(selectedLedgerIncome)}`}>
                 <View style={styles.selectedEntryRail}><View style={[styles.selectedEntryDot, { backgroundColor: colors.sunInk }]} /></View>
                 <View style={styles.selectedEntryContent}>
-                  <Text style={styles.selectedEntryMeta}>账本/{selectedLedger.length}条</Text>
+                  <Text style={styles.selectedEntryMeta}>账本 / {selectedLedger.length} 条</Text>
                   <Text ellipsizeMode="tail" numberOfLines={1} style={styles.selectedEntryTitle}>支出 {formatLedgerMoney(selectedLedgerExpense)}　收入 {formatLedgerMoney(selectedLedgerIncome)}</Text>
                 </View>
               </View>
@@ -266,7 +245,10 @@ function CalendarView({ activeMonth, checkInDays, ledgerTransactions, onChangeMo
               return <Pressable accessibilityLabel={`打开 ${echoYears} 年前的今天的记录`} accessibilityRole="button" onPress={() => onOpenPost(selectedEcho.id)} style={({ pressed }) => [styles.selectedEntry, styles.selectedEntryEcho, pressed && styles.selectedEntryPressed]}>
                 <View style={styles.selectedEntryRail}><View style={[styles.selectedEntryDot, { backgroundColor: colors.sunInk }]} /></View>
                 <View style={styles.selectedEntryContent}>
-                  <Text style={[styles.selectedEntryMeta, styles.selectedEchoMeta]}>{echoYears} 年前的今天 / {selectedEcho.dayKey.replaceAll('-', '.')}</Text>
+                  <View style={styles.selectedEchoMetaRow}>
+                    <Text style={[styles.selectedEntryMeta, styles.selectedEchoMeta, styles.selectedEchoMetaItem]}>{echoYears} 年前的今天</Text>
+                    <Text style={[styles.selectedEntryMeta, styles.selectedEchoMetaItem]}>{selectedEcho.dayKey.replaceAll('-', '.')}</Text>
+                  </View>
                   <Text ellipsizeMode="tail" numberOfLines={1} style={styles.selectedEntryTitle}>{previewText || '那天留下了一段记录'}</Text>
                 </View>
                 <Text accessibilityElementsHidden style={styles.selectedEntryArrow}>›</Text>
@@ -281,7 +263,7 @@ function CalendarView({ activeMonth, checkInDays, ledgerTransactions, onChangeMo
                 <Pressable key={post.id} accessibilityLabel={`打开 ${formatTime(post.createdAt)} 的记录`} accessibilityRole="button" onPress={() => onOpenPost(post.id)} style={({ pressed }) => [styles.selectedEntry, pressed && styles.selectedEntryPressed]}>
                   <View style={styles.selectedEntryRail}><View style={[styles.selectedEntryDot, { backgroundColor: markerColor(markerKind) }]} /></View>
                   <View style={styles.selectedEntryContent}>
-                    <Text style={styles.selectedEntryMeta}>{markerLabel(markerKind)}/{post.locationName ? `${post.locationName}/` : ''}{formatTime(post.createdAt)}{attachmentLabel ? `/${attachmentLabel}` : ''}</Text>
+                    <Text style={styles.selectedEntryMeta}>{markerLabel(markerKind)} / {post.locationName ? `${post.locationName} / ` : ''}{formatTime(post.createdAt)}{attachmentLabel ? ` / ${attachmentLabel}` : ''}</Text>
                     <Text ellipsizeMode="tail" numberOfLines={1} style={styles.selectedEntryTitle}>{previewText || attachmentLabel || '记录了一些内容'}</Text>
                   </View>
                   <Text accessibilityElementsHidden style={styles.selectedEntryArrow}>›</Text>
@@ -291,6 +273,45 @@ function CalendarView({ activeMonth, checkInDays, ledgerTransactions, onChangeMo
           </View>
         ) : null}
       </View>
+
+      {selectedAlmanac ? (
+        <View accessibilityLabel={`黄历宜忌，${selectedAlmanac.luck}，宜：${selectedAlmanac.recommends.join('、')}，忌：${selectedAlmanac.avoids.join('、')}`} style={styles.almanacCard}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: almanacExpanded }}
+            onPress={() => {
+              LayoutAnimation.configureNext({
+                duration: 200,
+                create: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity },
+                update: { type: LayoutAnimation.Types.easeInEaseOut },
+                delete: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity },
+              });
+              setAlmanacExpanded((current) => !current);
+            }}
+            style={({ pressed }) => [styles.almanacSummaryRow, pressed && styles.almanacPressed]}
+          >
+            <View style={[styles.almanacSealCompact, selectedAlmanac.luck === '吉' ? styles.almanacLuckySeal : styles.almanacUnluckySeal]}>
+              <Text style={[styles.almanacSealCompactText, selectedAlmanac.luck === '吉' ? styles.almanacLuckySealText : styles.almanacUnluckySealText]}>{selectedAlmanac.luck}</Text>
+            </View>
+            <Text numberOfLines={1} style={styles.almanacPreview}>
+              <Text style={styles.almanacPreviewRecommend}>宜</Text> {selectedAlmanac.recommends.slice(0, 3).join('、') || '诸事不宜'}　<Text style={styles.almanacPreviewAvoid}>忌</Text> {selectedAlmanac.avoids.slice(0, 3).join('、') || '诸事不忌'}
+            </Text>
+            <SymbolView name={{ android: almanacExpanded ? 'expand_less' : 'expand_more', ios: almanacExpanded ? 'chevron.up' : 'chevron.down', web: almanacExpanded ? 'expand_less' : 'expand_more' }} size={16} tintColor={colors.inkFaint} type="hierarchical" />
+          </Pressable>
+          {almanacExpanded ? (
+            <View style={styles.almanacDetail}>
+              <View style={styles.almanacRow}>
+                <View style={[styles.almanacBadge, styles.almanacRecommendBadge]}><Text style={[styles.almanacBadgeText, styles.almanacRecommendBadgeText]}>宜</Text></View>
+                <Text style={styles.almanacText}>{selectedAlmanac.recommends.join('、') || '诸事不宜'}</Text>
+              </View>
+              <View style={[styles.almanacRow, styles.almanacAvoidRow]}>
+                <View style={[styles.almanacBadge, styles.almanacAvoidBadge]}><Text style={[styles.almanacBadgeText, styles.almanacAvoidBadgeText]}>忌</Text></View>
+                <Text style={styles.almanacText}>{selectedAlmanac.avoids.join('、') || '诸事不忌'}</Text>
+              </View>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -312,8 +333,11 @@ function calendarPostPreview(markdown: string): string {
     .trim();
 }
 
-function LegendItem({ kind, label }: { kind: CalendarMarkerKind; label: string }) {
-  return <View style={styles.legendItem}><View style={[styles.legendMark, { backgroundColor: markerColor(kind) }]} /><Text style={styles.legendText}>{label}</Text></View>;
+function activityDotColors(count: number): string[] {
+  if (count <= 0) return [];
+  if (count === 1) return [colors.lifeLine];
+  if (count === 2) return [colors.lifeLine, colors.life];
+  return [colors.lifeLine, colors.lifeDeep, colors.life];
 }
 
 interface CalendarBirthday {
@@ -457,78 +481,85 @@ const styles = createThemedStyles(() => ({
   safeArea: { flex: 1, backgroundColor: colors.paper },
   container: { padding: spacing.lg, paddingBottom: spacing.xxl + 96 },
   calendarSection: { marginTop: 0 },
-  calendarHeader: { minHeight: 62, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  monthJump: { borderRadius: 6 },
+  calendarHeader: { minHeight: 60, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  monthJump: { borderRadius: 8 },
   monthJumpPressed: { opacity: 0.55 },
-  calendarYear: { color: colors.life, fontFamily: typography.mono, fontSize: typography.size.meta, letterSpacing: 1.2 },
-  calendarTitle: { marginTop: 3, color: colors.ink, fontFamily: typography.display, fontSize: 30, lineHeight: 37 },
+  calendarYear: { color: colors.life, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1.2, ...TABULAR_NUMS },
+  calendarTitle: { marginTop: 3, color: colors.ink, fontFamily: typography.display, fontSize: 28, lineHeight: 34 },
   monthArrows: { flexDirection: 'row', gap: spacing.sm },
-  monthArrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, borderRadius: 22, backgroundColor: colors.sheet },
+  monthArrow: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 21, backgroundColor: colors.sheet },
   weekRow: { flexDirection: 'row', marginTop: spacing.md, paddingBottom: spacing.sm },
-  weekLabel: { flex: 1, color: colors.inkFaint, fontFamily: typography.mono, fontSize: typography.size.meta, letterSpacing: 0.3, textAlign: 'center' },
+  weekLabel: { flex: 1, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, letterSpacing: 0.3, textAlign: 'center' },
   weekLabelWeekend: { color: colors.sunInk },
-  calendarGrid: { overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, borderRadius: 6, backgroundColor: colors.sheet },
+  calendarGrid: { overflow: 'hidden', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   calendarWeek: { flexDirection: 'row' },
-  calendarCell: { flex: 1, aspectRatio: 0.72, paddingTop: 8, paddingHorizontal: 5, alignItems: 'center', overflow: 'hidden', backgroundColor: colors.sheet },
+  calendarCell: { flex: 1, aspectRatio: 0.72, paddingTop: 8, paddingHorizontal: 4, alignItems: 'center', overflow: 'hidden', backgroundColor: colors.sheet },
   calendarCellColumnDivider: { borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: colors.line },
   calendarCellRowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   calendarCellOutsideMonth: { backgroundColor: colors.paper },
   calendarCellSelected: { backgroundColor: colors.lifeLight },
   calendarDayRow: { minHeight: 22, flexDirection: 'row', alignItems: 'center', gap: 2 },
-  calendarDay: { color: colors.inkSoft, fontFamily: typography.display, fontSize: 16 },
+  calendarDay: { color: colors.inkSoft, fontFamily: typography.display, fontSize: 16, ...TABULAR_NUMS },
   calendarDayOutsideMonth: { color: colors.inkFaint },
   calendarDayToday: { color: colors.life, fontWeight: '700' },
   calendarDaySelected: { color: colors.life },
   todayMark: { width: 14, height: 14, alignItems: 'center', justifyContent: 'center', borderRadius: 7, backgroundColor: colors.life },
-  todayMarkText: { color: colors.onLife, fontSize: typography.size.meta, fontWeight: '700' },
-  lunarDay: { maxWidth: '100%', color: colors.inkFaint, fontSize: typography.size.meta, lineHeight: 13 },
+  todayMarkText: { color: colors.onLife, fontSize: 9, fontWeight: '700' },
+  lunarDay: { maxWidth: '100%', color: colors.inkFaint, fontSize: 10, lineHeight: 13 },
   lunarDayOutsideMonth: { opacity: 0.58 },
   lunarFestival: { color: colors.sunInk, fontWeight: '700' },
   lunarDaySelected: { color: colors.life },
-  calendarIndicators: { position: 'absolute', right: 0, bottom: 4, left: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
+  calendarIndicators: { position: 'absolute', right: 0, bottom: 5, left: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
   calendarMarks: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  calendarMark: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.life },
-  calendarLegend: { marginTop: spacing.md, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: spacing.md },
+  calendarMark: { width: 5, height: 5, borderRadius: 2.5, backgroundColor: colors.life },
+  calendarLegend: { marginTop: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 14 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  legendText: { color: colors.inkFaint, fontSize: typography.size.meta },
-  legendMark: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.life },
-  almanacCard: { marginTop: spacing.lg, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, borderRadius: 6, backgroundColor: colors.sheet },
-  almanacHeader: { minHeight: 76, paddingHorizontal: spacing.lg, paddingVertical: 13, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
-  almanacEyebrow: { color: colors.sunInk, fontFamily: typography.mono, fontSize: 9, letterSpacing: 1.1 },
-  almanacTitle: { marginTop: 3, color: colors.ink, fontFamily: typography.display, fontSize: 18, lineHeight: 24 },
-  almanacSeal: { width: 44, height: 44, padding: 3, borderWidth: 2, transform: [{ rotate: '-4deg' }] },
-  almanacLuckySeal: { borderColor: colors.life },
-  almanacUnluckySeal: { borderColor: colors.danger },
-  almanacSealInner: { flex: 1, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
-  almanacSealText: { fontFamily: typography.display, fontSize: 22, lineHeight: 26, fontWeight: '700' },
-  almanacLuckySealText: { color: colors.life },
-  almanacUnluckySealText: { color: colors.danger },
-  almanacRow: { minHeight: 62, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
-  almanacAvoidRow: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.lineSoft },
-  almanacBadge: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 15 },
-  almanacRecommendBadge: { backgroundColor: colors.lifeLight },
-  almanacAvoidBadge: { backgroundColor: colors.dangerLight },
-  almanacBadgeText: { fontFamily: typography.display, fontSize: 15, fontWeight: '700' },
-  almanacRecommendBadgeText: { color: colors.life },
-  almanacAvoidBadgeText: { color: colors.danger },
-  almanacText: { flex: 1, paddingTop: 4, color: colors.inkSoft, fontFamily: typography.display, fontSize: 14, lineHeight: 22 },
-  selectedPanel: { marginTop: spacing.lg, padding: spacing.lg, borderTopRightRadius: radius.xl, borderBottomLeftRadius: radius.xl, backgroundColor: colors.sheet },
+  legendDots: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  legendText: { color: colors.inkFaint, fontSize: 11 },
+  legendMark: { width: 5, height: 5, borderRadius: 2.5, backgroundColor: colors.life },
+  selectedPanel: { marginTop: 16, padding: 18, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   selectedHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   selectedDateBlock: { flex: 1, paddingRight: spacing.md },
-  selectedDate: { color: colors.life, fontFamily: typography.mono, fontSize: 10, letterSpacing: 1.1 },
-  selectedLunar: { marginTop: 6, color: colors.ink, fontFamily: typography.display, fontSize: 15 },
-  selectedHint: { marginTop: 5, color: colors.inkFaint, fontSize: typography.size.meta },
-  writeButton: { minWidth: 76, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 21, backgroundColor: colors.life },
-  writeButtonText: { color: colors.onLife, fontSize: 10, fontWeight: '700' },
+  selectedDateRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  selectedDate: { color: colors.life, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1, ...TABULAR_NUMS },
+  selectedWeekday: { color: colors.inkSoft, fontSize: 11 },
+  selectedLunar: { marginTop: 5, color: colors.ink, fontFamily: typography.display, fontSize: 15 },
+  selectedHint: { marginTop: 5, color: colors.inkFaint, fontSize: 12 },
+  writeButton: { minWidth: 74, height: 36, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.life },
+  writeButtonText: { color: colors.onLife, fontSize: 12, fontWeight: '600' },
   selectedList: { marginTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
-  selectedEntry: { minHeight: 72, paddingVertical: spacing.md, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
-  selectedEntryPressed: { marginHorizontal: -spacing.sm, paddingHorizontal: spacing.sm, borderRadius: 6, backgroundColor: colors.lifeLight },
-  selectedEntryEcho: { marginTop: spacing.xs, paddingLeft: spacing.sm, borderLeftWidth: 2, borderLeftColor: colors.sunInk, backgroundColor: colors.sunLight },
+  selectedEntry: { minHeight: 64, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  selectedEntryPressed: { opacity: 0.68 },
+  selectedEntryEcho: { marginTop: spacing.xs, paddingLeft: spacing.sm, borderLeftWidth: 2, borderLeftColor: colors.sunInk, borderRadius: 6, backgroundColor: colors.sunLight },
+  selectedEchoMetaRow: { marginBottom: 4, flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   selectedEchoMeta: { color: colors.sunInk },
-  selectedEntryRail: { width: 20, alignSelf: 'stretch', alignItems: 'flex-start', paddingTop: 7 },
-  selectedEntryDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.life },
+  selectedEchoMetaItem: { marginBottom: 0 },
+  selectedEntryRail: { width: 20, alignSelf: 'stretch', alignItems: 'flex-start', paddingTop: 6 },
+  selectedEntryDot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: colors.life },
   selectedEntryContent: { minWidth: 0, flex: 1 },
-  selectedEntryMeta: { marginBottom: 5, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9, letterSpacing: 0.5 },
-  selectedEntryTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 15, lineHeight: 24 },
-  selectedEntryArrow: { marginLeft: spacing.sm, color: colors.life, fontFamily: typography.display, fontSize: 24, lineHeight: 28 },
+  selectedEntryMeta: { marginBottom: 4, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, letterSpacing: 0.4, ...TABULAR_NUMS },
+  selectedEntryTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 15, lineHeight: 22, ...TABULAR_NUMS },
+  selectedEntryArrow: { marginLeft: spacing.sm, color: colors.life, fontFamily: typography.display, fontSize: 22, lineHeight: 26 },
+  almanacCard: { marginTop: 12, overflow: 'hidden', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
+  almanacSummaryRow: { minHeight: 52, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  almanacPressed: { opacity: 0.7 },
+  almanacSealCompact: { width: 26, height: 26, borderWidth: 1.5, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  almanacSealCompactText: { fontFamily: typography.display, fontSize: 13, fontWeight: '700' },
+  almanacLuckySeal: { borderColor: colors.life },
+  almanacUnluckySeal: { borderColor: colors.danger },
+  almanacLuckySealText: { color: colors.life },
+  almanacUnluckySealText: { color: colors.danger },
+  almanacPreview: { flex: 1, color: colors.inkSoft, fontSize: 13 },
+  almanacPreviewRecommend: { color: colors.life, fontWeight: '600' },
+  almanacPreviewAvoid: { color: colors.danger, fontWeight: '600' },
+  almanacDetail: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+  almanacRow: { minHeight: 54, paddingHorizontal: 14, paddingVertical: 12, flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  almanacAvoidRow: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.lineSoft },
+  almanacBadge: { width: 26, height: 26, alignItems: 'center', justifyContent: 'center', borderRadius: 13 },
+  almanacRecommendBadge: { backgroundColor: colors.lifeLight },
+  almanacAvoidBadge: { backgroundColor: colors.dangerLight },
+  almanacBadgeText: { fontFamily: typography.display, fontSize: 13, fontWeight: '700' },
+  almanacRecommendBadgeText: { color: colors.life },
+  almanacAvoidBadgeText: { color: colors.danger },
+  almanacText: { flex: 1, paddingTop: 2, color: colors.inkSoft, fontFamily: typography.display, fontSize: 13.5, lineHeight: 21 },
 }));

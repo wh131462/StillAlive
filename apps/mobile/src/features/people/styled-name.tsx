@@ -14,7 +14,7 @@ interface StyledNameProps {
 }
 
 const NAME_COLORS = {
-  moss: ['#1D6B49', '#B37C1F', '#9B493F', '#446B8A'],
+  moss: ['#1E5C45', '#B37C1F', '#A84A3F', '#446B8A'],
   sand: ['#9A5A3A', '#B97A18', '#A3473F', '#527264'],
   midnight: ['#78C99A', '#E0B95E', '#E0877C', '#8FB7E8'],
 } as const;

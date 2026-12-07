@@ -5,8 +5,10 @@ import { StatusBar } from 'expo-status-bar';
 import { Animated, FlatList, type ImageLoadEventData, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, PanResponder, PixelRatio, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SelectedPreviewFile } from './file-preview.types';
+import { typography } from '@still-alive/tokens';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
 import { MediaVideo } from '../../shared/components/media-video';
+import { TABULAR_NUMS } from '../../shared/theme/app-theme';
 
 const DOUBLE_TAP_DELAY_MS = 280;
 const DOUBLE_TAP_DISTANCE = 36;
@@ -351,16 +353,16 @@ const styles = StyleSheet.create({
   infoHandle: { backgroundColor: 'rgba(255, 255, 255, 0.22)' },
   infoHeader: { minHeight: 62, flexDirection: 'row', alignItems: 'flex-start' },
   infoTitleCopy: { flex: 1, minWidth: 0, paddingTop: 3 },
-  infoTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
+  infoTitle: { color: '#FFFFFF', fontFamily: typography.display, fontSize: 18, fontWeight: '700' },
   infoName: { marginTop: 5, color: 'rgba(255, 255, 255, 0.58)', fontSize: 11, lineHeight: 16 },
   infoClose: { width: 42, height: 42, marginLeft: 12, alignItems: 'center', justifyContent: 'center' },
   infoRows: { marginTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255, 255, 255, 0.12)' },
   infoRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(255, 255, 255, 0.1)' },
   infoRowIcon: { width: 38, alignItems: 'flex-start', justifyContent: 'center' },
   infoRowCopy: { flex: 1, minWidth: 0, paddingVertical: 10 },
-  infoRowLabel: { color: 'rgba(255, 255, 255, 0.5)', fontSize: 10 },
-  infoRowValue: { marginTop: 3, color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
-  infoRowDetail: { marginTop: 2, color: 'rgba(255, 255, 255, 0.4)', fontSize: 9 },
+  infoRowLabel: { color: 'rgba(255, 255, 255, 0.5)', fontSize: 11 },
+  infoRowValue: { marginTop: 3, color: '#FFFFFF', fontSize: 14, fontWeight: '600', ...TABULAR_NUMS },
+  infoRowDetail: { marginTop: 2, color: 'rgba(255, 255, 255, 0.4)', fontSize: 11 },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   emptyText: { color: 'rgba(255, 255, 255, 0.64)', fontSize: 14 },
 });

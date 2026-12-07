@@ -122,9 +122,9 @@ export function packKnowledgeHits(input: {
 
 export function formatHitsForPrompt(hits: KnowledgeHit[]): string {
   return hits.map((hit) => {
-    const meta = [hit.dayKey?.replaceAll('-', '.'), hit.persons.map((person) => person.name).join('、')].filter(Boolean).join(' · ');
+    const meta = [hit.dayKey?.replaceAll('-', '.'), hit.persons.map((person) => person.name).join('、')].filter(Boolean).join('，');
     const origin = hit.sourceKind === 'person' || hit.sourceKind === 'person_event' ? '人物资料' : '我的记录';
-    return `[${hit.citationId}]（${origin}${meta ? ` · ${meta}` : ''}）${hit.title}\n${hit.bodyText || hit.snippet}`;
+    return `[${hit.citationId}]（${origin}${meta ? `，${meta}` : ''}）${hit.title}\n${hit.bodyText || hit.snippet}`;
   }).join('\n\n');
 }
 

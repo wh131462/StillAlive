@@ -3,10 +3,10 @@ import type { PropsWithChildren } from 'react';
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SymbolView } from 'expo-symbols';
-import { colors, radius, spacing, typography } from '@still-alive/tokens';
+import { colors, spacing, typography } from '@still-alive/tokens';
 import { registerFeedbackPresenter } from '../shared/feedback';
 import type { FeedbackAlertRequest, FeedbackButton, FeedbackNoticeRequest, FeedbackPromptRequest, FeedbackRequest } from '../shared/feedback';
-import { createThemedStyles } from '../shared/theme/app-theme';
+import { createThemedStyles, floatingShadow } from '../shared/theme/app-theme';
 import { FeedbackDialog } from '../shared/components/feedback-dialog';
 
 export function FeedbackProvider({ children }: PropsWithChildren) {
@@ -154,18 +154,18 @@ const styles = createThemedStyles(() => ({
   messageScroll: { minHeight: 0, marginTop: spacing.sm, flexGrow: 0, flexShrink: 1 },
   messageContent: { paddingRight: spacing.xs },
   message: { color: colors.inkSoft, fontSize: typography.size.caption, lineHeight: 21 },
-  input: { minHeight: 48, marginTop: spacing.md, paddingHorizontal: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, borderRadius: 6, color: colors.ink, backgroundColor: colors.paper, fontSize: typography.size.body },
+  input: { minHeight: 48, marginTop: spacing.md, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 12, color: colors.ink, backgroundColor: colors.paper, fontSize: typography.size.body },
   actions: { marginTop: spacing.lg, gap: spacing.sm, flexShrink: 0 },
-  button: { minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: 6 },
+  button: { minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: 12 },
   buttonPrimary: { backgroundColor: colors.life },
-  buttonCancel: { backgroundColor: colors.paper },
-  buttonDanger: { backgroundColor: colors.dangerLight, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.dangerLine },
+  buttonCancel: { backgroundColor: colors.sheetSubtle },
+  buttonDanger: { backgroundColor: colors.dangerLight, borderWidth: 1, borderColor: colors.dangerLine },
   buttonText: { fontSize: typography.size.caption, fontWeight: '700' },
   buttonPrimaryText: { color: colors.onLife },
   buttonCancelText: { color: colors.inkSoft },
   buttonDangerText: { color: colors.danger },
   buttonPressed: { opacity: 0.68 },
   noticeLayer: { position: 'absolute', left: 0, right: 0, alignItems: 'center', zIndex: 30 },
-  notice: { maxWidth: '86%', minHeight: 40, paddingHorizontal: 16, paddingVertical: 10, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: colors.ink, shadowColor: colors.ink, shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6 },
+  notice: { maxWidth: '86%', minHeight: 40, paddingHorizontal: 16, paddingVertical: 10, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: colors.ink, ...floatingShadow(), elevation: 4 },
   noticeText: { color: colors.paper, fontSize: 12, lineHeight: 17, fontWeight: '600', textAlign: 'center' },
 }));

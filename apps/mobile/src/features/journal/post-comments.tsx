@@ -7,7 +7,7 @@ import type { Media, Post, PostComment } from '@still-alive/types';
 import { colors, spacing } from '@still-alive/tokens';
 import { useAppState } from '../../application/state/app-state';
 import { feedback } from '../../shared/feedback';
-import { createThemedStyles } from '../../shared/theme/app-theme';
+import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { MediaThumbnail } from '../../shared/components/media-thumbnail';
 import { pickMediaFromLibrary } from '../../infrastructure/platform/media-picker';
 import { persistPickedImage } from '../../infrastructure/files/local-media';
@@ -56,12 +56,11 @@ export function PostComments({ post, onEdit, preview = false }: { post: Post; on
     { text: '取消', style: 'cancel' },
   ]);
 
-  return <View style={styles.comments}>
-    <View style={styles.notch} />
+  return <View style={[styles.comments, preview && styles.commentsMargin]}>
     {comments.map((comment, index) => {
       const images = (comment.mediaIds ?? []).map((id) => media.find((item) => item.id === id));
       const visibleImages = preview ? images.slice(0, 3) : images;
-      return <Pressable accessibilityHint="长按编辑或删除评论" accessibilityLabel={`${author}的评论${comment.body ? `：${comment.body}` : '，包含图片'}`} key={comment.id} onLongPress={(event) => { event.stopPropagation(); actions(comment); }} onPress={(event) => { event.stopPropagation(); if (preview) router.push(`/post/${post.id}`); }} style={({ pressed }) => [styles.comment, index === 0 && styles.firstComment, index === comments.length - 1 && !hasMoreComments && styles.lastComment, pressed && styles.commentPressed]}>
+      return <Pressable accessibilityHint="长按编辑或删除评论" accessibilityLabel={`${author}的评论${comment.body ? `：${comment.body}` : '，包含图片'}`} key={comment.id} onLongPress={(event) => { event.stopPropagation(); actions(comment); }} onPress={(event) => { event.stopPropagation(); if (preview) router.push(`/post/${post.id}`); }} style={({ pressed }) => [styles.comment, preview && styles.commentMargin, index === 0 && styles.firstComment, index === comments.length - 1 && !hasMoreComments && styles.lastComment, pressed && styles.commentPressed]}>
         <Text numberOfLines={preview ? 3 : undefined} style={styles.body}><Text style={styles.author}>{author}：</Text>{comment.body}</Text>
         {images.length ? <View style={styles.images}>{visibleImages.map((item, index) => <Pressable accessibilityLabel={`查看评论图片 ${index + 1}`} accessibilityRole="button" key={comment.mediaIds![index]} onLongPress={(event) => { event.stopPropagation(); actions(comment); }} onPress={(event) => {
           event.stopPropagation();
@@ -69,7 +68,12 @@ export function PostComments({ post, onEdit, preview = false }: { post: Post; on
           const available = images.filter((image): image is Media => Boolean(image));
           router.push({ pathname: '/file-preview', params: previewRouteParams(available.map(toSelectedPreviewFile), available.findIndex((image) => image.id === item.id)) });
         }}><MediaThumbnail item={item} style={[styles.image, images.length === 1 && styles.singleImage]} />{preview && index === 2 && images.length > 3 ? <View pointerEvents="none" style={styles.imageCount}><Text style={styles.imageCountText}>+{images.length - 3}</Text></View> : null}</Pressable>)}</View> : null}
-        {!preview ? <Text style={styles.time}>{formatCommentTime(comment.createdAt)}{comment.updatedAt !== comment.createdAt ? ' · 已编辑' : ''}</Text> : null}
+        {!preview ? (
+          <View style={styles.timeRow}>
+            <Text style={styles.time}>{formatCommentTime(comment.createdAt)}</Text>
+            {comment.updatedAt !== comment.createdAt ? <View style={styles.editedBadge}><Text style={styles.editedBadgeText}>已编辑</Text></View> : null}
+          </View>
+        ) : null}
       </Pressable>;
     })}
     {hasMoreComments ? <Pressable accessibilityRole="button" onPress={(event) => { event.stopPropagation(); router.push(`/post/${post.id}`); }} style={styles.allComments}><Text style={styles.allCommentsText}>查看全部 {post.comments.length} 条评论</Text></Pressable> : null}
@@ -123,7 +127,10 @@ export function PostCommentComposer({ post, comment, onClose }: { post: Post; co
 
   return <View style={styles.composer}>
     <View style={styles.composerHeader}>
-      <Text numberOfLines={1} style={styles.composerTitle}>{comment ? '编辑评论' : '评论'} · {post.dayKey.replaceAll('-', '.')} 的记录</Text>
+      <View style={styles.composerTitleRow}>
+        <Text style={styles.composerAction}>{comment ? '编辑评论' : '评论'}</Text>
+        <Text numberOfLines={1} style={styles.composerTarget}>{post.dayKey.replaceAll('-', '.')} 的记录</Text>
+      </View>
       <Pressable accessibilityLabel="收起评论输入" accessibilityRole="button" disabled={busy} hitSlop={8} onPress={() => {
         const close = () => { Keyboard.dismiss(); onClose(); };
         if (hasContent && (body !== (comment?.body ?? '') || assets.length || mediaIds.join() !== (comment?.mediaIds ?? []).join())) feedback.alert('放弃未发送的评论？', undefined, [{ text: '继续编辑', style: 'cancel' }, { text: '放弃', style: 'destructive', onPress: close }]);
@@ -152,36 +159,42 @@ function formatCommentTime(value: string) {
 }
 
 const styles = createThemedStyles(() => StyleSheet.create({
-  commentTrigger: { minHeight: 44, paddingHorizontal: 6, flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 16 },
+  commentTrigger: { minHeight: 30, paddingHorizontal: 4, flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 12 },
   commentTriggerPressed: { backgroundColor: colors.lineSoft, opacity: 0.72 },
-  commentTriggerText: { color: colors.inkFaint, fontSize: 10, fontWeight: '500', letterSpacing: 0.2 },
-  comments: { marginTop: 10, borderRadius: 4, backgroundColor: colors.paper, paddingHorizontal: 10 },
-  notch: { position: 'absolute', top: -5, left: 14, width: 10, height: 10, backgroundColor: colors.paper, transform: [{ rotate: '45deg' }] },
-  comment: { paddingVertical: 4, paddingHorizontal: 10, marginHorizontal: -10 },
-  firstComment: { paddingTop: 9, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
-  lastComment: { paddingBottom: 9, borderBottomLeftRadius: 4, borderBottomRightRadius: 4 },
-  commentPressed: { backgroundColor: 'rgba(128, 128, 128, 0.16)' },
-  body: { color: colors.ink, fontSize: 13, lineHeight: 21 },
+  commentTriggerText: { color: colors.inkFaint, fontSize: 12, fontWeight: '500' },
+  comments: { marginTop: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet, paddingHorizontal: 12 },
+  commentsMargin: { marginTop: 8, marginLeft: 2, borderWidth: 0, borderLeftWidth: 2, borderLeftColor: colors.lifeLine, borderRadius: 0, backgroundColor: 'transparent', paddingHorizontal: 0, paddingLeft: 12 },
+  comment: { paddingVertical: 5, paddingHorizontal: 10, marginHorizontal: -10 },
+  commentMargin: { paddingHorizontal: 0, marginHorizontal: 0, paddingVertical: 3 },
+  firstComment: { paddingTop: 9 },
+  lastComment: { paddingBottom: 9 },
+  commentPressed: { opacity: 0.68 },
+  body: { color: colors.inkSoft, fontSize: 13, lineHeight: 20 },
   author: { color: colors.lifeDeep, fontWeight: '600' },
-  time: { marginTop: 4, color: colors.inkFaint, fontSize: 10, lineHeight: 16 },
+  timeRow: { marginTop: 4, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  time: { color: colors.inkFaint, fontSize: 11, lineHeight: 16, ...TABULAR_NUMS },
+  editedBadge: { paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, backgroundColor: colors.sheetSubtle },
+  editedBadgeText: { color: colors.inkFaint, fontSize: 11 },
   images: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 5, marginBottom: 2 },
-  image: { width: 64, height: 64, borderRadius: 3 },
+  image: { width: 64, height: 64, borderRadius: 6 },
   singleImage: { width: 116, height: 88 },
-  imageCount: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, borderRadius: 3, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.overlay },
-  imageCountText: { color: colors.onLife, fontSize: 17, fontWeight: '600' },
-  allComments: { paddingTop: 8, paddingBottom: 13 },
-  allCommentsText: { color: colors.lifeDeep, fontSize: 12 },
-  composer: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, backgroundColor: colors.paper, paddingHorizontal: spacing.md, paddingTop: 6, paddingBottom: 10 },
+  imageCount: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, borderRadius: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.overlay },
+  imageCountText: { color: colors.onLife, fontSize: 17, fontWeight: '600', ...TABULAR_NUMS },
+  allComments: { paddingTop: 6, paddingBottom: 8 },
+  allCommentsText: { color: colors.life, fontSize: 12, fontWeight: '600' },
+  composer: { borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.sheet, paddingHorizontal: spacing.md, paddingTop: 6, paddingBottom: 10 },
   composerHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
-  composerTitle: { flex: 1, color: colors.inkSoft, fontSize: 11 },
+  composerTitleRow: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  composerAction: { color: colors.ink, fontSize: 13, fontWeight: '600' },
+  composerTarget: { flex: 1, color: colors.inkFaint, fontSize: 12, ...TABULAR_NUMS },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-  input: { flex: 1, minHeight: 42, maxHeight: 120, borderRadius: 5, backgroundColor: colors.sheet, paddingHorizontal: 10, paddingTop: 10, paddingBottom: 10, color: colors.ink, fontSize: 14, lineHeight: 22 },
+  input: { flex: 1, minHeight: 42, maxHeight: 120, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.paper, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 10, color: colors.ink, fontSize: 14, lineHeight: 21 },
   photoButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  send: { height: 44, marginBottom: 2, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 5, backgroundColor: colors.life },
+  send: { height: 42, marginBottom: 1, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 12, backgroundColor: colors.life },
   sendText: { color: colors.onLife, fontSize: 13, fontWeight: '600' },
   disabled: { opacity: 0.4 },
   selectedImages: { gap: 10, paddingTop: 6, paddingBottom: 10, paddingRight: 8 },
-  selectedImage: { width: 60, height: 60, borderRadius: 4 },
+  selectedImage: { width: 60, height: 60, borderRadius: 8 },
   removeImage: { position: 'absolute', top: -4, right: -4, width: 20, height: 20, borderRadius: 10, backgroundColor: colors.inkSoft, alignItems: 'center', justifyContent: 'center' },
 }));

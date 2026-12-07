@@ -8,7 +8,7 @@ import type { PersonEvent } from '@still-alive/types';
 import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import { useAppState } from '../../application/state/app-state';
 import { personDisplayName } from './person-profile';
-import { createThemedStyles } from '../../shared/theme/app-theme';
+import { createThemedStyles, floatingShadow, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { StyledName } from './styled-name';
 import { ToolPageHeader, ToolPageHeaderAction } from '../../shared/components/tool-page-header';
 import { feedback } from '../../shared/feedback';
@@ -36,9 +36,12 @@ export default function PersonEventDetailScreen() {
     <ToolPageHeader onBack={() => router.back()} right={<View collapsable={false} ref={moreButtonRef}><ToolPageHeaderAction accessibilityLabel="经历更多操作" onPress={openMore}><SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} size={21} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction></View>} title="经历详情" />
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.headerBlock}>
-        <Text style={styles.eyebrow}>经历{event.pinned ? ' · 已置顶' : ''}</Text>
+        <View style={styles.eyebrowRow}>
+          <Text style={styles.eyebrow}>经历</Text>
+          {event.pinned ? <View style={styles.pinnedBadge}><Text style={styles.pinnedBadgeText}>已置顶</Text></View> : null}
+        </View>
         <Text style={styles.title}>{event.title}</Text>
-        <View style={styles.metaRow}><Text style={styles.meta}>{event.timeText || '时间待补充'} · </Text><StyledName style={styles.metaName} value={personDisplayName(person)} variant={preferences.friendNameStyle} /></View>
+        <View style={styles.metaRow}><Text style={styles.meta}>{event.timeText || '时间待补充'}</Text><View style={styles.metaDivider} /><StyledName style={styles.metaName} value={personDisplayName(person)} variant={preferences.friendNameStyle} /></View>
       </View>
       <View style={styles.divider} />
       {event.description ? <Text style={styles.body}>{event.description}</Text> : <Text style={styles.emptyText}>还没有补充细节，可以从右上角“更多操作”进入编辑。</Text>}
@@ -53,8 +56,14 @@ function MoreMenuItem({ destructive = false, icon, label, onPress }: { destructi
 }
 
 const styles = createThemedStyles(() => ({
-  safeArea: { flex: 1, backgroundColor: colors.paper }, content: { padding: spacing.lg, paddingBottom: spacing.xxl }, metaRow: { marginTop: spacing.md, flexDirection: 'row', alignItems: 'center' },
+  safeArea: { flex: 1, backgroundColor: colors.paper }, content: { padding: spacing.lg, paddingBottom: spacing.xxl }, metaRow: { marginTop: spacing.md, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  metaDivider: { width: StyleSheet.hairlineWidth, height: 11, backgroundColor: colors.line },
   metaName: { flexShrink: 1, fontSize: 11 },
-  headerBlock: { paddingVertical: spacing.lg }, eyebrow: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9, letterSpacing: 1.1 }, title: { marginTop: spacing.sm, color: colors.ink, fontFamily: typography.display, fontSize: 25, lineHeight: 33 }, meta: { marginTop: spacing.md, color: colors.inkFaint, fontSize: 11 }, divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }, body: { marginTop: spacing.lg, color: colors.ink, fontSize: 15, lineHeight: 27 }, emptyText: { marginTop: spacing.lg, color: colors.inkFaint, fontSize: 12, lineHeight: 20 }, participantBlock: { marginTop: spacing.xl, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }, sectionLabel: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9, letterSpacing: 1.1 }, participantText: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 12, lineHeight: 20 },
-  menuBackdrop: { position: 'absolute', inset: 0 }, moreMenu: { position: 'absolute', minWidth: 170, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, borderRadius: 6, backgroundColor: colors.sheet, shadowColor: '#000', shadowOpacity: 0.16, shadowRadius: 12, shadowOffset: { width: 0, height: 5 }, elevation: 8 }, menuItem: { minHeight: 46, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }, menuItemText: { color: colors.ink, fontSize: 11, fontWeight: '700' }, menuItemDanger: { color: colors.danger }, pressed: { opacity: 0.62 }, missing: { marginTop: spacing.xxl, padding: spacing.lg, color: colors.inkSoft, fontFamily: typography.display, fontSize: 17 },
+  headerBlock: { paddingVertical: spacing.lg },
+  eyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  eyebrow: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1.1 },
+  pinnedBadge: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: 4, backgroundColor: colors.lifeLight },
+  pinnedBadgeText: { color: colors.life, fontSize: 11, fontWeight: '600' },
+  title: { marginTop: spacing.sm, color: colors.ink, fontFamily: typography.display, fontSize: 25, lineHeight: 33 }, meta: { color: colors.inkFaint, fontSize: 11, ...TABULAR_NUMS }, divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }, body: { marginTop: spacing.lg, color: colors.ink, fontSize: 15, lineHeight: 27 }, emptyText: { marginTop: spacing.lg, color: colors.inkFaint, fontSize: 12, lineHeight: 20 }, participantBlock: { marginTop: spacing.xl, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }, sectionLabel: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1.1 }, participantText: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 12, lineHeight: 20 },
+  menuBackdrop: { position: 'absolute', inset: 0 }, moreMenu: { position: 'absolute', minWidth: 170, overflow: 'hidden', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet, ...floatingShadow() }, menuItem: { minHeight: 46, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }, menuItemText: { color: colors.ink, fontSize: 11, fontWeight: '700' }, menuItemDanger: { color: colors.danger }, pressed: { opacity: 0.62 }, missing: { marginTop: spacing.xxl, padding: spacing.lg, color: colors.inkSoft, fontFamily: typography.display, fontSize: 17 },
 }));

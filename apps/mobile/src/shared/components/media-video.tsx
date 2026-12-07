@@ -3,6 +3,7 @@ import { Animated, Easing, PanResponder, Pressable, StyleSheet, Text, View, type
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { SymbolView } from 'expo-symbols';
 import { colors } from '@still-alive/tokens';
+import { createThemedStyles, TABULAR_NUMS } from '../theme/app-theme';
 
 export function MediaVideo({ active = true, style, uri }: { active?: boolean; style?: StyleProp<ViewStyle>; uri: string }) {
   const controlsHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -149,19 +150,19 @@ function formatTime(value: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles(() => StyleSheet.create({
   container: { overflow: 'hidden', backgroundColor: colors.codeBackground },
   video: StyleSheet.absoluteFill,
   surfaceTap: StyleSheet.absoluteFill,
   controls: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   playButton: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', paddingLeft: 2, borderRadius: 23, backgroundColor: 'rgba(12, 16, 14, 0.76)' },
   pressed: { transform: [{ scale: 0.92 }], opacity: 0.82 },
-  bottomBar: { position: 'absolute', right: 10, bottom: 10, left: 10, minHeight: 34, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 7, borderRadius: 6, backgroundColor: 'rgba(12, 16, 14, 0.72)' },
+  bottomBar: { position: 'absolute', right: 10, bottom: 10, left: 10, minHeight: 34, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 7, borderRadius: 8, backgroundColor: 'rgba(12, 16, 14, 0.72)' },
   controlPlayButton: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center' },
   controlPressed: { transform: [{ scale: 0.84 }], opacity: 0.7 },
-  time: { minWidth: 27, color: 'rgba(255,255,255,0.86)', fontFamily: 'monospace', fontSize: 9, textAlign: 'center' },
+  time: { minWidth: 27, color: 'rgba(255,255,255,0.86)', fontFamily: 'monospace', fontSize: 11, textAlign: 'center', ...TABULAR_NUMS },
   rail: { height: 22, minWidth: 44, flex: 1, justifyContent: 'center' },
   railTrack: { position: 'absolute', right: 0, left: 0, height: 2, borderRadius: 1, backgroundColor: 'rgba(255,255,255,0.3)' },
   railFill: { height: 2, borderRadius: 1, backgroundColor: 'rgba(255,255,255,0.86)' },
   railThumb: { position: 'absolute', top: -4, right: -5, width: 10, height: 10, borderWidth: 2, borderColor: 'rgba(255,255,255,0.96)', borderRadius: 5, backgroundColor: 'rgba(12,16,14,0.9)' },
-});
+}));

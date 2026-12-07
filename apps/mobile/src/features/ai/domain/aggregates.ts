@@ -165,7 +165,7 @@ function buildTagAggregates(input: KnowledgeDataInput): AggregateDraft[] {
   return [...groups.entries()].map(([key, entry]) => ({
     kind: 'tag' as const,
     scopeKey: key,
-    title: `标签 · ${key}`,
+    title: `标签「${key}」`,
     lines: [`# 标签：${key}`, `- 人物 ${entry.people.length} 人：${entry.people.map((person) => person.name).join('、')}`],
     stats: { people: entry.people.length },
     sourceRefs: entry.people.map((person) => ({ kind: 'person', id: person.id })),

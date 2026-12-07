@@ -8,7 +8,7 @@ import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import { useAppState } from '../../application/state/app-state';
 import { pickLocalAsset } from '../../infrastructure/files/local-assets';
 import { useMusicPlayer } from './music-player-state';
-import { createThemedStyles } from '../../shared/theme/app-theme';
+import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { ToolPageHeader, ToolPageHeaderAction } from '../../shared/components/tool-page-header';
 import { orderMusicTracksByCollectionEntries } from './music-library';
 import { MusicCover } from './music-cover';
@@ -90,7 +90,7 @@ export default function PersonMusicScreen() {
       <DraggableBottomSheet backdropStyle={styles.backdrop} onClose={() => setPickerVisible(false)} open={pickerVisible} sheetStyle={styles.sheet}>
             <Text style={styles.sheetTitle}>添加喜欢的音乐</Text>
             <Pressable disabled={importing} onPress={() => void importMusic()} style={({ pressed }) => [styles.importButton, importing && styles.disabled, pressed && styles.pressed]}><SymbolView name={{ android: 'upload_file', ios: 'square.and.arrow.down', web: 'upload_file' }} size={18} tintColor={colors.life} type="hierarchical" /><Text style={styles.importText}>{importing ? '正在导入' : '导入新音乐'}</Text></Pressable>
-            <ScrollView style={styles.musicList}>{availableTracks.map((track) => <Pressable key={track.id} accessibilityRole="button" onPress={() => void addExistingMusic(track.id)} style={({ pressed }) => [styles.musicChoice, pressed && styles.pressed]}><MusicCover media={media.find((item) => item.id === track.coverMediaId)} size={46} style={styles.musicChoiceCover} /><View style={styles.musicChoiceCopy}><View style={styles.trackTitleRow}><Text numberOfLines={1} style={styles.trackTitle}>{track.title}</Text><MusicQualityBadge quality={track.quality} /></View><View style={styles.trackMetaRow}><Text numberOfLines={1} style={styles.trackMeta}>{track.artist || '未知艺术家'}{track.album ? ` / ${track.album}` : ''}</Text><MusicPlayCount count={track.playCount} /></View></View><View style={styles.musicChoiceAction}><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={18} tintColor={colors.life} type="hierarchical" /></View></Pressable>)}{availableTracks.length === 0 ? <Text style={styles.musicEmpty}>音乐盒中没有可添加的其他音乐</Text> : null}</ScrollView>
+            <ScrollView nestedScrollEnabled showsVerticalScrollIndicator={false} style={styles.musicList}>{availableTracks.map((track) => <Pressable key={track.id} accessibilityRole="button" onPress={() => void addExistingMusic(track.id)} style={({ pressed }) => [styles.musicChoice, pressed && styles.pressed]}><MusicCover media={media.find((item) => item.id === track.coverMediaId)} size={46} style={styles.musicChoiceCover} /><View style={styles.musicChoiceCopy}><View style={styles.trackTitleRow}><Text numberOfLines={1} style={styles.trackTitle}>{track.title}</Text><MusicQualityBadge quality={track.quality} /></View><View style={styles.trackMetaRow}><Text numberOfLines={1} style={styles.trackMeta}>{track.artist || '未知艺术家'}{track.album ? ` / ${track.album}` : ''}</Text><MusicPlayCount count={track.playCount} /></View></View><View style={styles.musicChoiceAction}><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={18} tintColor={colors.life} type="hierarchical" /></View></Pressable>)}{availableTracks.length === 0 ? <Text style={styles.musicEmpty}>音乐盒中没有可添加的其他音乐</Text> : null}</ScrollView>
       </DraggableBottomSheet>
     </SafeAreaView>
   );
@@ -100,10 +100,10 @@ const styles = createThemedStyles(() => ({
   safeArea: { flex: 1, backgroundColor: colors.paper },
   container: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl },
   summary: { paddingVertical: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
-  summaryText: { color: colors.inkFaint, fontSize: 10 },
+  summaryText: { color: colors.inkFaint, fontSize: 11, ...TABULAR_NUMS },
   trackRow: { minHeight: 66, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
   trackMain: { flex: 1, minWidth: 0, minHeight: 66, flexDirection: 'row', alignItems: 'center' },
-  trackCover: { borderRadius: 6 },
+  trackCover: { borderRadius: 8 },
   trackCopy: { flex: 1, minWidth: 0, marginLeft: spacing.sm },
   trackTitle: { color: colors.ink, fontSize: 14, fontWeight: '600' },
   trackTitleRow: { minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
@@ -114,16 +114,16 @@ const styles = createThemedStyles(() => ({
   empty: { marginTop: spacing.xl, paddingVertical: spacing.xxl, alignItems: 'center' },
   emptyCover: { marginBottom: spacing.sm, borderRadius: 48 },
   emptyTitle: { marginTop: spacing.lg, color: colors.ink, fontFamily: typography.display, fontSize: 17 },
-  emptyAction: { marginTop: spacing.lg, color: colors.life, fontSize: 11, fontWeight: '700' },
+  emptyAction: { marginTop: spacing.lg, color: colors.life, fontSize: 12, fontWeight: '700' },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.backdropStrong },
   sheet: { maxHeight: '72%', padding: spacing.lg, paddingBottom: spacing.xxl, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, backgroundColor: colors.sheet },
   handle: { width: 36, height: 4, marginBottom: spacing.lg, alignSelf: 'center', borderRadius: 2, backgroundColor: colors.line },
   sheetTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 18 },
-  importButton: { minHeight: 52, marginTop: spacing.md, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: 6, backgroundColor: colors.lifeLight },
-  importText: { color: colors.life, fontSize: 11, fontWeight: '700' },
-  musicList: { marginTop: spacing.sm },
+  importButton: { minHeight: 50, marginTop: spacing.md, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 12, backgroundColor: colors.lifeLight },
+  importText: { color: colors.life, fontSize: 12, fontWeight: '700' },
+  musicList: { minHeight: 0, flexGrow: 0, flexShrink: 1, marginTop: spacing.sm },
   musicChoice: { minHeight: 70, paddingRight: spacing.md, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
-  musicChoiceCover: { borderRadius: 6 },
+  musicChoiceCover: { borderRadius: 8 },
   musicChoiceCopy: { flex: 1, minWidth: 0, marginLeft: spacing.md },
   musicChoiceAction: { width: 44, height: 52, alignItems: 'center', justifyContent: 'center' },
   musicEmpty: { paddingVertical: spacing.xl, color: colors.inkFaint, fontSize: 10, textAlign: 'center' },

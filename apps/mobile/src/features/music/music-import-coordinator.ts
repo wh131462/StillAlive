@@ -61,7 +61,7 @@ export function reportMusicImportFailures(failures: MusicImportFailure[], contex
   const singleFailure = failures.length === 1 ? musicImportFailureMessage(failures[0].cause, failures[0].sourceName ?? null) : null;
   return {
     title: singleFailure?.title ?? (importedCount > 0 ? '音乐导入完成，部分失败' : '音乐导入失败'),
-    message: `${prefix}以下 ${failures.length} 个文件导入失败：\n${names.map((name) => `· ${name}`).join('\n')}${singleFailure ? `\n\n${singleFailure.message}` : ''}`,
+    message: `${prefix}以下 ${failures.length} 个文件导入失败：\n${names.map((name, index) => `${index + 1}. ${name}`).join('\n')}${singleFailure ? `\n\n${singleFailure.message}` : ''}`,
   };
 }
 

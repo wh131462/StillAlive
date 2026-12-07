@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { RelativePathString } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Animated, LayoutAnimation, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
+import type { ComponentProps } from 'react';
 import * as Clipboard from 'expo-clipboard';
 import { colors, spacing, typography } from '@still-alive/tokens';
 import { useAi } from '../../application/ai/ai-provider';
@@ -27,13 +28,76 @@ import { ToolPageHeader, ToolPageHeaderAction } from '../../shared/components/to
 import { AppKeyboardAvoidingView } from '../../shared/components/app-keyboard-avoiding-view';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
 import { feedback } from '../../shared/feedback';
-import { createThemedStyles, editorTheme } from '../../shared/theme/app-theme';
+import { createThemedStyles, editorTheme, floatingShadow, PRESS_BUTTON, PRESS_ROW, TABULAR_NUMS } from '../../shared/theme/app-theme';
 
 const SUGGESTIONS = ['我最常和谁见面？', '今年花了多少？', '我最近在听什么？', '下个月谁过生日？'];
 
 interface FailureState {
   question: string;
   text: string;
+}
+
+interface ExecutedReceipt {
+  rawMatch: string;
+  status: 'executed' | 'reverted';
+  title: string;
+  fields: Record<string, string>;
+}
+
+const EXECUTED_RECEIPT_PATTERN = /(?:^|\n+)（(已执行|已撤销) · ([^：\n]+)：([^\n）]+)）/gu;
+const IGNORED_ACTION_PATTERN = /(?:^|\n+)（已忽略这个操作）/gu;
+
+function extractExecutedReceipts(text: string): { bodyText: string; receipts: ExecutedReceipt[]; dismissed: boolean } {
+  const receipts: ExecutedReceipt[] = [];
+  let dismissed = false;
+  let bodyText = text.replace(EXECUTED_RECEIPT_PATTERN, (rawMatch, stateText: string, title: string, summary: string) => {
+    const fields: Record<string, string> = {};
+    for (const part of summary.split('，')) {
+      const trimmed = part.trim();
+      if (!trimmed) continue;
+      const spaceIndex = trimmed.indexOf(' ');
+      if (spaceIndex > 0) fields[trimmed.slice(0, spaceIndex)] = trimmed.slice(spaceIndex + 1).trim();
+    }
+    receipts.push({
+      rawMatch,
+      status: stateText === '已撤销' ? 'reverted' : 'executed',
+      title: title.trim(),
+      fields,
+    });
+    return '';
+  });
+  bodyText = bodyText.replace(IGNORED_ACTION_PATTERN, () => {
+    dismissed = true;
+    return '';
+  });
+  return { bodyText: bodyText.replace(/\n{3,}/gu, '\n\n').trim(), receipts, dismissed };
+}
+
+function ledgerCategoryIcon(category: string): ComponentProps<typeof SymbolView>['name'] {
+  if (category === '餐饮') return { android: 'restaurant', ios: 'fork.knife', web: 'restaurant' };
+  if (category === '交通') return { android: 'directions_car', ios: 'car.fill', web: 'directions_car' };
+  if (category === '购物') return { android: 'shopping_bag', ios: 'bag.fill', web: 'shopping_bag' };
+  if (category === '居住') return { android: 'home', ios: 'house.fill', web: 'home' };
+  if (category === '娱乐') return { android: 'sports_esports', ios: 'gamecontroller.fill', web: 'sports_esports' };
+  if (category === '医疗') return { android: 'medical_services', ios: 'cross.case.fill', web: 'medical_services' };
+  if (category === '教育') return { android: 'school', ios: 'book.fill', web: 'school' };
+  return { android: 'receipt_long', ios: 'doc.text.fill', web: 'receipt_long' };
+}
+
+function receiptToolIcon(title: string): ComponentProps<typeof SymbolView>['name'] {
+  if (title.includes('记录')) return { android: 'edit_note', ios: 'square.and.pencil', web: 'edit_note' };
+  if (title.includes('人物')) return { android: 'person_add', ios: 'person.badge.plus', web: 'person_add' };
+  if (title.includes('记住')) return { android: 'bookmark', ios: 'bookmark.fill', web: 'bookmark' };
+  return { android: 'location_on', ios: 'mappin.and.ellipse', web: 'location_on' };
+}
+
+function stripMarkdownPreview(markdown: string): string {
+  return markdown
+    .replace(/!\[[^\]]*\]\([^)]+\)/gu, '')
+    .replace(/\[([^\]]+)\]\([^)]+\)/gu, '$1')
+    .replace(/[#>*_`~]/gu, '')
+    .replace(/\s+/gu, ' ')
+    .trim();
 }
 
 function toSource(hit: KnowledgeHit): AiConversationSource {
@@ -101,23 +165,30 @@ function dayBucket(iso: string, now = Date.now()): string {
 
 export default function AiChatScreen() {
   const router = useRouter();
+  const { height: windowHeight } = useWindowDimensions();
   const params = useLocalSearchParams<{ ask?: string; postId?: string; auto?: string }>();
   const ai = useAi();
   const chat = useChatHistory();
   const knowledge = useKnowledge();
-  const { checkInToday, createLedgerTransaction, createPerson, people, posts, savePost, today, todayCheckIn } = useAppState();
+  const { checkInToday, createLedgerTransaction, createPerson, deleteLedgerTransaction, ledgerTransactions, people, posts, savePost, today, todayCheckIn } = useAppState();
   const scrollRef = useRef<ScrollView>(null);
+  const autoFollowRef = useRef(true);
+  const scrollMetricsRef = useRef({ contentHeight: 0, viewportHeight: 0, offsetY: 0 });
   const abortRef = useRef<AbortController | null>(null);
   const autoStartedRef = useRef(false);
   const extractingMemoryRef = useRef(false);
+  const executedLedgerIdsRef = useRef<Map<string, string>>(new Map());
   const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
+  const [showScrollToBottom, setShowScrollToBottom] = useState(false);
   const [failure, setFailure] = useState<FailureState | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [effortOpen, setEffortOpen] = useState(false);
   const [effortOverride, setEffortOverride] = useState<AiReasoningEffort | null>(null);
   const [pendingMemoryBatch, setPendingMemoryBatch] = useState<number | null>(null);
   const [actionState, setActionState] = useState<Record<string, { status: 'running' | 'error'; error?: string }>>({});
+  const [expandedSources, setExpandedSources] = useState<Record<string, boolean>>({});
+  const [citationPreview, setCitationPreview] = useState<{ citationId: string; source: AiConversationSource | null } | null>(null);
   const ensureIndexed = knowledge.ensureIndexed;
   const effortProvider = ai.defaultProvider;
   const supportsReasoningEffort = Boolean(ai.enabled && effortProvider && effortProvider.kind !== 'anthropic');
@@ -146,6 +217,19 @@ export default function AiChatScreen() {
 
   const scrollToEnd = useCallback(() => {
     requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
+  }, []);
+
+  const updateScrollTracking = useCallback((next: Partial<{ contentHeight: number; viewportHeight: number; offsetY: number }>) => {
+    const metrics = { ...scrollMetricsRef.current, ...next };
+    scrollMetricsRef.current = metrics;
+    if (metrics.viewportHeight <= 0 || metrics.contentHeight <= metrics.viewportHeight) {
+      autoFollowRef.current = true;
+      setShowScrollToBottom(false);
+      return;
+    }
+    const distanceFromBottom = metrics.contentHeight - (metrics.offsetY + metrics.viewportHeight);
+    autoFollowRef.current = distanceFromBottom <= 80;
+    setShowScrollToBottom(distanceFromBottom > 140);
   }, []);
 
   /** 把装不下的旧对话压成摘要存回会话；失败就返回 null，让本次请求按未压缩的历史继续。 */
@@ -202,6 +286,8 @@ export default function AiChatScreen() {
       return;
     }
     const reuseConversation = !options?.fresh && Boolean(chat.activeConversation);
+    autoFollowRef.current = true;
+    setShowScrollToBottom(false);
     setFailure(null);
     setInput('');
     setThinking(true);
@@ -250,6 +336,8 @@ export default function AiChatScreen() {
     if (thinking || !ai.enabled || !question) return;
     const index = chat.messages.findIndex((item) => item.id === message.id);
     const before = chat.messages.slice(0, index < 0 ? 0 : index);
+    autoFollowRef.current = true;
+    setShowScrollToBottom(false);
     setFailure(null);
     setThinking(true);
     setPendingMemoryBatch(null);
@@ -299,6 +387,8 @@ export default function AiChatScreen() {
   const startNewConversation = () => {
     if (thinking) stop();
     void chat.open(null).catch(() => undefined);
+    autoFollowRef.current = true;
+    setShowScrollToBottom(false);
     setEffortOverride(null);
     setFailure(null);
     setPendingMemoryBatch(null);
@@ -309,6 +399,88 @@ export default function AiChatScreen() {
     if (source.route.startsWith('/')) router.push(source.route as RelativePathString);
     else feedback.alert('这条来源暂不支持跳转', '可以在对应页面里查看。');
   };
+
+  const openCitationPreview = useCallback((message: AiChatMessage, citationId: string) => {
+    const matched = message.sources.find((item) => item.citationId === citationId) ?? null;
+    if (!matched && /^C\d+$/u.test(citationId)) {
+      router.push('/ai-memory' as RelativePathString);
+      return;
+    }
+    setCitationPreview({ citationId, source: matched });
+  }, [router]);
+
+  const toggleSourcesExpanded = useCallback((messageId: string) => {
+    LayoutAnimation.configureNext({
+      duration: 200,
+      create: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity },
+      update: { type: LayoutAnimation.Types.easeInEaseOut },
+      delete: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity },
+    });
+    setExpandedSources((current) => ({ ...current, [messageId]: !current[messageId] }));
+  }, []);
+
+  const findLedgerTransactionForReceipt = useCallback((messageId: string, receipt: ExecutedReceipt): LedgerTransaction | null => {
+    const trackedId = executedLedgerIdsRef.current.get(messageId);
+    if (trackedId) {
+      const tracked = ledgerTransactions.find((item) => item.id === trackedId);
+      if (tracked) return tracked;
+    }
+    const targetType = receipt.fields['类型'] === '收入' ? 'income' : 'expense';
+    const rawAmount = receipt.fields['金额']?.replace(/^¥/, '') ?? '';
+    const parsedAmount = Number(rawAmount);
+    const amountCents = Number.isFinite(parsedAmount) ? Math.round(parsedAmount * 100) : null;
+    const category = receipt.fields['分类'] ?? '';
+    const dayKey = receipt.fields['日期'] ?? '';
+    const note = receipt.fields['备注'] ?? null;
+    const matches = ledgerTransactions.filter((item) => (
+      item.type === targetType
+      && (amountCents === null || item.amountCents === amountCents)
+      && (!category || item.category === category)
+      && (!dayKey || item.dayKey === dayKey)
+      && (note ? item.note === note : true)
+    ));
+    return matches.sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0] ?? null;
+  }, [ledgerTransactions]);
+
+  const editReceiptTransaction = useCallback((message: AiChatMessage, receipt: ExecutedReceipt) => {
+    const transaction = findLedgerTransactionForReceipt(message.id, receipt);
+    if (!transaction) {
+      feedback.notice('未找到对应账单，可能已被删除');
+      return;
+    }
+    router.push({ pathname: '/ledger', params: { editId: transaction.id } } as never);
+  }, [findLedgerTransactionForReceipt, router]);
+
+  const revertReceiptTransaction = useCallback((message: AiChatMessage, receipt: ExecutedReceipt) => {
+    const transaction = findLedgerTransactionForReceipt(message.id, receipt);
+    if (!transaction) {
+      feedback.notice('未找到对应账单，可能已被删除');
+      return;
+    }
+    feedback.alert('撤销这笔账单？', '将从账本中删除这条记录。', [
+      { text: '取消', style: 'cancel' },
+      {
+        text: '撤销',
+        style: 'destructive',
+        onPress: () => {
+          void deleteLedgerTransaction(transaction.id).then(async () => {
+            executedLedgerIdsRef.current.delete(message.id);
+            LayoutAnimation.configureNext({
+              duration: 200,
+              create: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity },
+              update: { type: LayoutAnimation.Types.easeInEaseOut },
+              delete: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity },
+            });
+            const nextText = message.text.replace(receipt.rawMatch, receipt.rawMatch.replace('（已执行 · ', '（已撤销 · '));
+            await chat.update({ ...message, text: nextText });
+            feedback.notice('已撤销这笔账单');
+          }).catch((cause: unknown) => {
+            feedback.alert('撤销失败', cause instanceof Error ? cause.message : '请稍后重试。');
+          });
+        },
+      },
+    ]);
+  }, [chat, deleteLedgerTransaction, findLedgerTransactionForReceipt]);
 
   const renameConversation = (conversationId: string, currentTitle: string) => {
     feedback.prompt('重命名对话', undefined, (value) => {
@@ -368,6 +540,7 @@ export default function AiChatScreen() {
           updatedAt: now,
         };
         await createLedgerTransaction(transaction);
+        executedLedgerIdsRef.current.set(message.id, transaction.id);
       } else if (action.tool === 'post.create') {
         await savePost(action.body, personIdsForNames(action.personNames), action.dayKey, action.locationName);
       } else if (action.tool === 'person.create') {
@@ -402,6 +575,23 @@ export default function AiChatScreen() {
 
   const lastMessage = chat.messages[chat.messages.length - 1];
   const showEmpty = !chat.messages.length && !thinking && !failure;
+  const emptyTopOffset = Math.min(104, Math.max(36, Math.round(windowHeight * 0.12)));
+  const recentConversations = chat.conversations.slice(0, 2);
+  const citationSnippet = useMemo(() => {
+    if (!citationPreview?.source?.route) return null;
+    const route = citationPreview.source.route;
+    if (route.startsWith('/post/')) {
+      const targetPostId = route.slice('/post/'.length);
+      const targetPost = posts.find((item) => item.id === targetPostId);
+      if (targetPost) return stripMarkdownPreview(targetPost.bodyMarkdown).slice(0, 260) || null;
+    }
+    if (route.startsWith('/person/')) {
+      const targetPersonId = route.slice('/person/'.length);
+      const targetPerson = people.find((item) => item.id === targetPersonId);
+      if (targetPerson) return [targetPerson.relationToMe, targetPerson.impression, targetPerson.bio].filter(Boolean).join('\n') || null;
+    }
+    return null;
+  }, [citationPreview, people, posts]);
 
   return <SafeAreaView style={styles.safeArea}>
     <ToolPageHeader
@@ -416,55 +606,124 @@ export default function AiChatScreen() {
       {!ai.enabled ? <View style={styles.noticeCard}><Text style={styles.noticeText}>AI 功能未启用，启用后可以就本机记录提问。</Text><Pressable accessibilityRole="button" onPress={() => router.push('/ai-settings' as RelativePathString)} style={styles.noticeButton}><Text style={styles.noticeButtonText}>去设置</Text></Pressable></View> : null}
       {knowledge.indexing ? <View style={styles.indexBanner}><ActivityIndicator color={colors.inkFaint} size="small" /><Text style={styles.indexBannerText}>正在整理本机记录…</Text></View> : null}
 
-      <ScrollView contentContainerStyle={styles.content} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" onContentSizeChange={scrollToEnd} ref={scrollRef}>
-        {showEmpty ? <View style={styles.empty}>
+      <View style={styles.scrollWrap}>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+          onContentSizeChange={(_w, contentHeight) => {
+            updateScrollTracking({ contentHeight });
+            if (autoFollowRef.current) scrollToEnd();
+          }}
+          onLayout={(event) => updateScrollTracking({ viewportHeight: event.nativeEvent.layout.height })}
+          onScroll={(event) => updateScrollTracking({
+            contentHeight: event.nativeEvent.contentSize.height,
+            offsetY: event.nativeEvent.contentOffset.y,
+            viewportHeight: event.nativeEvent.layoutMeasurement.height,
+          })}
+          ref={scrollRef}
+          scrollEventThrottle={32}
+        >
+        {showEmpty ? <View style={[styles.empty, { paddingTop: emptyTopOffset }]}>
           <Text style={styles.emptyTitle}>问记录里的任何事</Text>
           <Text style={styles.emptyText}>回答只依据本机记录与记忆，没有相关内容时会直接说没有。</Text>
-          <View style={styles.chips}>{SUGGESTIONS.map((suggestion) => <Pressable accessibilityRole="button" disabled={!ai.enabled} key={suggestion} onPress={() => void send(suggestion)} style={({ pressed }) => [styles.chip, !ai.enabled && styles.disabled, pressed && styles.pressed]}><Text style={styles.chipText}>{suggestion}</Text></Pressable>)}</View>
-          {chat.conversations.length ? <Pressable accessibilityRole="button" onPress={() => setHistoryOpen(true)} style={({ pressed }) => [styles.emptyHistory, pressed && styles.pressed]}><Text style={styles.emptyHistoryText}>历史对话</Text><SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} size={14} tintColor={colors.inkFaint} type="hierarchical" /></Pressable> : null}
+          <View style={styles.chips}>
+            {SUGGESTIONS.map((suggestion) => (
+              <Pressable accessibilityRole="button" disabled={!ai.enabled} key={suggestion} onPress={() => void send(suggestion)} style={({ pressed }) => [styles.chip, !ai.enabled && styles.disabled, pressed && styles.pressed]}>
+                <Text style={styles.chipText}>{suggestion}</Text>
+              </Pressable>
+            ))}
+          </View>
+          {recentConversations.length ? (
+            <View style={styles.recentSection}>
+              {recentConversations.map((conversation, index) => (
+                <Pressable
+                  accessibilityRole="button"
+                  key={conversation.id}
+                  onPress={() => { autoFollowRef.current = true; setShowScrollToBottom(false); setFailure(null); void chat.open(conversation.id).catch(() => undefined); }}
+                  style={({ pressed }) => [styles.recentRow, index === recentConversations.length - 1 && styles.recentRowLast, pressed && styles.rowPressed]}
+                >
+                  <SymbolView name={{ android: 'history', ios: 'clock', web: 'history' }} size={13} tintColor={colors.inkFaint} type="hierarchical" />
+                  <Text numberOfLines={1} style={styles.recentTitle}>{conversation.title}</Text>
+                  <Text style={styles.recentTime}>{formatRelativeTime(conversation.updatedAt)}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
         </View> : null}
 
         {chat.messages.map((message) => message.role === 'user'
           ? <View key={message.id} style={styles.userRow}><View style={styles.bubble}><Text selectable style={styles.userText}>{message.text}</Text></View></View>
           : (() => {
             const parsed = parseActionProposals(message.text);
-            const cited = citedSourceIds(parsed.visibleText);
+            const receiptParsed = extractExecutedReceipts(parsed.visibleText);
+            const cited = citedSourceIds(receiptParsed.bodyText);
             const visibleSources = cited.size ? message.sources.filter((source) => cited.has(source.citationId)) : message.sources.slice(0, 8);
+            const sourcesExpanded = Boolean(expandedSources[message.id]);
             const canRegenerate = lastMessage?.id === message.id && lastMessage.role === 'assistant' && !thinking;
             return <View key={message.id} style={styles.answerBlock}>
-            {parsed.visibleText.trim()
-              ? <View pointerEvents="none" style={styles.answerMarkdown}><MarkdownView citations={message.sources.map((source) => source.citationId)} dom={{ containerStyle: styles.answerMarkdown, matchContents: true, scrollEnabled: false, style: styles.answerMarkdown }} markdown={parsed.visibleText} media={[]} theme={editorTheme()} variant="chat" /></View>
+            {receiptParsed.bodyText.trim()
+              ? <View style={styles.answerMarkdown}><MarkdownView citations={message.sources.map((source) => source.citationId)} dom={{ containerStyle: styles.answerMarkdown, matchContents: true, scrollEnabled: false, style: styles.answerMarkdown }} markdown={receiptParsed.bodyText} media={[]} onCitationPress={(citationId) => openCitationPreview(message, citationId)} theme={editorTheme()} variant="chat" /></View>
               : null}
+            {receiptParsed.receipts.map((receipt, index) => (
+              <ExecutedReceiptCard
+                key={`${message.id}_receipt_${index}`}
+                onEdit={() => editReceiptTransaction(message, receipt)}
+                onUndo={() => revertReceiptTransaction(message, receipt)}
+                receipt={receipt}
+              />
+            ))}
+            {receiptParsed.dismissed ? <Text style={styles.dismissedNote}>已忽略操作</Text> : null}
             {parsed.proposals.map((proposal, index) => {
               const prepared = prepareAction(proposal, { today });
               const key = `${message.id}:${index}`;
               return <AiActionCard actionState={actionState[key]} key={key} onDismiss={() => void dismissAppAction(message)} onRun={() => void executeAppAction(message, prepared, key)} prepared={prepared} />;
             })}
-            {visibleSources.length ? <View style={styles.sources}>
-              {visibleSources.map((source, index) => {
-                const content = <>
-                  <View style={styles.sourceBadge}><Text style={styles.sourceBadgeText}>{source.citationId}</Text></View>
-                  <View style={styles.sourceCopy}>
-                    <Text numberOfLines={1} style={styles.sourceTitle}>{source.title}</Text>
-                    <Text numberOfLines={1} style={styles.sourceMeta}>{source.origin === 'people' || (!source.origin && source.route.startsWith('/person/')) ? '人物资料' : '我的信息'}{[source.dayKey?.replaceAll('-', '.'), source.personNames.join('、')].filter(Boolean).length ? ` · ${[source.dayKey?.replaceAll('-', '.'), source.personNames.join('、')].filter(Boolean).join(' · ')}` : ''}</Text>
+            {visibleSources.length ? (
+              <View style={styles.sourcesSection}>
+                <Pressable accessibilityRole="button" accessibilityState={{ expanded: sourcesExpanded }} onPress={() => toggleSourcesExpanded(message.id)} style={({ pressed }) => [styles.sourcesCapsule, pressed && styles.pressed]}>
+                  <SymbolView name={{ android: 'description', ios: 'doc.text', web: 'description' }} size={14} tintColor={colors.inkSoft} type="hierarchical" />
+                  <Text style={styles.sourcesCapsuleText}>引用了 {visibleSources.length} 条记录</Text>
+                  <View style={styles.sourcesCapsuleRight}>
+                    {message.inputTokens ? <Text style={styles.sourcesCapsuleTokens}>{formatTokens(message.inputTokens)} token</Text> : null}
+                    <SymbolView name={{ android: sourcesExpanded ? 'expand_less' : 'expand_more', ios: sourcesExpanded ? 'chevron.up' : 'chevron.down', web: sourcesExpanded ? 'expand_less' : 'expand_more' }} size={15} tintColor={colors.inkFaint} type="hierarchical" />
                   </View>
-                </>;
-                const key = `${message.id}_${source.route}_${index}`;
-                return source.route
-                  ? <Pressable accessibilityRole="button" key={key} onPress={() => openSource(source)} style={({ pressed }) => [styles.sourceRow, pressed && styles.pressed]}>{content}</Pressable>
-                  : <View key={key} style={styles.sourceRow}>{content}</View>;
-              })}
-            </View> : null}
+                </Pressable>
+                {sourcesExpanded ? (
+                  <View style={styles.sources}>
+                    {visibleSources.map((source, index) => {
+                      const isPeopleOrigin = source.origin === 'people' || (!source.origin && source.route.startsWith('/person/'));
+                      const content = <>
+                        <View style={styles.sourceBadge}><Text style={styles.sourceBadgeText}>{source.citationId}</Text></View>
+                        <View style={styles.sourceCopy}>
+                          <Text numberOfLines={1} style={styles.sourceTitle}>{source.title}</Text>
+                          <View style={styles.sourceMetaRow}>
+                            <View style={styles.sourceOriginPill}><Text style={styles.sourceOriginText}>{isPeopleOrigin ? '人物资料' : '我的信息'}</Text></View>
+                            {source.dayKey ? <Text style={styles.sourceMeta}>{source.dayKey.replaceAll('-', '.')}</Text> : null}
+                            {source.personNames.length ? <Text numberOfLines={1} style={[styles.sourceMeta, styles.sourceMetaPeople]}>{source.personNames.join('、')}</Text> : null}
+                          </View>
+                        </View>
+                        {source.route ? <SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} size={15} tintColor={colors.inkFaint} type="hierarchical" /> : null}
+                      </>;
+                      const key = `${message.id}_${source.route}_${index}`;
+                      return source.route
+                        ? <Pressable accessibilityRole="button" key={key} onPress={() => setCitationPreview({ citationId: source.citationId, source })} style={({ pressed }) => [styles.sourceRow, index === visibleSources.length - 1 && styles.sourceRowLast, pressed && styles.pressed]}>{content}</Pressable>
+                        : <View key={key} style={[styles.sourceRow, index === visibleSources.length - 1 && styles.sourceRowLast]}>{content}</View>;
+                    })}
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
             <View style={styles.answerActions}>
               {canRegenerate ? <Pressable accessibilityLabel="重新生成回答" accessibilityRole="button" hitSlop={10} onPress={() => void regenerate(message)} style={({ pressed }) => [styles.iconAction, pressed && styles.pressed]}><SymbolView name={{ android: 'refresh', ios: 'arrow.clockwise', web: 'refresh' }} size={16} tintColor={colors.inkFaint} type="hierarchical" /></Pressable> : null}
-              <Pressable accessibilityLabel="复制回答" accessibilityRole="button" hitSlop={10} onPress={() => { void Clipboard.setStringAsync(parsed.visibleText); feedback.notice('已复制'); }} style={({ pressed }) => [styles.iconAction, pressed && styles.pressed]}><SymbolView name={{ android: 'content_copy', ios: 'doc.on.doc', web: 'content_copy' }} size={16} tintColor={colors.inkFaint} type="hierarchical" /></Pressable>
+              <Pressable accessibilityLabel="复制回答" accessibilityRole="button" hitSlop={10} onPress={() => { void Clipboard.setStringAsync(receiptParsed.bodyText); feedback.notice('已复制'); }} style={({ pressed }) => [styles.iconAction, pressed && styles.pressed]}><SymbolView name={{ android: 'content_copy', ios: 'doc.on.doc', web: 'content_copy' }} size={16} tintColor={colors.inkFaint} type="hierarchical" /></Pressable>
               {message.memoryCount > 0 ? <Pressable accessibilityRole="button" onPress={() => router.push('/ai-memory' as RelativePathString)} style={({ pressed }) => [styles.memoryAction, pressed && styles.pressed]}><Text style={styles.memoryActionText}>{message.memoryCount} 条记忆</Text></Pressable> : null}
-              {message.inputTokens ? <Text style={styles.tokenText}>带入 {formatTokens(message.inputTokens)} token</Text> : null}
+              {!visibleSources.length && message.inputTokens ? <Text style={styles.tokenText}>带入 {formatTokens(message.inputTokens)} token</Text> : null}
             </View>
           </View>;
           })())}
 
-        {thinking ? <View style={styles.thinkingRow}><ActivityIndicator color={colors.inkFaint} size="small" /><Text style={styles.thinkingText}>思考中</Text></View> : null}
+        {thinking ? <ThinkingIndicator /> : null}
 
         {failure ? <View style={styles.failureBlock}>
           <Text style={styles.failureText}>{failure.text}</Text>
@@ -472,7 +731,23 @@ export default function AiChatScreen() {
         </View> : null}
 
         {pendingMemoryBatch ? <View style={styles.memoryToast}><Text style={styles.memoryToastText}>已自动记住 {pendingMemoryBatch} 件事</Text><Pressable accessibilityRole="button" onPress={() => router.push('/ai-memory' as RelativePathString)}><Text style={styles.memoryToastAction}>查看</Text></Pressable><Pressable accessibilityRole="button" onPress={() => void undoMemories()}><Text style={styles.memoryToastAction}>撤销</Text></Pressable></View> : null}
-      </ScrollView>
+        </ScrollView>
+        {!showEmpty && showScrollToBottom ? (
+          <Pressable
+            accessibilityLabel="回到底部"
+            accessibilityRole="button"
+            hitSlop={6}
+            onPress={() => {
+              autoFollowRef.current = true;
+              setShowScrollToBottom(false);
+              scrollToEnd();
+            }}
+            style={({ pressed }) => [styles.scrollToBottomButton, pressed && styles.pressed]}
+          >
+            <SymbolView name={{ android: 'keyboard_arrow_down', ios: 'chevron.down', web: 'keyboard_arrow_down' }} size={18} tintColor={colors.inkSoft} type="hierarchical" />
+          </Pressable>
+        ) : null}
+      </View>
 
       <View style={styles.composer}>
         <View style={styles.composerCard}>
@@ -490,12 +765,12 @@ export default function AiChatScreen() {
             {supportsReasoningEffort ? <Pressable accessibilityLabel={`调整深度思考，当前${AI_REASONING_EFFORT_LABELS[activeEffort]}`} accessibilityRole="button" hitSlop={8} onPress={() => setEffortOpen(true)} style={({ pressed }) => [styles.effortChip, effortActive && styles.effortChipActive, pressed && styles.pressed]}>
               <SymbolView name={{ android: 'flare', ios: 'sparkle', web: 'flare' }} size={16} tintColor={effortActive ? colors.life : colors.inkFaint} type="hierarchical" />
               <Text style={[styles.effortChipLabel, effortActive && styles.effortChipLabelActive]}>深度思考</Text>
-              <Text style={styles.effortChipSeparator}>·</Text>
+              <View style={[styles.effortChipDivider, effortActive && styles.effortChipDividerActive]} />
               <Text style={[styles.effortChipValue, effortActive && styles.effortChipValueActive]}>{AI_REASONING_EFFORT_LABELS[activeEffort]}</Text>
             </Pressable> : null}
             <View style={styles.composerSpacer} />
-            <Pressable accessibilityLabel={thinking ? '停止生成' : '发送'} accessibilityRole="button" hitSlop={4} disabled={thinking ? false : (!input.trim() || !ai.enabled)} onPress={thinking ? stop : () => void send(input)} style={({ pressed }) => [styles.sendButton, !thinking && (!input.trim() || !ai.enabled) && styles.disabled, pressed && styles.pressed]}>
-              {thinking ? <SymbolView name={{ android: 'stop', ios: 'stop.fill', web: 'stop' }} size={16} tintColor={colors.onLife} type="hierarchical" /> : <SymbolView name={{ android: 'arrow_upward', ios: 'arrow.up', web: 'arrow_upward' }} size={17} tintColor={colors.onLife} type="hierarchical" />}
+            <Pressable accessibilityLabel={thinking ? '停止生成' : '发送'} accessibilityRole="button" hitSlop={4} disabled={thinking ? false : (!input.trim() || !ai.enabled)} onPress={thinking ? stop : () => void send(input)} style={({ pressed }) => [styles.sendButton, !thinking && (!input.trim() || !ai.enabled) && styles.sendButtonInactive, pressed && styles.pressed]}>
+              {thinking ? <SymbolView name={{ android: 'stop', ios: 'stop.fill', web: 'stop' }} size={15} tintColor={colors.onLife} type="hierarchical" /> : <SymbolView name={{ android: 'arrow_upward', ios: 'arrow.up', web: 'arrow_upward' }} size={16} tintColor={colors.onLife} type="hierarchical" />}
             </Pressable>
           </View>
         </View>
@@ -505,32 +780,67 @@ export default function AiChatScreen() {
     <DraggableBottomSheet accessibilityLabel="推理强度" onClose={() => setEffortOpen(false)} open={effortOpen} sheetStyle={styles.sheet}>
       <Text style={styles.sheetTitle}>深度思考</Text>
       <Text style={styles.effortLead}>越高越深入，耗时和用量也越高。只影响当前对话；新对话回到服务商默认（{AI_REASONING_EFFORT_LABELS[defaultEffort]}）。</Text>
-      {AI_REASONING_EFFORTS.map((level) => {
-        const selected = activeEffort === level;
-        return <Pressable accessibilityRole="radio" accessibilityState={{ selected }} key={level} onPress={() => { setEffortOverride(level === defaultEffort ? null : level); setEffortOpen(false); }} style={({ pressed }) => [styles.effortRow, pressed && styles.pressed]}>
-          <View style={styles.effortRowCopy}>
-            <View style={styles.effortRowTitle}>
-              <Text style={styles.effortRowLabel}>{AI_REASONING_EFFORT_LABELS[level]}</Text>
-              {level === defaultEffort ? <Text style={styles.effortDefaultBadge}>默认</Text> : null}
+      <ScrollView bounces={false} nestedScrollEnabled showsVerticalScrollIndicator={false} style={styles.sheetList}>
+        {AI_REASONING_EFFORTS.map((level) => {
+          const selected = activeEffort === level;
+          return <Pressable accessibilityRole="radio" accessibilityState={{ selected }} key={level} onPress={() => { setEffortOverride(level === defaultEffort ? null : level); setEffortOpen(false); }} style={({ pressed }) => [styles.effortRow, pressed && styles.pressed]}>
+            <View style={styles.effortRowCopy}>
+              <View style={styles.effortRowTitle}>
+                <Text style={styles.effortRowLabel}>{AI_REASONING_EFFORT_LABELS[level]}</Text>
+                {level === defaultEffort ? <Text style={styles.effortDefaultBadge}>默认</Text> : null}
+              </View>
+              <Text style={styles.effortRowHint}>{AI_REASONING_EFFORT_HINTS[level]}</Text>
             </View>
-            <Text style={styles.effortRowHint}>{AI_REASONING_EFFORT_HINTS[level]}</Text>
+            {selected ? <SymbolView name={{ android: 'check', ios: 'checkmark', web: 'check' }} size={16} tintColor={colors.life} type="hierarchical" /> : null}
+          </Pressable>;
+        })}
+      </ScrollView>
+    </DraggableBottomSheet>
+
+    <DraggableBottomSheet accessibilityLabel="引用记录预览" onClose={() => setCitationPreview(null)} open={Boolean(citationPreview)} sheetStyle={styles.citationSheet}>
+      {citationPreview ? (
+        <View style={styles.citationPreviewBody}>
+          <View style={styles.citationPreviewHead}>
+            <View style={styles.sourceBadge}><Text style={styles.sourceBadgeText}>{citationPreview.citationId}</Text></View>
+            <Text style={styles.citationPreviewOrigin}>{citationPreview.source ? (citationPreview.source.origin === 'people' || (!citationPreview.source.origin && citationPreview.source.route.startsWith('/person/')) ? '人物资料' : '我的信息') : '记忆引用'}</Text>
+            {citationPreview.source?.dayKey ? <Text style={styles.citationPreviewDate}>{citationPreview.source.dayKey.replaceAll('-', '.')}</Text> : null}
           </View>
-          {selected ? <SymbolView name={{ android: 'check', ios: 'checkmark', web: 'check' }} size={16} tintColor={colors.life} type="hierarchical" /> : null}
-        </Pressable>;
-      })}
+          <Text style={styles.citationPreviewTitle}>{citationPreview.source?.title ?? `引用 ${citationPreview.citationId}`}</Text>
+          {citationPreview.source?.personNames.length ? <Text style={styles.citationPreviewPeople}>人物：{citationPreview.source.personNames.join('、')}</Text> : null}
+          {citationSnippet ? (
+            <ScrollView nestedScrollEnabled showsVerticalScrollIndicator={false} style={[styles.citationSnippetScroll, { maxHeight: Math.min(240, Math.max(140, Math.round(windowHeight * 0.28))) }]}>
+              <Text style={styles.citationSnippetText}>{citationSnippet}</Text>
+            </ScrollView>
+          ) : null}
+          {citationPreview.source?.route ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                const target = citationPreview.source;
+                setCitationPreview(null);
+                if (target) openSource(target);
+              }}
+              style={({ pressed }) => [styles.citationJumpButton, pressed && styles.pressed]}
+            >
+              <Text style={styles.citationJumpText}>定位并查看原文</Text>
+              <SymbolView name={{ android: 'arrow_forward', ios: 'arrow.right', web: 'arrow_forward' }} size={15} tintColor={colors.onLife} type="hierarchical" />
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
     </DraggableBottomSheet>
 
     <DraggableBottomSheet accessibilityLabel="历史对话" onClose={() => setHistoryOpen(false)} open={historyOpen} sheetStyle={styles.sheet}>
       <Text style={styles.sheetTitle}>历史对话</Text>
-      <ScrollView style={styles.sheetList} showsVerticalScrollIndicator={false}>
+      <ScrollView nestedScrollEnabled style={styles.sheetList} showsVerticalScrollIndicator={false}>
         {groups.map(([label, items]) => <View key={label}>
           <Text style={styles.sheetSection}>{label}</Text>
           {items.map((conversation, index) => <Pressable
             accessibilityRole="button"
             key={conversation.id}
             onLongPress={() => showConversationActions(conversation.id, conversation.title)}
-            onPress={() => { setHistoryOpen(false); setFailure(null); void chat.open(conversation.id).catch(() => undefined); }}
-            style={({ pressed }) => [styles.historyRow, index === items.length - 1 && styles.historyRowLast, pressed && styles.pressed]}
+            onPress={() => { autoFollowRef.current = true; setShowScrollToBottom(false); setHistoryOpen(false); setFailure(null); void chat.open(conversation.id).catch(() => undefined); }}
+            style={({ pressed }) => [styles.historyRow, index === items.length - 1 && styles.historyRowLast, pressed && styles.rowPressed]}
           >
             <Text numberOfLines={1} style={styles.historyTitle}>{conversation.title}</Text>
             <Text style={styles.historyTime}>{formatRelativeTime(conversation.updatedAt)}</Text>
@@ -547,6 +857,129 @@ export default function AiChatScreen() {
   </SafeAreaView>;
 }
 
+function ThinkingIndicator() {
+  const pulse = useRef(new Animated.Value(0.35)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 700, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0.35, duration: 700, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse]);
+
+  return (
+    <View style={styles.thinkingPill}>
+      <Animated.View style={[styles.thinkingDot, { opacity: pulse }]} />
+      <Text style={styles.thinkingText}>思考中…</Text>
+    </View>
+  );
+}
+
+function ReceiptDivider() {
+  return (
+    <View style={styles.receiptDividerRow}>
+      <View style={styles.receiptNotchSlot}>
+        <View style={[styles.receiptNotchCircle, styles.receiptNotchLeft]} />
+      </View>
+      <View style={styles.receiptDashWrap}>
+        <View style={styles.receiptDashClip}>
+          <View style={styles.receiptDashLine} />
+        </View>
+      </View>
+      <View style={styles.receiptNotchSlot}>
+        <View style={[styles.receiptNotchCircle, styles.receiptNotchRight]} />
+      </View>
+    </View>
+  );
+}
+
+function ExecutedReceiptCard({ onEdit, onUndo, receipt }: {
+  onEdit(): void;
+  onUndo(): void;
+  receipt: ExecutedReceipt;
+}) {
+  const isLedger = receipt.title.includes('账');
+  const reverted = receipt.status === 'reverted';
+  if (isLedger) {
+    const typeLabel = receipt.fields['类型'] || '支出';
+    const isExpense = typeLabel !== '收入';
+    const amount = receipt.fields['金额'] || '¥0.00';
+    const category = receipt.fields['分类'] || '其他';
+    const dayKey = (receipt.fields['日期'] || '').replaceAll('-', '.');
+    const note = receipt.fields['备注'];
+    return (
+      <View style={styles.receiptCard}>
+        <View style={[styles.receiptUpper, reverted && styles.receiptUpperReverted]}>
+          <View style={[styles.receiptIconBox, reverted && styles.receiptIconBoxReverted]}>
+            <SymbolView name={ledgerCategoryIcon(category)} size={17} tintColor={reverted ? colors.inkFaint : colors.life} type="hierarchical" />
+          </View>
+          <View style={styles.receiptCopy}>
+            <View style={styles.receiptPrimaryRow}>
+              <Text numberOfLines={1} style={styles.receiptPrimary}>{category}</Text>
+              {note ? <Text numberOfLines={1} style={styles.receiptNote}>{note}</Text> : null}
+            </View>
+            <View style={styles.receiptMetaRow}>
+              <View style={styles.receiptTypeBadge}><Text style={styles.receiptTypeText}>{typeLabel}</Text></View>
+              {dayKey ? <Text numberOfLines={1} style={styles.receiptSecondary}>{dayKey}</Text> : null}
+            </View>
+          </View>
+          <Text style={[styles.receiptAmount, isExpense ? styles.receiptAmountExpense : styles.receiptAmountIncome, reverted && styles.receiptAmountReverted]}>
+            {isExpense ? `-${amount}` : `+${amount}`}
+          </Text>
+        </View>
+        <ReceiptDivider />
+        <View style={styles.receiptFooter}>
+          <Text style={reverted ? styles.receiptStatusReverted : styles.receiptStatusDone}>
+            {reverted ? '已撤销' : '✓ 已写入账本'}
+          </Text>
+          {!reverted ? (
+            <View style={styles.receiptFooterActions}>
+              <Pressable accessibilityRole="button" hitSlop={8} onPress={onEdit} style={({ pressed }) => [pressed && styles.rowPressed]}>
+                <Text style={styles.receiptEditText}>修改</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" hitSlop={8} onPress={onUndo} style={({ pressed }) => [pressed && styles.rowPressed]}>
+                <Text style={styles.receiptUndoText}>撤销</Text>
+              </Pressable>
+            </View>
+          ) : null}
+        </View>
+      </View>
+    );
+  }
+
+  const summaryPairs = Object.entries(receipt.fields);
+  return (
+    <View style={styles.receiptCard}>
+      <View style={styles.receiptUpper}>
+        <View style={styles.receiptIconBox}>
+          <SymbolView name={receiptToolIcon(receipt.title)} size={17} tintColor={colors.life} type="hierarchical" />
+        </View>
+        <View style={styles.receiptCopy}>
+          <Text numberOfLines={1} style={styles.receiptPrimary}>{receipt.title}</Text>
+          {summaryPairs.length ? (
+            <View style={styles.receiptDetailWrap}>
+              {summaryPairs.map(([label, value]) => (
+                <Text key={`${label}_${value}`} numberOfLines={1} style={styles.receiptDetailItem}>
+                  <Text style={styles.receiptDetailLabel}>{label} </Text>
+                  {value}
+                </Text>
+              ))}
+            </View>
+          ) : null}
+        </View>
+      </View>
+      <ReceiptDivider />
+      <View style={styles.receiptFooter}>
+        <Text style={styles.receiptStatusDone}>✓ 已完成</Text>
+      </View>
+    </View>
+  );
+}
+
 function AiActionCard({ actionState, onDismiss, onRun, prepared }: {
   actionState?: { status: 'running' | 'error'; error?: string };
   onDismiss(): void;
@@ -555,7 +988,10 @@ function AiActionCard({ actionState, onDismiss, onRun, prepared }: {
 }) {
   const running = actionState?.status === 'running';
   return <View style={styles.actionCard}>
-    <Text style={styles.actionEyebrow}>可执行操作 · 写入{prepared.target}</Text>
+    <View style={styles.actionEyebrowRow}>
+      <Text style={styles.actionEyebrow}>可执行操作</Text>
+      <View style={styles.actionTargetBadge}><Text style={styles.actionTargetText}>写入{prepared.target}</Text></View>
+    </View>
     <Text style={styles.actionTitle}>{prepared.title}</Text>
     {prepared.fields.map((field) => <View key={`${field.label}_${field.value}`} style={styles.actionField}><Text style={styles.actionFieldLabel}>{field.label}</Text><Text style={styles.actionFieldValue}>{field.value}</Text></View>)}
     {prepared.error ? <Text style={styles.actionError}>{prepared.error}</Text> : null}
@@ -570,71 +1006,126 @@ function AiActionCard({ actionState, onDismiss, onRun, prepared }: {
 const styles = createThemedStyles(() => ({
   safeArea: { flex: 1, backgroundColor: colors.paper },
   flex: { flex: 1 },
+  scrollWrap: { flex: 1, position: 'relative' },
+  scrollToBottomButton: { position: 'absolute', right: 20, bottom: 14, width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.sheet, alignItems: 'center', justifyContent: 'center', ...floatingShadow() },
   headerActions: { flexDirection: 'row', alignItems: 'center' },
   content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
-  noticeCard: { marginHorizontal: spacing.lg, marginTop: spacing.sm, padding: spacing.md, borderRadius: 12, backgroundColor: colors.sheet },
+  noticeCard: { marginHorizontal: spacing.lg, marginTop: spacing.sm, padding: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet },
   noticeText: { color: colors.inkSoft, fontSize: typography.size.body, lineHeight: 20 },
   noticeButton: { marginTop: spacing.sm, alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center' },
   noticeButtonText: { color: colors.life, fontSize: typography.size.body, fontWeight: '600' },
   indexBanner: { marginHorizontal: spacing.lg, minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   indexBannerText: { color: colors.inkFaint, fontSize: typography.size.caption },
-  empty: { paddingTop: spacing.xl },
-  emptyTitle: { color: colors.ink, fontSize: 26, fontWeight: '700', letterSpacing: -0.4 },
-  emptyText: { marginTop: spacing.sm, color: colors.inkFaint, fontSize: typography.size.body, lineHeight: 21 },
-  chips: { marginTop: spacing.xl, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  chip: { minHeight: 38, paddingHorizontal: spacing.md, justifyContent: 'center', borderRadius: 19, backgroundColor: colors.sheet },
-  chipText: { color: colors.inkSoft, fontSize: typography.size.body },
-  emptyHistory: { marginTop: spacing.xl, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 2 },
-  emptyHistoryText: { color: colors.inkSoft, fontSize: typography.size.body },
-  userRow: { marginTop: spacing.xl, alignItems: 'flex-end' },
-  bubble: { maxWidth: '84%', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18, backgroundColor: colors.lifeLight },
-  userText: { color: colors.ink, fontSize: typography.size.bodyLarge, lineHeight: 23 },
+  empty: { paddingBottom: spacing.lg },
+  emptyTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 26, fontWeight: '600', letterSpacing: 0.5 },
+  emptyText: { marginTop: 8, color: colors.inkSoft, fontSize: 13.5, lineHeight: 22 },
+  chips: { marginTop: 22, flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  chip: { width: '48.2%', minHeight: 48, paddingVertical: 12, paddingHorizontal: 14, justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet },
+  chipText: { color: colors.ink, fontSize: 13.5, lineHeight: 19 },
+  recentSection: { marginTop: 28, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet, overflow: 'hidden' },
+  recentRow: { minHeight: 42, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  recentRowLast: { borderBottomWidth: 0 },
+  recentTitle: { flex: 1, color: colors.inkSoft, fontSize: 13 },
+  recentTime: { color: colors.inkFaint, fontSize: 11, ...TABULAR_NUMS },
+  userRow: { marginTop: spacing.lg, alignItems: 'flex-end' },
+  bubble: { maxWidth: '78%', paddingHorizontal: 14, paddingVertical: 10, borderTopLeftRadius: 16, borderTopRightRadius: 16, borderBottomRightRadius: 4, borderBottomLeftRadius: 16, backgroundColor: colors.lifeLight },
+  userText: { color: colors.ink, fontSize: 15, lineHeight: 23 },
   answerBlock: { marginTop: spacing.lg },
   answerMarkdown: { width: '100%', alignSelf: 'stretch', backgroundColor: 'transparent' },
-  sources: { marginTop: spacing.md, paddingTop: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.lineSoft },
-  sourceRow: { minHeight: 48, paddingVertical: spacing.xs, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
-  sourceBadge: { minWidth: 26, paddingHorizontal: 5, paddingVertical: 2, alignItems: 'center', justifyContent: 'center', borderRadius: 4, backgroundColor: colors.lifeLight },
-  sourceBadgeText: { color: colors.life, fontFamily: typography.mono, fontSize: 9, letterSpacing: 0.4 },
+  dismissedNote: { marginTop: 8, color: colors.inkFaint, fontSize: 12 },
+  receiptCard: { width: '100%', marginTop: 12 },
+  receiptUpper: { paddingVertical: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, borderLeftWidth: 1, borderRightWidth: 1, borderColor: colors.line, borderTopLeftRadius: 12, borderTopRightRadius: 12, backgroundColor: colors.sheet },
+  receiptUpperReverted: { opacity: 0.56 },
+  receiptIconBox: { width: 32, height: 32, borderRadius: 8, backgroundColor: colors.lifeLight, alignItems: 'center', justifyContent: 'center' },
+  receiptIconBoxReverted: { backgroundColor: colors.sheetSubtle },
+  receiptCopy: { flex: 1, minWidth: 0 },
+  receiptPrimaryRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
+  receiptPrimary: { color: colors.ink, fontSize: 14, fontWeight: '500' },
+  receiptNote: { flexShrink: 1, color: colors.inkSoft, fontSize: 12.5 },
+  receiptMetaRow: { marginTop: 3, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  receiptTypeBadge: { paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, backgroundColor: colors.sheetSubtle },
+  receiptTypeText: { color: colors.inkSoft, fontSize: 11, fontWeight: '500' },
+  receiptSecondary: { color: colors.inkFaint, fontSize: 12, ...TABULAR_NUMS },
+  receiptDetailWrap: { marginTop: 3, flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 2 },
+  receiptDetailItem: { color: colors.inkSoft, fontSize: 12, ...TABULAR_NUMS },
+  receiptDetailLabel: { color: colors.inkFaint },
+  receiptAmount: { fontFamily: typography.display, fontSize: 17, fontWeight: '600', ...TABULAR_NUMS },
+  receiptAmountExpense: { color: colors.danger },
+  receiptAmountIncome: { color: colors.life },
+  receiptAmountReverted: { color: colors.inkFaint, textDecorationLine: 'line-through' },
+  receiptDividerRow: { height: 14, flexDirection: 'row', alignItems: 'center' },
+  receiptNotchSlot: { width: 7, height: 14, overflow: 'hidden', backgroundColor: colors.sheet },
+  receiptNotchCircle: { position: 'absolute', top: 0, width: 14, height: 14, borderRadius: 7, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.paper },
+  receiptNotchLeft: { left: -7 },
+  receiptNotchRight: { right: -7 },
+  receiptDashWrap: { flex: 1, height: 14, paddingHorizontal: 6, justifyContent: 'center', backgroundColor: colors.sheet },
+  receiptDashClip: { height: 1, overflow: 'hidden' },
+  receiptDashLine: { height: 2, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.line, borderRadius: 1 },
+  receiptFooter: { height: 36, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderLeftWidth: 1, borderRightWidth: 1, borderColor: colors.line, borderBottomLeftRadius: 12, borderBottomRightRadius: 12, backgroundColor: colors.sheet },
+  receiptStatusDone: { color: colors.life, fontSize: 12, fontWeight: '600' },
+  receiptStatusReverted: { color: colors.inkFaint, fontSize: 12 },
+  receiptFooterActions: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  receiptEditText: { color: colors.inkSoft, fontSize: 12, fontWeight: '500' },
+  receiptUndoText: { color: colors.danger, fontSize: 12, fontWeight: '500' },
+  sourcesSection: { marginTop: 12 },
+  sourcesCapsule: { height: 36, paddingHorizontal: 12, borderRadius: 10, backgroundColor: colors.sheetSubtle, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  sourcesCapsuleText: { flex: 1, color: colors.inkSoft, fontSize: 12, fontWeight: '500', ...TABULAR_NUMS },
+  sourcesCapsuleRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  sourcesCapsuleTokens: { color: colors.inkFaint, fontSize: 11, ...TABULAR_NUMS },
+  sources: { marginTop: 8, paddingHorizontal: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet, overflow: 'hidden' },
+  sourceRow: { minHeight: 46, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  sourceRowLast: { borderBottomWidth: 0 },
+  sourceBadge: { minWidth: 26, height: 18, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', borderWidth: 0.5, borderColor: colors.lifeLine, borderRadius: 4, backgroundColor: colors.lifeLight },
+  sourceBadgeText: { color: colors.life, fontFamily: typography.body, fontSize: 11, fontWeight: '600', ...TABULAR_NUMS },
   sourceCopy: { flex: 1, gap: 2 },
-  sourceTitle: { color: colors.inkSoft, fontSize: typography.size.caption },
-  sourceMeta: { color: colors.inkFaint, fontSize: typography.size.meta },
-  actionCard: { marginTop: spacing.md, padding: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lifeLine, borderRadius: 12, backgroundColor: colors.sheet },
-  actionEyebrow: { color: colors.life, fontFamily: typography.mono, fontSize: 10, letterSpacing: 1 },
+  sourceTitle: { color: colors.ink, fontSize: 13 },
+  sourceMetaRow: { marginTop: 2, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  sourceOriginPill: { paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, backgroundColor: colors.sheetSubtle },
+  sourceOriginText: { color: colors.inkSoft, fontSize: 11 },
+  sourceMeta: { color: colors.inkFaint, fontSize: 11, ...TABULAR_NUMS },
+  sourceMetaPeople: { flexShrink: 1 },
+  actionCard: { marginTop: spacing.md, padding: spacing.md, borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 12, backgroundColor: colors.sheet },
+  actionEyebrowRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  actionEyebrow: { color: colors.life, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1 },
+  actionTargetBadge: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, backgroundColor: colors.lifeLight },
+  actionTargetText: { color: colors.life, fontSize: 11, fontWeight: '600' },
   actionTitle: { marginTop: 4, color: colors.ink, fontFamily: typography.display, fontSize: 18 },
   actionField: { marginTop: spacing.sm, flexDirection: 'row', gap: spacing.md },
-  actionFieldLabel: { width: 36, color: colors.inkFaint, fontSize: typography.size.meta },
-  actionFieldValue: { flex: 1, color: colors.ink, fontSize: typography.size.body },
-  actionError: { marginTop: spacing.sm, color: colors.danger, fontSize: typography.size.meta },
+  actionFieldLabel: { width: 36, color: colors.inkFaint, fontSize: 11 },
+  actionFieldValue: { flex: 1, color: colors.ink, fontSize: typography.size.body, ...TABULAR_NUMS },
+  actionError: { marginTop: spacing.sm, color: colors.danger, fontSize: 11 },
   actionButtons: { marginTop: spacing.md, flexDirection: 'row', gap: spacing.sm },
-  actionPrimary: { minHeight: 40, minWidth: 92, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: colors.life },
-  actionPrimaryText: { color: colors.onLife, fontSize: typography.size.caption, fontWeight: '800' },
-  actionGhost: { minHeight: 40, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center' },
-  actionGhostText: { color: colors.inkFaint, fontSize: typography.size.caption, fontWeight: '600' },
-  answerActions: { marginTop: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  actionPrimary: { minHeight: 40, minWidth: 92, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: colors.life },
+  actionPrimaryText: { color: colors.onLife, fontSize: 12, fontWeight: '700' },
+  actionGhost: { minHeight: 40, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
+  actionGhostText: { color: colors.inkSoft, fontSize: 12, fontWeight: '600' },
+  answerActions: { marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 4 },
   iconAction: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  memoryAction: { minHeight: 32, justifyContent: 'center' },
-  memoryActionText: { color: colors.inkFaint, fontSize: typography.size.meta },
-  tokenText: { flex: 1, textAlign: 'right', color: colors.inkFaint, fontSize: typography.size.meta },
-  thinkingRow: { marginTop: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  thinkingText: { flex: 1, color: colors.inkFaint, fontSize: typography.size.caption },
-  failureBlock: { marginTop: spacing.lg, padding: spacing.md, borderRadius: 12, backgroundColor: colors.sheet },
+  memoryAction: { minHeight: 32, marginLeft: 8, justifyContent: 'center' },
+  memoryActionText: { color: colors.inkFaint, fontSize: 11, ...TABULAR_NUMS },
+  tokenText: { flex: 1, textAlign: 'right', color: colors.inkFaint, fontSize: 11, ...TABULAR_NUMS },
+  thinkingPill: { alignSelf: 'flex-start', marginTop: spacing.lg, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.sheet, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  thinkingDot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: colors.life },
+  thinkingText: { color: colors.inkSoft, fontSize: typography.size.caption },
+  failureBlock: { marginTop: spacing.lg, padding: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet },
   failureText: { color: colors.inkSoft, fontSize: typography.size.caption, lineHeight: 19 },
   retryButton: { marginTop: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', minHeight: 32 },
   retryText: { color: colors.ink, fontSize: typography.size.caption, fontWeight: '600' },
   memoryToast: { marginTop: spacing.lg, minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   memoryToastText: { flex: 1, color: colors.inkFaint, fontSize: typography.size.caption },
   memoryToastAction: { color: colors.ink, fontSize: typography.size.caption, fontWeight: '600' },
-  composer: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.lineSoft },
-  composerCard: { paddingHorizontal: 14, paddingTop: 8, paddingBottom: 8, borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, backgroundColor: colors.sheet },
-  composerInput: { minHeight: 40, maxHeight: 120, paddingTop: 6, paddingBottom: 4, color: colors.ink, fontSize: typography.size.bodyLarge, lineHeight: 21, textAlignVertical: 'top' },
-  composerFooter: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: 2 },
+  composer: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 },
+  composerCard: { paddingTop: 12, paddingHorizontal: 14, paddingBottom: 10, borderRadius: 20, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.sheet, ...floatingShadow() },
+  composerInput: { minHeight: 38, maxHeight: 120, paddingTop: 2, paddingBottom: 6, color: colors.ink, fontSize: 15, lineHeight: 22, textAlignVertical: 'top' },
+  composerFooter: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: 4 },
   composerSpacer: { flex: 1 },
-  effortChip: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, borderColor: colors.lineSoft, backgroundColor: colors.sheet },
+  effortChip: { height: 30, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, borderRadius: 15, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.paper },
   effortChipActive: { borderColor: colors.lifeLine, backgroundColor: colors.lifeLight },
-  effortChipLabel: { color: colors.inkSoft, fontSize: typography.size.body, fontWeight: '500' },
+  effortChipLabel: { color: colors.inkSoft, fontSize: 12, fontWeight: '500' },
   effortChipLabelActive: { color: colors.lifeDeep, fontWeight: '600' },
-  effortChipSeparator: { color: colors.inkFaint, fontSize: typography.size.label },
-  effortChipValue: { color: colors.inkFaint, fontSize: typography.size.body, fontWeight: '600' },
+  effortChipDivider: { width: StyleSheet.hairlineWidth, height: 10, backgroundColor: colors.line },
+  effortChipDividerActive: { backgroundColor: colors.lifeLine },
+  effortChipValue: { color: colors.inkFaint, fontSize: 12, fontWeight: '600' },
   effortChipValueActive: { color: colors.lifeDeep },
   effortLead: { marginBottom: spacing.sm, color: colors.inkFaint, fontSize: typography.size.label, lineHeight: 17 },
   effortRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
@@ -643,17 +1134,30 @@ const styles = createThemedStyles(() => ({
   effortRowLabel: { color: colors.ink, fontSize: typography.size.bodyLarge },
   effortRowHint: { marginTop: 2, color: colors.inkFaint, fontSize: typography.size.meta },
   effortDefaultBadge: { overflow: 'hidden', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, backgroundColor: colors.lifeLight, color: colors.life, fontSize: typography.size.caption, fontWeight: '600' },
-  sendButton: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: colors.life },
-  disabled: { opacity: 0.35 },
-  pressed: { opacity: 0.6 },
+  sendButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: colors.life },
+  sendButtonInactive: { backgroundColor: colors.controlDisabled },
+  disabled: { opacity: 0.45 },
+  pressed: PRESS_BUTTON,
+  rowPressed: PRESS_ROW,
+  citationSheet: { maxHeight: '60%', paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
+  citationPreviewBody: { minHeight: 0, flexShrink: 1, paddingTop: 4 },
+  citationPreviewHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  citationPreviewOrigin: { color: colors.inkSoft, fontSize: 12, fontWeight: '600' },
+  citationPreviewDate: { marginLeft: 'auto', color: colors.inkFaint, fontSize: 12, ...TABULAR_NUMS },
+  citationPreviewTitle: { marginTop: 10, color: colors.ink, fontFamily: typography.display, fontSize: 20, lineHeight: 28 },
+  citationPreviewPeople: { marginTop: 6, color: colors.life, fontSize: 12, fontWeight: '600' },
+  citationSnippetScroll: { minHeight: 0, flexGrow: 0, flexShrink: 1, marginTop: 12, padding: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.paper },
+  citationSnippetText: { color: colors.inkSoft, fontSize: 14, lineHeight: 22 },
+  citationJumpButton: { marginTop: 16, minHeight: 44, paddingHorizontal: 16, borderRadius: 12, backgroundColor: colors.life, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  citationJumpText: { color: colors.onLife, fontSize: 14, fontWeight: '600' },
   sheet: { maxHeight: '76%', paddingHorizontal: spacing.lg, paddingBottom: spacing.lg },
-  sheetTitle: { paddingTop: spacing.xs, paddingBottom: spacing.md, color: colors.ink, fontSize: typography.size.title, fontWeight: '700' },
-  sheetList: { flexGrow: 0, flexShrink: 1 },
+  sheetTitle: { paddingTop: spacing.xs, paddingBottom: spacing.md, color: colors.ink, fontFamily: typography.display, fontSize: 21 },
+  sheetList: { minHeight: 0, flexGrow: 0, flexShrink: 1 },
   sheetSection: { paddingTop: spacing.md, paddingBottom: spacing.xs, color: colors.inkFaint, fontSize: typography.size.label },
   historyRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
   historyRowLast: { borderBottomWidth: 0 },
   historyTitle: { flex: 1, color: colors.ink, fontSize: typography.size.bodyLarge },
-  historyTime: { color: colors.inkFaint, fontSize: typography.size.meta },
+  historyTime: { color: colors.inkFaint, fontSize: typography.size.meta, ...TABULAR_NUMS },
   historyMore: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   sheetEmpty: { paddingVertical: spacing.xl, color: colors.inkFaint, fontSize: typography.size.body },
   sheetFoot: { paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.lineSoft },

@@ -51,9 +51,9 @@ export function buildKnowledgeSources(input: KnowledgeDataInput, now = new Date(
       const commentsBundle = buildTextChunks({
         sourceKind: 'comments',
         sourceId: post.id,
-        title: `评论 · ${titleOfPost(post)}`,
+        title: `评论：${titleOfPost(post)}`,
         body: commentText,
-        contextPrefix: `[${formatDay(post.dayKey)} · 记录评论]`,
+        contextPrefix: `[${formatDay(post.dayKey)} / 记录评论]`,
         dayKey: post.dayKey,
         personIds,
         tagKeys: [],
@@ -71,9 +71,9 @@ export function buildKnowledgeSources(input: KnowledgeDataInput, now = new Date(
     const bundle = buildTextChunks({
       sourceKind: 'person',
       sourceId: person.id,
-      title: `人物 · ${person.name}`,
+      title: `人物：${person.name}`,
       body,
-      contextPrefix: `[人物 · ${person.relationToMe?.trim() || '关系未填'}]`,
+      contextPrefix: `[人物 / ${person.relationToMe?.trim() || '关系未填'}]`,
       dayKey: null,
       personIds: [person.id],
       tagKeys: tags,
@@ -91,9 +91,9 @@ export function buildKnowledgeSources(input: KnowledgeDataInput, now = new Date(
     const bundle = buildTextChunks({
       sourceKind: 'person_event',
       sourceId: event.id,
-      title: `事件 · ${event.title}`,
+      title: `事件：${event.title}`,
       body: stripMarkdown(body),
-      contextPrefix: `[${event.timeText?.trim() || '时间未填'} · ${person.name}]`,
+      contextPrefix: `[${event.timeText?.trim() || '时间未填'} / ${person.name}]`,
       dayKey: event.createdAt.slice(0, 10) as KnowledgeChunk['dayKey'],
       personIds: [event.personId, ...event.participantIds],
       tagKeys: tagsByPerson.get(event.personId) ?? [],
@@ -111,9 +111,9 @@ export function buildKnowledgeSources(input: KnowledgeDataInput, now = new Date(
     const bundle = buildTextChunks({
       sourceKind: 'excerpt',
       sourceId: excerpt.id,
-      title: `摘抄 · ${bookTitle}`,
+      title: `摘抄《${bookTitle}》`,
       body: stripMarkdown(body),
-      contextPrefix: `[${bookTitle}${excerpt.chapterTitle?.trim() ? ` · ${excerpt.chapterTitle.trim()}` : ''}]`,
+      contextPrefix: `[${bookTitle}${excerpt.chapterTitle?.trim() ? ` / ${excerpt.chapterTitle.trim()}` : ''}]`,
       dayKey: excerpt.createdAt.slice(0, 10) as KnowledgeChunk['dayKey'],
       personIds: [],
       tagKeys: [],
@@ -141,7 +141,7 @@ export function buildAggregateChunks(aggregates: Array<{ id: string; kind: strin
       personIds: [],
       tagKeys: [aggregate.kind],
       title: aggregate.title,
-      contextPrefix: `[汇总 · ${aggregate.kind}]`,
+      contextPrefix: `[汇总 / ${aggregate.kind}]`,
       bodyText: part,
       charStart: 0,
       charEnd: part.length,
@@ -216,7 +216,7 @@ function buildPostPrefix(post: Post, personNames: string[]): string {
   const parts = [formatDay(post.dayKey)];
   if (personNames.length) parts.push(uniqueStrings(personNames).join('、'));
   if (post.locationName?.trim()) parts.push(post.locationName.trim());
-  return `[${parts.join(' · ')}]`;
+  return `[${parts.join(' / ')}]`;
 }
 
 function titleOfPost(post: Post): string {

@@ -2,6 +2,7 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 import type { Book, Media } from '@still-alive/types';
 import { colors, typography } from '@still-alive/tokens';
+import { createThemedStyles } from '../../shared/theme/app-theme';
 
 export function BookListCover({ books, media, size }: { books: Book[]; media: Media[]; size: number }) {
   const visibleBooks = books.slice(0, 3);
@@ -31,9 +32,9 @@ function coverColor(book: Book): string {
   return book.format === 'epub' ? colors.lifeLight : colors.sunLight;
 }
 
-const styles = StyleSheet.create({
-  frame: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.sheet },
-  book: { position: 'absolute', overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, backgroundColor: colors.paper },
+const styles = createThemedStyles(() => ({
+  frame: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, backgroundColor: colors.sheet },
+  book: { position: 'absolute', overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, backgroundColor: colors.paper },
   image: { width: '100%', height: '100%' },
   initial: { color: colors.ink, fontFamily: typography.display, fontSize: 15 },
-});
+}));

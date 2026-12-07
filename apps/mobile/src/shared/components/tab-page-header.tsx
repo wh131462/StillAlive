@@ -24,10 +24,10 @@ export function TabPageHeader({ action, eyebrow, subtitle, title }: TabPageHeade
 }
 
 const styles = createThemedStyles(() => ({
-  header: { minHeight: 104, paddingBottom: spacing.lg, flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
+  header: { minHeight: 82, paddingBottom: 16, flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
   copy: { flex: 1, paddingRight: spacing.md },
-  eyebrow: { color: colors.life, fontFamily: typography.mono, fontSize: 8, letterSpacing: 1.4 },
-  title: { marginTop: 4, color: colors.ink, fontFamily: typography.display, fontSize: 34, lineHeight: 42 },
-  subtitle: { marginTop: 4, color: colors.inkFaint, fontSize: 10, lineHeight: 17 },
+  eyebrow: { color: colors.life, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1.5 },
+  title: { marginTop: 4, color: colors.ink, fontFamily: typography.display, fontSize: 30, lineHeight: 38 },
+  subtitle: { marginTop: 4, color: colors.inkSoft, fontSize: 12, lineHeight: 18 },
   action: { minHeight: 44, marginLeft: spacing.sm, alignItems: 'flex-end', justifyContent: 'flex-start' },
 }));

@@ -14,7 +14,7 @@ import VoicePlayer from '../../shared/components/voice-player';
 import { previewRouteParams, toSelectedPreviewFile } from '../files/file-preview.types';
 import { useAppState } from '../../application/state/app-state';
 import { useAi } from '../../application/ai/ai-provider';
-import { createThemedStyles, editorTheme } from '../../shared/theme/app-theme';
+import { createThemedStyles, editorTheme, floatingShadow, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { MusicShareCard } from '../../application/components/music-share-card';
 import { ReadingShareCard } from '../../application/components/reading-share-card';
 import { extractMusicShares, withoutMusicShares } from '../../application/music-share';
@@ -372,22 +372,22 @@ const styles = createThemedStyles(() => ({
   content: { padding: spacing.lg, paddingBottom: spacing.xxl + 96 },
   contentHidden: { opacity: 0 },
   commentBar: { marginTop: spacing.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  detailTime: { flex: 1, color: colors.inkFaint, fontSize: 10 },
+  detailTime: { flex: 1, color: colors.inkFaint, fontSize: 11, ...TABULAR_NUMS },
   markdownView: { width: '100%', alignSelf: 'stretch', backgroundColor: 'transparent' },
   musicShare: { marginBottom: spacing.lg },
   readingShare: { marginBottom: spacing.lg },
   audioSection: { marginTop: spacing.md },
-  audioMissing: { minHeight: 64, marginTop: spacing.md, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, borderTopRightRadius: 18, borderBottomLeftRadius: 18, backgroundColor: colors.paper },
-  audioMissingText: { color: colors.inkFaint, fontSize: 10 },
+  audioMissing: { minHeight: 64, marginTop: spacing.md, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.paper },
+  audioMissingText: { color: colors.inkFaint, fontSize: 11 },
   postImagePressable: { width: '100%' },
-  postImage: { width: '100%', marginBottom: spacing.lg, borderRadius: 4, backgroundColor: colors.lifeLight },
-  imageFallback: { width: '100%', marginBottom: spacing.lg, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, borderRadius: 4, backgroundColor: colors.paper },
-  imageFallbackTitle: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 11 },
-  imageFallbackHint: { marginTop: 4, color: colors.inkFaint, fontSize: 9 },
+  postImage: { width: '100%', marginBottom: spacing.lg, borderRadius: 8, backgroundColor: colors.lifeLight },
+  imageFallback: { width: '100%', marginBottom: spacing.lg, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 8, backgroundColor: colors.paper },
+  imageFallbackTitle: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 12 },
+  imageFallbackHint: { marginTop: 4, color: colors.inkFaint, fontSize: 11 },
   loadingOverlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.sheet },
   loadingScroll: { flex: 1 },
   loadingContent: { flexGrow: 1, padding: spacing.lg, paddingBottom: spacing.xxl },
-  skeleton: { borderRadius: 5, backgroundColor: colors.lifeLight },
+  skeleton: { borderRadius: 6, backgroundColor: colors.lifeLight },
   skeletonLineLong: { width: '86%', height: 18, marginTop: spacing.md },
   skeletonLineFull: { width: '100%', height: 18, marginTop: spacing.md },
   skeletonLineMedium: { width: '74%', height: 18, marginTop: spacing.md },
@@ -395,18 +395,18 @@ const styles = createThemedStyles(() => ({
   skeletonTime: { width: 126, height: 8, marginTop: spacing.lg, marginLeft: 'auto' },
   missing: { margin: spacing.lg, color: colors.inkSoft, fontFamily: typography.display, fontSize: 17 },
   menuBackdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 5 },
-  moreMenu: { position: 'absolute', zIndex: 6, width: 188, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, borderRadius: 8, backgroundColor: colors.sheet, shadowColor: colors.ink, shadowOpacity: 0.16, shadowRadius: 12, elevation: 8 },
+  moreMenu: { position: 'absolute', zIndex: 6, width: 188, overflow: 'hidden', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet, ...floatingShadow(), elevation: 6 },
   menuItem: { minHeight: 48, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
   menuItemText: { color: colors.ink, fontSize: 13, fontWeight: '600' },
   menuItemDanger: { color: colors.danger },
-  shareAudio: { minHeight: 64, marginTop: spacing.md, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lifeLine, borderTopRightRadius: 18, borderBottomLeftRadius: 18, backgroundColor: colors.lifeLight },
+  shareAudio: { minHeight: 64, marginTop: spacing.md, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 12, backgroundColor: colors.lifeLight },
   shareAudioIcon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 17, backgroundColor: colors.sheet },
   shareAudioWaves: { flex: 1, height: 26, marginHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', gap: 3 },
   shareAudioWave: { width: 2, borderRadius: 1, backgroundColor: colors.life },
-  shareAudioDuration: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9 },
+  shareAudioDuration: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS },
   shareVideo: { width: '100%', marginBottom: spacing.lg, alignItems: 'center', justifyContent: 'center', borderRadius: 4, backgroundColor: colors.codeBackground },
   shareVideoShade: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(10, 16, 12, 0.3)' },
   shareVideoIcon: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', paddingLeft: 2, borderRadius: 21, backgroundColor: colors.life },
-  shareVideoLabel: { marginTop: spacing.sm, color: colors.onLifeMuted, fontFamily: typography.mono, fontSize: 8, letterSpacing: 0.7 },
+  shareVideoLabel: { marginTop: spacing.sm, color: colors.onLifeMuted, fontFamily: typography.mono, fontSize: 11, letterSpacing: 0.7 },
   pressed: { opacity: 0.62 },
 }));

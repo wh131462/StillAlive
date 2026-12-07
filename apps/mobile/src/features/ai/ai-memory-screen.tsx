@@ -6,7 +6,7 @@ import { colors, spacing, typography } from '@still-alive/tokens';
 import { useKnowledge } from '../../application/knowledge/knowledge-provider';
 import { ToolPageHeader, ToolPageHeaderTextAction } from '../../shared/components/tool-page-header';
 import { feedback } from '../../shared/feedback';
-import { createThemedStyles } from '../../shared/theme/app-theme';
+import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { AiSegmentedControl } from './ai-segmented-control';
 import { formatRelativeTime } from './ai-copy';
 
@@ -125,15 +125,30 @@ export default function AiMemoryScreen() {
         <AiSegmentedControl onChange={(next) => setFilter(next)} options={FILTERS} value={filter} />
       </View>
 
-      <Text style={styles.sectionHeader}>{filter === 'hidden' ? '已隐藏' : '生效中'} · {visible.length} 条</Text>
+      <View style={styles.sectionHeaderRow}>
+        <Text style={styles.sectionHeader}>{filter === 'hidden' ? '已隐藏' : '生效中'}</Text>
+        <Text style={styles.sectionHeaderCount}>{visible.length} 条</Text>
+      </View>
       <View style={styles.card}>
         {visible.length ? visible.map((item, index) => <View key={item.id} style={[styles.memoryRow, index === visible.length - 1 && styles.memoryRowLast]}>
-          <Text style={styles.memoryMeta}>
-            {item.origin === 'user' ? '手写' : item.origin === 'derived' ? '整理' : '自动'}
-            {item.kind === 'episodic' ? ' · 经历' : item.kind === 'procedural' ? ' · 偏好' : ' · 事实'}
-            {item.status === 'suppressed' ? ' · 永不提及' : item.status === 'archived' ? ' · 已归档' : item.status === 'deleted' ? ' · 已遗忘' : ''}
-            {' · '}{formatRelativeTime(item.lastConfirmedAt ?? item.createdAt)}
-          </Text>
+          <View style={styles.memoryMetaRow}>
+            <View style={styles.memoryTagGroup}>
+              <View style={[styles.memoryTag, styles.memoryTagNeutral]}>
+                <Text style={styles.memoryTagNeutralText}>{item.origin === 'user' ? '手写' : item.origin === 'derived' ? '整理' : '自动'}</Text>
+              </View>
+              <View style={[styles.memoryTag, styles.memoryTagKind]}>
+                <Text style={styles.memoryTagKindText}>{item.kind === 'episodic' ? '经历' : item.kind === 'procedural' ? '偏好' : '事实'}</Text>
+              </View>
+              {item.status === 'suppressed' || item.status === 'archived' || item.status === 'deleted' ? (
+                <View style={[styles.memoryTag, item.status === 'archived' ? styles.memoryTagNeutral : styles.memoryTagDanger]}>
+                  <Text style={item.status === 'archived' ? styles.memoryTagMutedText : styles.memoryTagDangerText}>
+                    {item.status === 'suppressed' ? '永不提及' : item.status === 'archived' ? '已归档' : '已遗忘'}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+            <Text style={styles.memoryTime}>{formatRelativeTime(item.lastConfirmedAt ?? item.createdAt)}</Text>
+          </View>
           <Text selectable style={styles.memoryContent}>{item.content}</Text>
           <View style={styles.memoryActions}>
             {item.status === 'archived' || item.status === 'suppressed' || item.status === 'deleted'
@@ -173,27 +188,39 @@ function SwitchRow({ checked, label, onPress }: { checked: boolean; label: strin
 const styles = createThemedStyles(() => ({
   safeArea: { flex: 1, backgroundColor: colors.paper },
   content: { paddingTop: spacing.md, paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl },
-  card: { overflow: 'hidden', borderRadius: 12, backgroundColor: colors.sheet },
+  card: { overflow: 'hidden', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   separator: { height: StyleSheet.hairlineWidth, marginLeft: 16, backgroundColor: colors.lineSoft },
   switchRow: { minHeight: 52, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   switchLabel: { color: colors.ink, fontSize: typography.size.bodyLarge },
   /* RN 的 iOS Switch 自带 alignSelf: 'flex-start'，必须显式覆盖才能垂直居中 */
   switchControl: { alignSelf: 'center' },
   actionRow: { minHeight: 52, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  actionRowText: { color: colors.ink, fontSize: typography.size.bodyLarge },
+  actionRowText: { color: colors.ink, fontSize: typography.size.bodyLarge, ...TABULAR_NUMS },
   footer: { marginTop: spacing.sm, color: colors.inkFaint, fontSize: typography.size.label, lineHeight: 18 },
   filterBar: { marginTop: spacing.lg },
-  sectionHeader: { marginTop: spacing.xl, marginBottom: spacing.sm, color: colors.inkFaint, fontSize: typography.size.label },
+  sectionHeaderRow: { marginTop: spacing.xl, marginBottom: spacing.sm, flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+  sectionHeader: { color: colors.inkFaint, fontSize: typography.size.label },
+  sectionHeaderCount: { color: colors.inkFaint, fontSize: typography.size.label, ...TABULAR_NUMS },
   memoryRow: { paddingHorizontal: 16, paddingVertical: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
   memoryRowLast: { borderBottomWidth: 0 },
-  memoryMeta: { color: colors.inkFaint, fontSize: typography.size.caption },
+  memoryMetaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  memoryTagGroup: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 5 },
+  memoryTag: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: 5 },
+  memoryTagNeutral: { backgroundColor: colors.sheetSubtle },
+  memoryTagNeutralText: { color: colors.inkSoft, fontSize: 11, fontWeight: '500' },
+  memoryTagKind: { backgroundColor: colors.lifeLight },
+  memoryTagKindText: { color: colors.life, fontSize: 11, fontWeight: '500' },
+  memoryTagDanger: { backgroundColor: colors.dangerLight },
+  memoryTagDangerText: { color: colors.danger, fontSize: 11, fontWeight: '500' },
+  memoryTagMutedText: { color: colors.inkFaint, fontSize: 11, fontWeight: '500' },
+  memoryTime: { color: colors.inkFaint, fontSize: 11, ...TABULAR_NUMS },
   memoryContent: { marginTop: 6, color: colors.ink, fontSize: typography.size.bodyLarge, lineHeight: 24 },
   memoryActions: { marginTop: spacing.sm, flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.lg },
   memoryAction: { color: colors.inkSoft, fontSize: typography.size.caption },
   memoryActionRestore: { color: colors.life, fontWeight: '600' },
   memoryActionDanger: { color: colors.danger },
   emptyRow: { padding: 16 },
-  emptyTitle: { color: colors.ink, fontSize: typography.size.bodyLarge, fontWeight: '600' },
+  emptyTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 17 },
   emptyText: { marginTop: 6, color: colors.inkFaint, fontSize: typography.size.caption, lineHeight: 18 },
   disabled: { opacity: 0.5 },
   pressed: { opacity: 0.6 },

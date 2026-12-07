@@ -12,19 +12,19 @@ import { useAi } from '../../src/application/ai/ai-provider';
 import { applyColorTheme, createThemedStyles } from '../../src/shared/theme/app-theme';
 import { haptic } from '../../src/shared/haptics';
 
-const BAR_HEIGHT = 64;
+const BAR_HEIGHT = 62;
 const TAB_ROW_TOP = 6;
-const AI_SIZE = 56;
+const AI_SIZE = 48;
 const AI_RADIUS = AI_SIZE / 2;
-/** 球心低于栏顶的距离，也就是球“坐进”去多深。 */
-const AI_SEAT = 12;
+/** 球心低于栏顶的距离，确保上沿凸出不超过 9px。 */
+const AI_SEAT = 15;
 /** 凹槽比球大的那圈缝隙，保证球与弧线始终不相接。 */
-const AI_GAP = 6;
+const AI_GAP = 5;
 const AI_SOCKET_RADIUS = AI_RADIUS + AI_GAP;
 /** 两端反向圆角在栏顶方向多出来的宽度。 */
-const AI_FILLET_WIDTH = 12;
+const AI_FILLET_WIDTH = 10;
 const AI_TOP_HALF = AI_SOCKET_RADIUS + AI_FILLET_WIDTH;
-const AI_DOCK_HEIGHT = 66;
+const AI_DOCK_HEIGHT = 48;
 
 /** 标签栏顶部为 AI 球留出的凹槽：中段是与球同心的半圆，两端用反向圆角接回栏顶。 */
 function dockedBarPath(width: number, bottom: number): string {
@@ -96,7 +96,7 @@ function AppTabBar({ fontsLoaded }: { fontsLoaded: boolean }) {
   return <View style={[styles.barWrap, { height: totalHeight }]}>
     <Svg height={totalHeight} pointerEvents="none" style={StyleSheet.absoluteFill} width={width}>
       <Path d={showAi ? dockedBarPath(width, totalHeight) : flatBarPath(width, totalHeight)} fill={colors.sheet} />
-      <Path d={showAi ? dockedTopPath(width) : `M0 0 H${width}`} fill="none" stroke={colors.line} strokeWidth={StyleSheet.hairlineWidth} />
+      <Path d={showAi ? dockedTopPath(width) : `M0 0 H${width}`} fill="none" stroke={colors.line} strokeWidth={1} />
     </Svg>
     <View style={styles.barRow}>
       {showAi ? <>
@@ -159,12 +159,12 @@ const styles = createThemedStyles(() => ({
   tabGlyphPlaceholder: { width: 22, height: 22 },
   tabLabel: { color: colors.inkFaint, fontFamily: typography.body, fontSize: 10 },
   tabLabelActive: { color: colors.life, fontWeight: '700' },
-  centerGap: { width: 100 },
-  aiDock: { position: 'absolute', top: -21, left: 0, right: 0, height: AI_DOCK_HEIGHT, alignItems: 'center', justifyContent: 'center' },
+  centerGap: { width: 84 },
+  aiDock: { position: 'absolute', top: -9, left: 0, right: 0, height: AI_DOCK_HEIGHT, alignItems: 'center', justifyContent: 'center' },
   aiScale: { width: AI_SIZE, height: AI_SIZE },
-  aiButton: { width: AI_SIZE, height: AI_SIZE, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: AI_RADIUS, backgroundColor: colors.life, shadowColor: colors.ink, shadowOpacity: 0.13, shadowRadius: 5, shadowOffset: { width: 0, height: 3 }, elevation: 4 },
+  aiButton: { width: AI_SIZE, height: AI_SIZE, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: AI_RADIUS, backgroundColor: colors.life, shadowColor: colors.life, shadowOpacity: 0.22, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
   aiButtonActive: { backgroundColor: colors.lifeDeep },
   aiSheen: { position: 'absolute', top: -18, width: 26, height: AI_SIZE + 36, backgroundColor: 'rgba(255, 255, 255, 0.4)' },
-  aiText: { color: colors.onLife, fontFamily: typography.display, fontSize: 15, fontWeight: '700', letterSpacing: 1.8 },
+  aiText: { color: colors.onLife, fontFamily: typography.display, fontSize: 14, fontWeight: '700', letterSpacing: 1.4 },
   pressed: { opacity: 0.65 },
 }));

@@ -11,7 +11,7 @@ import { useAppState } from '../../application/state/app-state';
 import { pickLocalAudioAssetsWithFailures } from '../../infrastructure/files/local-assets';
 import { persistPickedImage } from '../../infrastructure/files/local-media';
 import { pickMediaFromLibrary } from '../../infrastructure/platform/media-picker';
-import { createThemedStyles } from '../../shared/theme/app-theme';
+import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { ToolPageHeader, ToolPageHeaderAction } from '../../shared/components/tool-page-header';
 import { orderMusicTracksByCollectionEntries } from './music-library';
 import { useMusicPlayer } from './music-player-state';
@@ -284,20 +284,22 @@ export default function MusicPlaylistScreen() {
         <Pressable onPress={() => setActionTrack(null)} style={styles.cancelAction}><Text style={styles.cancelText}>取消</Text></Pressable>
       </DraggableBottomSheet>
 
-      <DraggableBottomSheet keyboardAvoiding onClose={() => setEditingTrack(null)} open={Boolean(editingTrack)} sheetStyle={styles.editSheet}>
+      <DraggableBottomSheet keyboardAvoiding onClose={() => setEditingTrack(null)} open={Boolean(editingTrack)} sheetStyle={[styles.editSheet, styles.editTrackSheet]}>
         <Text style={styles.sheetTitle}>编辑歌曲信息</Text>
-        <Pressable disabled={readingMetadata} onPress={() => void readTrackMetadata()} style={styles.metadataButton}>{readingMetadata ? <ActivityIndicator color={colors.life} size="small" /> : <SymbolView name={{ android: 'refresh', ios: 'arrow.clockwise', web: 'refresh' }} size={17} tintColor={colors.life} type="hierarchical" />}<Text style={styles.metadataButtonText}>{readingMetadata ? '正在读取' : '从文件读取元数据'}</Text></Pressable>
-        <Text style={styles.inputLabel}>歌曲名称</Text><TextInput maxLength={80} onChangeText={setEditingTitle} style={styles.editInput} value={editingTitle} />
-        <Text style={styles.inputLabel}>艺术家</Text><TextInput maxLength={80} onChangeText={setEditingArtist} style={styles.editInput} value={editingArtist} />
-        <Text style={styles.inputLabel}>专辑</Text><TextInput maxLength={80} onChangeText={setEditingAlbum} style={styles.editInput} value={editingAlbum} />
-        <Text style={styles.inputLabel}>音质标记</Text><View style={styles.qualityPicker}>{QUALITY_OPTIONS.map((option) => <Pressable key={option.value ?? 'none'} onPress={() => setEditingQuality(option.value)} style={[styles.qualityOption, editingQuality === option.value && styles.qualityOptionActive]}><Text style={[styles.qualityOptionText, editingQuality === option.value && styles.qualityOptionTextActive]}>{option.label}</Text></Pressable>)}</View>
-        <Pressable disabled={!editingTitle.trim() || readingMetadata} onPress={() => void saveTrackEdit()} style={[styles.confirmButton, (!editingTitle.trim() || readingMetadata) && styles.disabled]}><Text style={styles.confirmButtonText}>保存</Text></Pressable>
+        <ScrollView keyboardShouldPersistTaps="handled" nestedScrollEnabled showsVerticalScrollIndicator={false} style={styles.editScroll}>
+          <Pressable disabled={readingMetadata} onPress={() => void readTrackMetadata()} style={styles.metadataButton}>{readingMetadata ? <ActivityIndicator color={colors.life} size="small" /> : <SymbolView name={{ android: 'refresh', ios: 'arrow.clockwise', web: 'refresh' }} size={17} tintColor={colors.life} type="hierarchical" />}<Text style={styles.metadataButtonText}>{readingMetadata ? '正在读取' : '从文件读取元数据'}</Text></Pressable>
+          <Text style={styles.inputLabel}>歌曲名称</Text><TextInput maxLength={80} onChangeText={setEditingTitle} style={styles.editInput} value={editingTitle} />
+          <Text style={styles.inputLabel}>艺术家</Text><TextInput maxLength={80} onChangeText={setEditingArtist} style={styles.editInput} value={editingArtist} />
+          <Text style={styles.inputLabel}>专辑</Text><TextInput maxLength={80} onChangeText={setEditingAlbum} style={styles.editInput} value={editingAlbum} />
+          <Text style={styles.inputLabel}>音质标记</Text><View style={styles.qualityPicker}>{QUALITY_OPTIONS.map((option) => <Pressable key={option.value ?? 'none'} onPress={() => setEditingQuality(option.value)} style={[styles.qualityOption, editingQuality === option.value && styles.qualityOptionActive]}><Text style={[styles.qualityOptionText, editingQuality === option.value && styles.qualityOptionTextActive]}>{option.label}</Text></Pressable>)}</View>
+          <Pressable disabled={!editingTitle.trim() || readingMetadata} onPress={() => void saveTrackEdit()} style={[styles.confirmButton, (!editingTitle.trim() || readingMetadata) && styles.disabled]}><Text style={styles.confirmButtonText}>保存</Text></Pressable>
+        </ScrollView>
       </DraggableBottomSheet>
 
       <DraggableBottomSheet onClose={() => setPickerVisible(false)} open={pickerVisible} sheetStyle={[styles.pickerSheet, { paddingBottom: Math.max(spacing.lg, insets.bottom + spacing.md) }]}>
             <View style={styles.sheetHeader}><View><Text style={styles.sheetTitle}>添加歌曲</Text><Text style={styles.sheetMeta}>已选择 {selectedTrackIds.size} 首</Text></View><Pressable accessibilityLabel="关闭" onPress={() => setPickerVisible(false)} style={styles.sheetClose}><SymbolView name={{ android: 'close', ios: 'xmark', web: 'close' }} size={19} tintColor={colors.inkSoft} type="hierarchical" /></Pressable></View>
             <Pressable disabled={importing} onPress={() => void importLocalMusic()} style={({ pressed }) => [styles.importButton, importing && styles.disabled, pressed && styles.pressed]}><SymbolView name={{ android: 'upload_file', ios: 'square.and.arrow.down', web: 'upload_file' }} size={18} tintColor={colors.life} type="hierarchical" /><Text style={styles.importText}>{importing ? '正在导入' : '从本地导入'}</Text></Pressable>
-            <ScrollView contentContainerStyle={styles.pickerContent} style={styles.pickerList}>{availableTracks.map((track) => <PickerTrackRow key={track.id} checked={selectedTrackIds.has(track.id)} media={mediaById.get(track.coverMediaId ?? '')} onToggle={toggleSelectedTrack} track={track} />)}{!availableTracks.length ? <View style={styles.pickerEmpty}><Text style={styles.emptyText}>曲库中的歌曲都已加入这个歌单</Text></View> : null}</ScrollView>
+            <ScrollView contentContainerStyle={styles.pickerContent} nestedScrollEnabled style={styles.pickerList}>{availableTracks.map((track) => <PickerTrackRow key={track.id} checked={selectedTrackIds.has(track.id)} media={mediaById.get(track.coverMediaId ?? '')} onToggle={toggleSelectedTrack} track={track} />)}{!availableTracks.length ? <View style={styles.pickerEmpty}><Text style={styles.emptyText}>曲库中的歌曲都已加入这个歌单</Text></View> : null}</ScrollView>
             <Pressable disabled={!selectedTrackIds.size} onPress={() => void addSelectedTracks()} style={[styles.confirmButton, !selectedTrackIds.size && styles.disabled]}><Text style={styles.confirmButtonText}>添加 {selectedTrackIds.size ? `${selectedTrackIds.size} 首` : '歌曲'}</Text></Pressable>
       </DraggableBottomSheet>
 
@@ -342,79 +344,81 @@ const styles = createThemedStyles(() => ({
   content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl },
   contentPlaying: { paddingBottom: 150 },
   summary: { paddingTop: spacing.md, paddingBottom: spacing.lg, flexDirection: 'row', alignItems: 'center' },
-  summaryCover: { borderRadius: 6 },
+  summaryCover: { borderRadius: 10 },
   summaryCopy: { flex: 1, minWidth: 0, marginLeft: spacing.md },
-  summaryMeta: { marginTop: 5, color: colors.inkFaint, fontSize: 10 },
+  summaryMeta: { marginTop: 5, color: colors.inkFaint, fontSize: 11, ...TABULAR_NUMS },
   primaryActions: { flexDirection: 'row', gap: spacing.sm },
-  playAll: { flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderRadius: 6, backgroundColor: colors.life },
-  playAllText: { color: colors.onLife, fontSize: 12, fontWeight: '700' },
-  shuffle: { flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lifeLine, borderRadius: 6, backgroundColor: colors.sheet },
-  shuffleText: { color: colors.life, fontSize: 12, fontWeight: '700' },
+  playAll: { flex: 1, minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderRadius: 12, backgroundColor: colors.life },
+  playAllText: { color: colors.onLife, fontSize: 13, fontWeight: '700' },
+  shuffle: { flex: 1, minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 12, backgroundColor: colors.sheet },
+  shuffleText: { color: colors.life, fontSize: 13, fontWeight: '700' },
   listHeader: { minHeight: 54, marginTop: spacing.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   listTitleRow: { flexDirection: 'row', alignItems: 'baseline' },
   listTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 18 },
   addButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
   trackRow: { minHeight: 66, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
   trackMain: { flex: 1, minWidth: 0, minHeight: 66, flexDirection: 'row', alignItems: 'center' },
-  trackCover: { borderRadius: 6 },
+  trackCover: { borderRadius: 8 },
   trackCopy: { flex: 1, minWidth: 0, marginLeft: spacing.sm },
   trackTitle: { color: colors.ink, fontSize: 14, fontWeight: '600' },
   trackTitleRow: { minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   trackTitleActive: { color: colors.life },
   trackMetaRow: { marginTop: 5, flexDirection: 'row', alignItems: 'center' },
-  trackMeta: { flex: 1, minWidth: 0, color: colors.inkFaint, fontSize: 10 },
+  trackMeta: { flex: 1, minWidth: 0, color: colors.inkFaint, fontSize: 11 },
   moreButton: { width: 44, height: 52, alignItems: 'center', justifyContent: 'center' },
   empty: { paddingVertical: spacing.xxl, alignItems: 'center' },
   missing: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   emptyTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 17 },
-  emptyText: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 11, textAlign: 'center' },
-  emptyAction: { minWidth: 148, minHeight: 46, marginTop: spacing.lg, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lifeLine, borderRadius: 6, backgroundColor: colors.lifeLight },
+  emptyText: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 12, textAlign: 'center' },
+  emptyAction: { minWidth: 148, minHeight: 44, marginTop: spacing.lg, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 12, backgroundColor: colors.lifeLight },
   emptyActionPressed: { opacity: 0.68 },
-  emptyActionText: { color: colors.life, fontSize: 11, fontWeight: '700' },
+  emptyActionText: { color: colors.life, fontSize: 12, fontWeight: '700' },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.backdropStrong },
   handle: { width: 36, height: 4, marginBottom: spacing.md, alignSelf: 'center', borderRadius: 2, backgroundColor: colors.line },
   pickerSheet: { maxHeight: '82%', paddingTop: spacing.md, paddingHorizontal: spacing.lg, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, backgroundColor: colors.sheet },
   sheetHeader: { minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sheetTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 19 },
-  sheetMeta: { marginTop: 3, color: colors.inkFaint, fontSize: 9 },
+  sheetMeta: { marginTop: 3, color: colors.inkFaint, fontSize: 11, ...TABULAR_NUMS },
   sheetClose: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
-  importButton: { minHeight: 48, marginTop: spacing.sm, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: 6, backgroundColor: colors.lifeLight },
-  importText: { color: colors.life, fontSize: 11, fontWeight: '700' },
-  pickerList: { marginTop: spacing.sm },
+  importButton: { minHeight: 48, marginTop: spacing.sm, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 12, backgroundColor: colors.lifeLight },
+  importText: { color: colors.life, fontSize: 12, fontWeight: '700' },
+  pickerList: { minHeight: 0, flexGrow: 0, flexShrink: 1, marginTop: spacing.sm },
   pickerContent: { paddingBottom: spacing.md },
   pickerRow: { minHeight: 66, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
-  pickerCover: { marginLeft: spacing.xs, borderRadius: 6 },
+  pickerCover: { marginLeft: spacing.xs, borderRadius: 8 },
   checkbox: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 12 },
   checkboxActive: { borderColor: colors.life, backgroundColor: colors.life },
   pickerEmpty: { minHeight: 120, alignItems: 'center', justifyContent: 'center' },
-  confirmButton: { minHeight: 50, marginTop: spacing.sm, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.life },
-  confirmButtonText: { color: colors.onLife, fontSize: 11, fontWeight: '700' },
+  confirmButton: { minHeight: 50, marginTop: spacing.sm, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.life },
+  confirmButtonText: { color: colors.onLife, fontSize: 13, fontWeight: '700' },
   actionSheet: { padding: spacing.lg, paddingBottom: spacing.xxl, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, backgroundColor: colors.sheet },
   actionPreview: { minHeight: 72, paddingBottom: spacing.md, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   previewCopy: { flex: 1, minWidth: 0, marginLeft: spacing.md },
   previewTitle: { color: colors.ink, fontSize: 14, fontWeight: '600' },
-  previewMeta: { marginTop: 4, color: colors.inkFaint, fontSize: 10 },
-  actionPlaylistHeader: { minHeight: 88, marginBottom: spacing.sm, padding: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderRadius: 6, backgroundColor: colors.paper },
+  previewMeta: { marginTop: 4, color: colors.inkFaint, fontSize: 11 },
+  actionPlaylistHeader: { minHeight: 88, marginBottom: spacing.sm, padding: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.paper },
   actionPlaylistCoverButton: { width: 66, height: 66 },
   actionPlaylistCoverPressed: { opacity: 0.68 },
-  actionPlaylistCover: { borderRadius: 6 },
+  actionPlaylistCover: { borderRadius: 10 },
   actionPlaylistCoverEdit: { position: 'absolute', right: 0, bottom: 0, width: 22, height: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.paper, borderRadius: 11, backgroundColor: colors.sheet },
   actionPlaylistCopy: { flex: 1, minWidth: 0, marginLeft: spacing.md },
-  actionPlaylistLabel: { color: colors.inkFaint, fontSize: 10, letterSpacing: 1 },
+  actionPlaylistLabel: { color: colors.inkFaint, fontSize: 11, letterSpacing: 1 },
   actionPlaylistTitle: { marginTop: 2, color: colors.ink, fontFamily: typography.display, fontSize: 18, lineHeight: 23 },
-  actionPlaylistMeta: { marginTop: 3, color: colors.inkFaint, fontSize: 10 },
+  actionPlaylistMeta: { marginTop: 3, color: colors.inkFaint, fontSize: 11, ...TABULAR_NUMS },
   actionOption: { minHeight: 54, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
-  actionLabel: { color: colors.ink, fontSize: 12 },
+  actionLabel: { color: colors.ink, fontSize: 13 },
   actionLabelDanger: { color: colors.danger },
   cancelAction: { minHeight: 48, marginTop: spacing.md, alignItems: 'center', justifyContent: 'center' },
-  cancelText: { color: colors.inkSoft, fontSize: 11, fontWeight: '600' },
+  cancelText: { color: colors.inkSoft, fontSize: 12, fontWeight: '600' },
   editSheet: { padding: spacing.lg, paddingBottom: spacing.xxl, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, backgroundColor: colors.sheet },
-  metadataButton: { minHeight: 44, marginTop: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lifeLine, borderRadius: 6, backgroundColor: colors.lifeLight },
-  metadataButtonText: { color: colors.life, fontSize: 11, fontWeight: '700' },
+  editTrackSheet: { maxHeight: '88%' },
+  editScroll: { minHeight: 0, flexGrow: 0, flexShrink: 1 },
+  metadataButton: { minHeight: 44, marginTop: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 12, backgroundColor: colors.lifeLight },
+  metadataButtonText: { color: colors.life, fontSize: 12, fontWeight: '700' },
   inputLabel: { marginTop: spacing.md, color: colors.inkFaint, fontSize: typography.size.meta },
-  renameInput: { marginTop: spacing.lg }, editInput: { minHeight: 52, marginTop: spacing.sm, paddingHorizontal: spacing.md, borderRadius: 6, backgroundColor: colors.paper, color: colors.ink, fontSize: 14 },
+  renameInput: { marginTop: spacing.lg }, editInput: { minHeight: 50, marginTop: spacing.sm, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.paper, color: colors.ink, fontSize: 14 },
   qualityPicker: { marginTop: spacing.sm, flexDirection: 'row', gap: spacing.sm },
-  qualityOption: { minWidth: 72, minHeight: 40, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderRadius: 6, backgroundColor: colors.paper },
+  qualityOption: { minWidth: 72, minHeight: 40, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 10, backgroundColor: colors.paper },
   qualityOptionActive: { borderColor: colors.lifeLine, backgroundColor: colors.lifeLight },
   qualityOptionText: { color: colors.inkFaint, fontSize: 11, fontWeight: '700' },
   qualityOptionTextActive: { color: colors.life },

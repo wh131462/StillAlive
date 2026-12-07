@@ -5,7 +5,7 @@ import type { Book, Media, ReadingNoteSource } from '@still-alive/types';
 import { colors, spacing, typography } from '@still-alive/tokens';
 import { useAppState } from '../state/app-state';
 import { readingSourceQuote, readingSourceTitle } from '../reading-share';
-import { createThemedStyles } from '../../shared/theme/app-theme';
+import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 
 type ReadingShareVariant = 'composer' | 'detail' | 'feed' | 'share';
 
@@ -78,11 +78,11 @@ function bookMeta(book: Book | null): string {
 }
 
 const styles = createThemedStyles(() => ({
-  card: { minHeight: 88, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lifeLine, backgroundColor: colors.lifeLight },
-  cardComposer: { backgroundColor: colors.paper },
-  cardShare: { borderTopRightRadius: 18, borderBottomLeftRadius: 18, backgroundColor: colors.paper },
+  card: { minHeight: 88, overflow: 'hidden', borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 12, backgroundColor: colors.lifeLight },
+  cardComposer: { borderColor: colors.line, backgroundColor: colors.paper },
+  cardShare: { borderColor: colors.line, borderRadius: 12, backgroundColor: colors.paper },
   cardPressed: { opacity: 0.7 },
-  cover: { flexShrink: 0, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.sheet },
+  cover: { flexShrink: 0, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.sheet },
   coverFeed: { width: 40, height: 54 },
   coverLarge: { width: 44, height: 60 },
   coverShare: { width: 52, height: 70 },
@@ -92,14 +92,14 @@ const styles = createThemedStyles(() => ({
   quoteBlock: { paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.lg },
   composerQuoteScroll: { maxHeight: 152 },
   quoteHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  quoteLabel: { color: colors.life, fontFamily: typography.mono, fontSize: 9, fontWeight: '700', letterSpacing: 0.8 },
+  quoteLabel: { color: colors.life, fontFamily: typography.mono, fontSize: 11, fontWeight: '700', letterSpacing: 0.8 },
   quote: { marginTop: spacing.sm, color: colors.ink, fontFamily: typography.display, fontSize: 14, lineHeight: 23 },
-  sourceRow: { minHeight: 76, padding: spacing.sm, flexDirection: 'row', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.lifeLine, backgroundColor: colors.paper },
+  sourceRow: { minHeight: 76, padding: spacing.sm, flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.paper },
   sourceRowOnly: { borderTopWidth: 0 },
   sourceCopy: { flex: 1, minWidth: 0, marginLeft: spacing.md },
-  sourceLabel: { color: colors.life, fontFamily: typography.mono, fontSize: 8, fontWeight: '700', letterSpacing: 0.8 },
+  sourceLabel: { color: colors.life, fontFamily: typography.mono, fontSize: 11, fontWeight: '700', letterSpacing: 0.8 },
   title: { marginTop: 4, color: colors.ink, fontFamily: typography.display, fontSize: 14 },
-  meta: { marginTop: 3, color: colors.inkFaint, fontSize: 9 },
+  meta: { marginTop: 3, color: colors.inkFaint, fontSize: 11, ...TABULAR_NUMS },
   action: { width: 32, height: 32, marginLeft: spacing.xs, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   removeAction: { width: 32, height: 32, marginLeft: spacing.xs, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: colors.lineSoft },
   actionPressed: { opacity: 0.58 },

@@ -168,7 +168,7 @@ function resolveBirthdays(withinDays: number, data: KnowledgeDataInput, now: Dat
       ? `农历${lunarDayLabel(entry.date) ?? '日期未知'}（对应公历 ${solar}，${when}）`
       : `公历 ${solar}（${when}）`;
     return {
-      label: `${entry.name} · 下一次生日`,
+      label: `${entry.name}的下一次生日`,
       value,
       citationId: '',
       source: entry.personId ? { kind: 'person', id: entry.personId } as StructuredFact['source'] : null,
@@ -190,7 +190,7 @@ function resolvePeople(query: Extract<StructuredQuery, { kind: 'people' }>, data
     return true;
   });
   const facts = matched.slice(0, 8).map((person) => ({
-    label: `人物 · ${person.nickname.trim() || person.name}`,
+    label: `人物 ${person.nickname.trim() || person.name}`,
     value: [person.relationToMe?.trim(), person.bio?.trim(), person.impression?.trim()].filter(Boolean).join('；') || '资料未填写',
     citationId: '',
     source: { kind: 'person', id: person.id } as StructuredFact['source'],
@@ -212,14 +212,14 @@ function resolveMusic(query: Extract<StructuredQuery, { kind: 'music' }>, data: 
     const artists = new Map<string, number>();
     for (const track of tracks) artists.set(track.artist?.trim() || '未知歌手', (artists.get(track.artist?.trim() || '未知歌手') ?? 0) + track.playCount);
     [...artists.entries()].filter(([, plays]) => plays > 0).sort((left, right) => right[1] - left[1]).slice(0, 5).forEach(([artist, plays]) => {
-      facts.push({ label: `常听歌手 · ${artist}`, value: `本机累计播放 ${plays} 次`, citationId: '', source: null });
+      facts.push({ label: `常听歌手 ${artist}`, value: `本机累计播放 ${plays} 次`, citationId: '', source: null });
     });
     tracks.filter((track) => track.playCount > 0).sort((left, right) => right.playCount - left.playCount).slice(0, 5).forEach((track) => {
-      facts.push({ label: `常听歌曲 · ${track.title}`, value: `${track.artist?.trim() || '未知歌手'} · 播放 ${track.playCount} 次`, citationId: '', source: { kind: 'music', id: track.id } });
+      facts.push({ label: `常听歌曲《${track.title}》`, value: `${track.artist?.trim() || '未知歌手'}（播放 ${track.playCount} 次）`, citationId: '', source: { kind: 'music', id: track.id } });
     });
   } else {
     tracks.slice(0, 8).forEach((track) => {
-      facts.push({ label: `${personName ? `${personName} 收藏 · ` : ''}${track.title}`, value: `${track.artist?.trim() || '未知歌手'}${track.playCount ? ` · 播放 ${track.playCount} 次` : ''}`, citationId: '', source: { kind: 'music', id: track.id } });
+      facts.push({ label: `${personName ? `${personName}收藏的` : ''}《${track.title}》`, value: `${track.artist?.trim() || '未知歌手'}${track.playCount ? `（播放 ${track.playCount} 次）` : ''}`, citationId: '', source: { kind: 'music', id: track.id } });
     });
   }
   return { kind: 'music', facts, renderedText: facts.map((fact) => `${fact.label}：${fact.value}`).join('\n'), entityIds: { postIds: [], personIds: [], trackIds: tracks.map((track) => track.id), bookIds: [] } };
@@ -240,12 +240,12 @@ function resolveLedger(query: Extract<StructuredQuery, { kind: 'ledger' }>, data
   for (const item of transactions.filter((entry) => entry.type === 'expense')) categories.set(item.category, (categories.get(item.category) ?? 0) + item.amountCents);
   const period = query.month ?? (query.from || query.to ? `${query.from ?? '—'} 至 ${query.to ?? '—'}` : '');
   const facts: StructuredFact[] = [
-    { label: `账本${period ? ` · ${period}` : ''} · 支出`, value: formatMoney(expense), citationId: '', source: null },
-    { label: `账本${period ? ` · ${period}` : ''} · 收入`, value: formatMoney(income), citationId: '', source: null },
+    { label: `账本${period ? ` ${period}` : ''} 支出`, value: formatMoney(expense), citationId: '', source: null },
+    { label: `账本${period ? ` ${period}` : ''} 收入`, value: formatMoney(income), citationId: '', source: null },
     { label: '结余', value: formatMoney(income - expense), citationId: '', source: null },
   ];
   [...categories.entries()].sort((left, right) => right[1] - left[1]).slice(0, 5).forEach(([category, cents]) => {
-    facts.push({ label: `支出分类 · ${category}`, value: formatMoney(cents), citationId: '', source: null });
+    facts.push({ label: `支出分类 ${category}`, value: formatMoney(cents), citationId: '', source: null });
   });
   return { kind: 'ledger', facts, renderedText: facts.map((fact) => `${fact.label}：${fact.value}`).join('\n'), entityIds: { postIds: [], personIds: [], trackIds: [], bookIds: [] } };
 }
@@ -276,7 +276,7 @@ function resolveExcerpts(query: Extract<StructuredQuery, { kind: 'excerpts' }>, 
   if (query.bookTitle) excerpts = excerpts.filter((excerpt) => (excerpt.bookTitle ?? data.books.find((book) => book.id === excerpt.bookId)?.title ?? '').includes(query.bookTitle ?? ''));
   const selected = excerpts.slice(0, 8);
   const facts = selected.map((excerpt) => ({
-    label: `摘抄 · ${excerpt.bookTitle ?? data.books.find((book) => book.id === excerpt.bookId)?.title ?? '未知书籍'}`,
+    label: `摘抄《${excerpt.bookTitle ?? data.books.find((book) => book.id === excerpt.bookId)?.title ?? '未知书籍'}》`,
     value: excerpt.text.slice(0, 80),
     citationId: '',
     source: { kind: 'excerpt', id: excerpt.id } as StructuredFact['source'],

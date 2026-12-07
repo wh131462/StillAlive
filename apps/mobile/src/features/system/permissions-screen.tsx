@@ -5,7 +5,7 @@ import type { AndroidSymbol, SFSymbol } from 'expo-symbols';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing, typography } from '@still-alive/tokens';
-import { createThemedStyles } from '../../shared/theme/app-theme';
+import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { ToolPageHeader } from '../../shared/components/tool-page-header';
 import { getAppPermissionStatus, openAppSettings } from '../../infrastructure/platform/app-permissions';
 import type { AppPermission, AppPermissionStatus } from '../../infrastructure/platform/app-permissions';
@@ -131,8 +131,8 @@ const styles = createThemedStyles(() => ({
   content: { padding: spacing.lg, paddingBottom: spacing.xxl },
   sectionHeader: { marginTop: spacing.md, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
   sectionTitle: { marginTop: spacing.sm, color: colors.ink, fontFamily: typography.display, fontSize: 24 },
-  summary: { maxWidth: '48%', color: colors.inkFaint, fontSize: typography.size.meta, lineHeight: 17, textAlign: 'right' },
-  permissionList: { marginTop: spacing.lg, overflow: 'hidden', borderRadius: 6, backgroundColor: colors.sheet },
+  summary: { maxWidth: '48%', color: colors.inkFaint, fontSize: typography.size.meta, lineHeight: 17, textAlign: 'right', ...TABULAR_NUMS },
+  permissionList: { marginTop: spacing.lg, overflow: 'hidden', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   permissionRow: { minHeight: 88, padding: spacing.md, flexDirection: 'row', alignItems: 'center' },
   permissionIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: colors.lifeLight },
   permissionCopy: { minWidth: 0, flex: 1, marginLeft: spacing.md },
@@ -147,9 +147,9 @@ const styles = createThemedStyles(() => ({
   permissionAction: { marginLeft: spacing.sm, flexDirection: 'row', alignItems: 'center' },
   permissionActionText: { color: colors.life, fontSize: typography.size.meta, fontWeight: '800' },
   separator: { height: StyleSheet.hairlineWidth, marginLeft: 72, backgroundColor: colors.line },
-  retry: { minHeight: 44, marginTop: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.sheet },
+  retry: { minHeight: 44, marginTop: spacing.md, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet },
   retryText: { color: colors.life, fontSize: typography.size.caption, fontWeight: '700' },
-  note: { marginTop: spacing.xl, padding: spacing.md, flexDirection: 'row', alignItems: 'flex-start', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderRadius: 6 },
+  note: { marginTop: spacing.xl, padding: spacing.md, flexDirection: 'row', alignItems: 'flex-start', borderWidth: 1, borderColor: colors.line, borderRadius: 14 },
   noteText: { flex: 1, marginLeft: spacing.sm, color: colors.inkFaint, fontSize: typography.size.caption, lineHeight: 18 },
   pressed: { opacity: 0.7 },
 }));

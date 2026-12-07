@@ -3,7 +3,7 @@ import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import type { ImagePickerAsset } from 'expo-image-picker';
 import { RecordingPresets, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import { SymbolView } from 'expo-symbols';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AndroidSymbol, SFSymbol } from 'expo-symbols';
 import {
   ActivityIndicator,
@@ -16,6 +16,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { feedback } from '../../shared/feedback';
@@ -34,7 +35,7 @@ import type { EditorAiAction } from '../../application/ai/ai-tasks';
 import { aiErrorMessage, isOutputTruncated } from '../ai/ai-copy';
 import { isAiRequestError } from '../../infrastructure/ai/ai-types';
 import * as Clipboard from 'expo-clipboard';
-import { createThemedStyles, editorTheme } from '../../shared/theme/app-theme';
+import { avatarTone, createThemedStyles, editorTheme, floatingShadow, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { persistPickedMedia, persistVoiceRecording } from '../../infrastructure/files/local-media';
 import { resolveDeviceLocation, warmDeviceLocation } from '../../infrastructure/platform/device-location';
 import { ensureAppPermission } from '../../infrastructure/platform/app-permissions';
@@ -54,9 +55,15 @@ import type { DateParts } from '../people/date-time-picker';
 export default function EditorScreen() {
   const router = useRouter();
   const navigation = useNavigation();
-  const { dayKey: requestedDayKey, musicTrackId, personId, postId, sourceBookId, sourceExcerptId } = useLocalSearchParams<{ dayKey?: string; musicTrackId?: string; personId?: string; postId?: string; sourceBookId?: string; sourceExcerptId?: string }>();
+  const { height: windowHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const aiPreviewPaddingBottom = Math.max(spacing.lg, insets.bottom + spacing.md);
+  const aiPreviewSheetMaxHeight = Math.max(360, Math.round(windowHeight * 0.86));
+  const aiPreviewScrollMaxHeight = Math.max(160, aiPreviewSheetMaxHeight - aiPreviewPaddingBottom - 230);
+  const { dayKey: requestedDayKey, musicTrackId, personId, postId, quickAction, sourceBookId, sourceExcerptId } = useLocalSearchParams<{ dayKey?: string; musicTrackId?: string; personId?: string; postId?: string; quickAction?: string; sourceBookId?: string; sourceExcerptId?: string }>();
   const { bookExcerpts, books, createPerson, deleteReadingNoteSource, discardMedia, getPersonIdsByPost, loadDraft, media, musicTracks, people, posts, readingNoteSources, ready, saveDraft, saveMedia, savePost, saveReadingNoteSource, today, todayCheckIn, updatePost } = useAppState();
   const initializedRef = useRef(false);
+  const quickActionHandledRef = useRef(false);
   const allowExitRef = useRef(false);
   const initialBodyRef = useRef('');
   const initialPersonIdsRef = useRef<string[]>([]);
@@ -231,7 +238,7 @@ export default function EditorScreen() {
       void task.then(() => {
         if (pendingDraftSaveRef.current === task) {
           setDraftSaveFailed(false);
-          setDraftStatus(`已保存 · ${formatClockTime()}`);
+          setDraftStatus(`已保存 ${formatClockTime()}`);
           scheduleDraftStatusReset();
         }
       }).catch(() => {
@@ -348,7 +355,7 @@ export default function EditorScreen() {
     pendingDraftSaveRef.current = task;
     void task.then(() => {
       setDraftSaveFailed(false);
-      setDraftStatus(`已保存 · ${formatClockTime()}`);
+      setDraftStatus(`已保存 ${formatClockTime()}`);
       scheduleDraftStatusReset();
     }).catch(() => {
       setDraftSaveFailed(true);
@@ -393,7 +400,7 @@ export default function EditorScreen() {
       setSaving(false);
       setSaved(true);
       setDraftSaveFailed(false);
-      setDraftStatus(`已记下 · ${formatClockTime()}`);
+      setDraftStatus(`已记下 ${formatClockTime()}`);
       haptic('success');
       await new Promise((resolve) => setTimeout(resolve, 650));
       if (musicTrackId && !postId) router.replace('/');
@@ -559,6 +566,13 @@ export default function EditorScreen() {
     Keyboard.dismiss();
     setImageSourcePickerOpen(true);
   };
+
+  useEffect(() => {
+    if (!initialized || quickAction !== 'photo' || quickActionHandledRef.current) return;
+    quickActionHandledRef.current = true;
+    Keyboard.dismiss();
+    setImageSourcePickerOpen(true);
+  }, [initialized, quickAction]);
 
   const handleTakeMedia = async (mediaType: 'images' | 'videos') => {
     setImageSourcePickerOpen(false);
@@ -863,11 +877,12 @@ export default function EditorScreen() {
                 </View>
                 <Pressable accessibilityRole="button" onPress={() => setPersonPickerOpen(false)} style={styles.sheetClose}><Text style={styles.sheetCloseText}>完成</Text></Pressable>
               </View>
-              <ScrollView style={styles.personList} keyboardShouldPersistTaps="handled">
+              <ScrollView keyboardShouldPersistTaps="handled" nestedScrollEnabled style={styles.personList}>
                 {people.map((person) => {
                   const selected = selectedPersonIds.includes(person.id);
+                  const tone = avatarTone(person.id);
                   return <Pressable key={person.id} accessibilityRole="button" accessibilityState={{ selected }} onPress={() => selectPerson(person)} style={styles.personRow}>
-                    <View style={styles.avatar}><Text style={styles.avatarText}>{personDisplayName(person).slice(0, 1)}</Text></View>
+                    <View style={[styles.avatar, { backgroundColor: tone.backgroundColor }]}><Text style={[styles.avatarText, { color: tone.color }]}>{personDisplayName(person).slice(0, 1)}</Text></View>
                     <View style={styles.personInfo}><Text style={styles.personName}>{personDisplayName(person)}</Text><Text style={styles.personRelation}>{person.relationToMe ?? '还没有填写关系'}</Text></View>
                     <Text style={[styles.personSelect, selected && styles.personSelected]}>{selected ? '取消关联' : '提到'}</Text>
                   </Pressable>;
@@ -908,15 +923,17 @@ export default function EditorScreen() {
           <View style={styles.aiGenerating}><ActivityIndicator color={colors.life} size="small" /><Text style={styles.aiGeneratingTitle}>AI 正在写</Text><Pressable accessibilityRole="button" onPress={cancelAiGeneration} style={({ pressed }) => [styles.aiGeneratingCancel, pressed && styles.pressed]}><Text style={styles.aiGeneratingCancelText}>取消</Text></Pressable></View>
         </DraggableBottomSheet>
 
-        <DraggableBottomSheet accessibilityLabel="AI 写作" keyboardAvoiding onClose={() => setAiActionSheetOpen(false)} open={aiActionSheetOpen} sheetStyle={styles.aiSheet}>
+        <DraggableBottomSheet accessibilityLabel="AI 写作" keyboardAvoiding onClose={() => setAiActionSheetOpen(false)} open={aiActionSheetOpen} sheetStyle={[styles.aiSheet, styles.aiMenuSheet]}>
           <Text style={styles.aiSheetTitle}>AI 写作</Text>
           <Text style={styles.aiSheetHint}>结果先预览，不会自动保存。</Text>
-          <AiActionOption label="直接生成一条" hint="自己写一句提示，AI 据此写一条新记录" onPress={() => { setAiActionSheetOpen(false); setAiGenerateSheetOpen(true); }} />
-          <View style={styles.aiDividerRow}><View style={styles.aiDivider} /><Text style={styles.aiDividerText}>基于当前草稿</Text><View style={styles.aiDivider} /></View>
-          <AiActionOption disabled={!body.trim()} label="润色这段" hint="更顺、更具体，保留原意" onPress={() => void runAiAction('polish')} />
-          <AiActionOption disabled={!body.trim()} label="继续写" hint="接着草稿再写 2–3 句" onPress={() => void runAiAction('continue')} />
-          <AiActionOption disabled={!body.trim()} label="起一个标题" hint="不超过 14 个汉字" onPress={() => void runAiAction('title')} />
-          <AiActionOption disabled={!body.trim()} label="整理成一条记录" hint="调整顺序、删掉重复" onPress={() => void runAiAction('organize')} />
+          <ScrollView bounces={false} nestedScrollEnabled showsVerticalScrollIndicator={false} style={styles.aiMenuScroll}>
+            <AiActionOption label="直接生成一条" hint="自己写一句提示，AI 据此写一条新记录" onPress={() => { setAiActionSheetOpen(false); setAiGenerateSheetOpen(true); }} />
+            <View style={styles.aiDividerRow}><View style={styles.aiDivider} /><Text style={styles.aiDividerText}>基于当前草稿</Text><View style={styles.aiDivider} /></View>
+            <AiActionOption disabled={!body.trim()} label="润色这段" hint="更顺、更具体，保留原意" onPress={() => void runAiAction('polish')} />
+            <AiActionOption disabled={!body.trim()} label="继续写" hint="接着草稿再写 2–3 句" onPress={() => void runAiAction('continue')} />
+            <AiActionOption disabled={!body.trim()} label="起一个标题" hint="不超过 14 个汉字" onPress={() => void runAiAction('title')} />
+            <AiActionOption disabled={!body.trim()} label="整理成一条记录" hint="调整顺序、删掉重复" onPress={() => void runAiAction('organize')} />
+          </ScrollView>
         </DraggableBottomSheet>
 
         <DraggableBottomSheet accessibilityLabel="直接生成" keyboardAvoiding onClose={() => setAiGenerateSheetOpen(false)} open={aiGenerateSheetOpen} sheetStyle={styles.aiSheet}>
@@ -940,10 +957,10 @@ export default function EditorScreen() {
           </View>
         </DraggableBottomSheet>
 
-        <DraggableBottomSheet accessibilityLabel="AI 生成结果" onClose={() => setAiPreview(null)} open={Boolean(aiPreview)} sheetStyle={[styles.aiSheet, styles.aiPreviewSheet]}>
+        <DraggableBottomSheet accessibilityLabel="AI 生成结果" onClose={() => setAiPreview(null)} open={Boolean(aiPreview)} sheetStyle={[styles.aiSheet, { maxHeight: aiPreviewSheetMaxHeight, paddingBottom: aiPreviewPaddingBottom }]}>
           <Text style={styles.aiSheetTitle}>{aiPreview?.action === 'title' ? 'AI 标题' : aiPreview?.action === 'generate' ? 'AI 写的记录' : 'AI 草稿'}</Text>
           <Text style={styles.aiSheetHint}>写入后仍可用撤销恢复。</Text>
-          <ScrollView alwaysBounceVertical contentContainerStyle={styles.aiPreviewContent} keyboardShouldPersistTaps="handled" nestedScrollEnabled persistentScrollbar showsVerticalScrollIndicator style={styles.aiPreviewScroll}><Text style={styles.aiPreviewText}>{aiPreview?.text ?? ''}</Text></ScrollView>
+          <ScrollView alwaysBounceVertical contentContainerStyle={styles.aiPreviewContent} keyboardShouldPersistTaps="handled" nestedScrollEnabled persistentScrollbar showsVerticalScrollIndicator style={[styles.aiPreviewScroll, { maxHeight: aiPreviewScrollMaxHeight }]}><Text style={styles.aiPreviewText}>{aiPreview?.text ?? ''}</Text></ScrollView>
           <View style={styles.aiPreviewActions}>
             <Pressable accessibilityRole="button" onPress={() => applyAiPreview('replace')} style={({ pressed }) => [styles.aiPrimary, pressed && styles.pressed]}><Text style={styles.aiPrimaryText}>替换正文</Text></Pressable>
             <Pressable accessibilityRole="button" onPress={() => applyAiPreview('append')} style={({ pressed }) => [styles.aiSecondary, pressed && styles.pressed]}><Text style={styles.aiSecondaryText}>追加到末尾</Text></Pressable>
@@ -957,8 +974,9 @@ export default function EditorScreen() {
 
         <Modal animationType="fade" onRequestClose={() => setLinkPickerOpen(false)} transparent visible={linkPickerOpen}>
           <AppKeyboardAvoidingView style={styles.flex}>
-            <Pressable style={styles.centeredBackdrop} onPress={() => setLinkPickerOpen(false)}>
-              <Pressable style={styles.linkCard} onPress={(event) => event.stopPropagation()}>
+            <View style={styles.centeredBackdrop}>
+              <Pressable accessible={false} onPress={() => setLinkPickerOpen(false)} style={StyleSheet.absoluteFill} />
+              <View style={styles.linkCard}>
               <Text style={styles.linkTitle}>插入链接</Text>
               <Text style={styles.linkHint}>选中文字后添加链接；未选中时将插入链接文字。</Text>
               <TextInput autoCapitalize="none" autoCorrect={false} keyboardType="url" onChangeText={setLinkUrl} placeholder="https://" placeholderTextColor={colors.inkFaint} style={styles.linkInput} value={linkUrl} />
@@ -966,8 +984,8 @@ export default function EditorScreen() {
                 <Pressable accessibilityRole="button" onPress={() => setLinkPickerOpen(false)} style={styles.linkAction}><Text style={styles.linkCancel}>取消</Text></Pressable>
                 <Pressable accessibilityRole="button" onPress={insertLink} style={styles.linkAction}><Text style={styles.linkConfirm}>插入</Text></Pressable>
               </View>
-              </Pressable>
-            </Pressable>
+              </View>
+            </View>
           </AppKeyboardAvoidingView>
         </Modal>
       </KeyboardAvoidingView>
@@ -1098,26 +1116,26 @@ const styles = createThemedStyles(() => ({
   readingShare: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
   domEditor: { flex: 1, width: '100%', backgroundColor: 'transparent' },
   meta: { minHeight: 34, paddingHorizontal: spacing.lg, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  metaText: { color: colors.inkFaint, fontSize: typography.size.meta },
+  metaText: { color: colors.inkFaint, fontSize: typography.size.meta, ...TABULAR_NUMS },
   metaRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   draftRetry: { minHeight: 32, paddingHorizontal: spacing.sm, justifyContent: 'center', borderRadius: 16, backgroundColor: colors.dangerLight },
   draftRetryPressed: { opacity: 0.7 },
-  draftRetryText: { color: colors.danger, fontSize: 9, fontWeight: '700' },
+  draftRetryText: { color: colors.danger, fontSize: 11, fontWeight: '700' },
   locationButton: { maxWidth: '76%', minHeight: 30, paddingRight: spacing.sm, flexDirection: 'row', gap: 5, alignItems: 'center' },
   locationButtonPressed: { opacity: 0.58 },
   locationButtonText: { flexShrink: 1, color: colors.inkFaint, fontSize: typography.size.meta },
   locationButtonTextActive: { color: colors.life, fontWeight: '700' },
   toolbarStage: { paddingHorizontal: spacing.md, paddingTop: 5, paddingBottom: spacing.sm, gap: 8, backgroundColor: colors.sheet },
-  toolbar: { height: 58, flexGrow: 0, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderRadius: 29, backgroundColor: colors.toolbar, shadowColor: colors.ink, shadowOffset: { width: 0, height: 7 }, shadowOpacity: 0.13, shadowRadius: 16, elevation: 9 },
+  toolbar: { height: 56, flexGrow: 0, borderWidth: 1, borderColor: colors.line, borderRadius: 28, backgroundColor: colors.toolbar, ...floatingShadow() },
   toolbarContent: { minWidth: '100%', paddingHorizontal: 7, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', gap: 2 },
-  moreBar: { flexGrow: 0, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderRadius: 23, backgroundColor: colors.toolbar, shadowColor: colors.ink, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.09, shadowRadius: 12, elevation: 6 },
+  moreBar: { flexGrow: 0, borderWidth: 1, borderColor: colors.line, borderRadius: 22, backgroundColor: colors.toolbar, ...floatingShadow() },
   expandedToolbarContent: { gap: 4, paddingHorizontal: 7, paddingVertical: 6 },
-  tableContextBar: { height: 50, padding: 3, flexDirection: 'row', alignItems: 'stretch', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft, borderRadius: 6, backgroundColor: colors.toolbar, shadowColor: colors.ink, shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.08, shadowRadius: 10, elevation: 4 },
+  tableContextBar: { height: 50, padding: 3, flexDirection: 'row', alignItems: 'stretch', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.toolbar, ...floatingShadow() },
   tableAction: { minWidth: 0, minHeight: 44, flex: 1, paddingHorizontal: 3, flexDirection: 'row', gap: 4, alignItems: 'center', justifyContent: 'center', borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: colors.lineSoft },
   tableActionActive: { backgroundColor: colors.lifeLight },
   tableActionDestructive: { borderRightWidth: 0, backgroundColor: colors.dangerLight },
   tableActionPressed: { backgroundColor: colors.paper },
-  tableActionText: { flexShrink: 1, color: colors.inkSoft, fontSize: 10, fontWeight: '700' },
+  tableActionText: { flexShrink: 1, color: colors.inkSoft, fontSize: 11, fontWeight: '700' },
   tableActionTextActive: { color: colors.life },
   tableActionTextDestructive: { color: colors.danger },
   toolButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
@@ -1128,7 +1146,7 @@ const styles = createThemedStyles(() => ({
   imageSourceOption: { minHeight: 60, alignItems: 'center', justifyContent: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   imageSourceOptionPressed: { opacity: 0.58 },
   imageSourceOptionText: { color: colors.ink, fontSize: 15, fontWeight: '600' },
-  imageSourceCancel: { minHeight: 54, marginTop: spacing.sm, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.paper },
+  imageSourceCancel: { minHeight: 52, marginTop: spacing.sm, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.sheetSubtle },
   imageSourceCancelText: { color: colors.inkSoft, fontSize: 14, fontWeight: '600' },
   personSheet: { maxHeight: '72%', paddingHorizontal: spacing.lg, paddingBottom: spacing.xl, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, backgroundColor: colors.sheet },
   locationSheet: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, backgroundColor: colors.sheet },
@@ -1146,39 +1164,41 @@ const styles = createThemedStyles(() => ({
   locationOptionText: { flex: 1, color: colors.ink, fontSize: 14 },
   customLocationBlock: { marginTop: spacing.lg },
   customLocationLabel: { marginBottom: spacing.sm, color: colors.inkSoft, fontSize: typography.size.meta, fontWeight: '700' },
-  customLocationRow: { minHeight: 50, paddingLeft: spacing.md, flexDirection: 'row', alignItems: 'center', borderRadius: 6, backgroundColor: colors.paper },
+  customLocationRow: { minHeight: 50, paddingLeft: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.paper },
   customLocationInput: { flex: 1, minHeight: 48, color: colors.ink, fontSize: 14 },
   customLocationApply: { minWidth: 58, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   customLocationApplyText: { color: colors.life, fontSize: 11, fontWeight: '700' },
   sheetHandle: { width: 38, height: 4, alignSelf: 'center', marginVertical: spacing.md, borderRadius: 2, backgroundColor: colors.line },
   personSheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.md },
   personSheetTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 24 },
-  personCount: { marginTop: 4, color: colors.inkFaint, fontFamily: typography.mono, fontSize: typography.size.meta },
+  personCount: { marginTop: 4, color: colors.inkFaint, fontFamily: typography.mono, fontSize: typography.size.meta, ...TABULAR_NUMS },
   sheetClose: { minWidth: 52, minHeight: 44, alignItems: 'flex-end', justifyContent: 'center' },
   sheetCloseText: { color: colors.life, fontSize: 12, fontWeight: '700' },
-  personList: { flexGrow: 0 },
+  personList: { minHeight: 0, flexGrow: 0, flexShrink: 1 },
   personRow: { minHeight: 68, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
-  avatar: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 21, backgroundColor: colors.life },
-  avatarText: { color: colors.onLife, fontFamily: typography.display, fontSize: 17 },
+  avatar: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 21 },
+  avatarText: { fontFamily: typography.display, fontSize: 17 },
   personInfo: { flex: 1, marginLeft: spacing.md },
   personName: { color: colors.ink, fontFamily: typography.display, fontSize: 16 },
   personRelation: { marginTop: 3, color: colors.inkFaint, fontSize: typography.size.meta },
   personSelect: { color: colors.life, fontSize: typography.size.meta },
   personSelected: { color: colors.danger, fontWeight: '700' },
-  quickCreate: { minHeight: 58, marginTop: spacing.md, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', borderRadius: 6, backgroundColor: colors.paper },
+  quickCreate: { minHeight: 54, marginTop: spacing.md, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.paper },
   personInput: { flex: 1, minHeight: 48, color: colors.ink, fontSize: 14 },
   createButton: { minWidth: 48, minHeight: 44, alignItems: 'flex-end', justifyContent: 'center' },
   createButtonText: { color: colors.life, fontSize: 11, fontWeight: '700' },
   centeredBackdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg, backgroundColor: colors.backdropStrong },
-  linkCard: { width: '100%', maxWidth: 420, padding: spacing.lg, borderRadius: 6, backgroundColor: colors.sheet },
+  linkCard: { width: '100%', maxWidth: 420, padding: spacing.lg, borderWidth: 1, borderColor: colors.line, borderRadius: 16, backgroundColor: colors.sheet },
   linkTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 22 },
-  linkHint: { marginTop: spacing.sm, color: colors.inkFaint, fontSize: 10, lineHeight: 16 },
-  linkInput: { height: 50, marginTop: spacing.md, paddingHorizontal: spacing.md, borderRadius: 6, backgroundColor: colors.paper, color: colors.ink, fontSize: 14 },
+  linkHint: { marginTop: spacing.sm, color: colors.inkFaint, fontSize: 11, lineHeight: 16 },
+  linkInput: { height: 50, marginTop: spacing.md, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.paper, color: colors.ink, fontSize: 14 },
   linkActions: { marginTop: spacing.md, flexDirection: 'row', justifyContent: 'flex-end' },
   linkAction: { minWidth: 62, minHeight: 44, alignItems: 'flex-end', justifyContent: 'center' },
   linkCancel: { color: colors.inkSoft, fontSize: 11 },
   linkConfirm: { color: colors.life, fontSize: 11, fontWeight: '700' },
   aiSheet: { paddingBottom: spacing.lg },
+  aiMenuSheet: { maxHeight: '84%' },
+  aiMenuScroll: { minHeight: 0, flexGrow: 0, flexShrink: 1 },
   aiSheetTitle: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, color: colors.ink, fontFamily: typography.display, fontSize: 22 },
   aiSheetHint: { paddingHorizontal: spacing.lg, marginTop: 5, marginBottom: spacing.sm, color: colors.inkFaint, fontSize: typography.size.meta, lineHeight: 17 },
   aiGenerateBlock: { marginHorizontal: spacing.lg, marginBottom: spacing.sm },
@@ -1192,18 +1212,17 @@ const styles = createThemedStyles(() => ({
   aiActionLabel: { color: colors.ink, fontSize: 14, fontWeight: '700' },
   aiActionHint: { marginTop: 3, color: colors.inkFaint, fontSize: typography.size.meta },
   aiActionChevron: { marginLeft: spacing.md, color: colors.inkFaint, fontSize: 20 },
-  aiPreviewSheet: { maxHeight: '86%' },
-  aiPreviewScroll: { flexGrow: 0, flexShrink: 1, marginHorizontal: spacing.lg, borderRadius: radius.md, backgroundColor: colors.paper },
+  aiPreviewScroll: { minHeight: 0, flexGrow: 0, flexShrink: 1, marginHorizontal: spacing.lg, borderRadius: radius.md, backgroundColor: colors.paper },
   aiPreviewContent: { padding: spacing.md },
   aiPreviewText: { color: colors.ink, fontSize: typography.size.body, lineHeight: 22 },
   aiPreviewActions: { marginTop: spacing.md, marginHorizontal: spacing.lg, flexDirection: 'row', gap: spacing.sm },
-  aiPrimary: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm, backgroundColor: colors.life },
+  aiPrimary: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.life },
   aiPrimaryText: { color: colors.onLife, fontSize: typography.size.caption, fontWeight: '800' },
-  aiSecondary: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm, backgroundColor: colors.sheet },
+  aiSecondary: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.sheetSubtle },
   aiSecondaryText: { color: colors.inkSoft, fontSize: typography.size.caption, fontWeight: '700' },
   aiGenerating: { minHeight: 180, padding: spacing.lg, alignItems: 'center', justifyContent: 'center' },
   aiGeneratingTitle: { marginTop: spacing.md, color: colors.ink, fontFamily: typography.display, fontSize: 20 },
-  aiGeneratingCancel: { minHeight: 42, marginTop: spacing.lg, paddingHorizontal: spacing.xl, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm, backgroundColor: colors.paper },
+  aiGeneratingCancel: { minHeight: 42, marginTop: spacing.lg, paddingHorizontal: spacing.xl, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.sheetSubtle },
   aiGeneratingCancelText: { color: colors.inkSoft, fontSize: typography.size.caption, fontWeight: '700' },
   pressed: { opacity: 0.7 },
 }));

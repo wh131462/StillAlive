@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, spacing, typography } from '@still-alive/tokens';
-import { createThemedStyles } from '../../shared/theme/app-theme';
+import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
 import { writePersistentError, writePersistentLog } from '../../infrastructure/platform/persistent-log';
 import {
@@ -238,19 +238,19 @@ function runSimulatedDownload(signal: AbortSignal, onProgress: (progress: Androi
 const styles = createThemedStyles(() => ({
   updateSheet: { paddingHorizontal: spacing.xl, backgroundColor: colors.sheet },
   title: { color: colors.ink, fontFamily: typography.display, fontSize: 21 },
-  subtitle: { marginTop: 5, color: colors.inkFaint, fontFamily: typography.mono, fontSize: typography.size.meta },
+  subtitle: { marginTop: 5, color: colors.inkFaint, fontFamily: typography.mono, fontSize: typography.size.meta, ...TABULAR_NUMS },
   notes: { minHeight: 0, marginTop: spacing.lg, flexGrow: 0, flexShrink: 1 },
   longTextScroll: { minHeight: 0, marginTop: spacing.md, flexGrow: 0, flexShrink: 1 },
   longTextContent: { paddingRight: spacing.xs, paddingBottom: spacing.xs },
   notesText: { color: colors.inkSoft, fontSize: typography.size.caption, lineHeight: 19 },
-  primaryButton: { minHeight: 50, marginTop: spacing.lg, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.life },
+  primaryButton: { minHeight: 50, marginTop: spacing.lg, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.life },
   primaryButtonText: { color: colors.onLife, fontSize: typography.size.label, fontWeight: '700' },
-  secondaryButton: { minHeight: 42, marginTop: spacing.xs, alignItems: 'center', justifyContent: 'center', borderRadius: 6 },
+  secondaryButton: { minHeight: 42, marginTop: spacing.xs, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
   secondaryButtonText: { color: colors.inkSoft, fontSize: typography.size.caption, fontWeight: '600' },
   buttonPressed: { opacity: 0.76, transform: [{ scale: 0.98 }] },
   downloadHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-  progressPercent: { color: colors.life, fontFamily: typography.mono, fontSize: 16, fontWeight: '700' },
-  progressMeta: { flexShrink: 1, color: colors.inkFaint, fontFamily: typography.mono, fontSize: typography.size.meta },
+  progressPercent: { color: colors.life, fontFamily: typography.mono, fontSize: 16, fontWeight: '700', ...TABULAR_NUMS },
+  progressMeta: { flexShrink: 1, color: colors.inkFaint, fontFamily: typography.mono, fontSize: typography.size.meta, ...TABULAR_NUMS },
   progressMetaEnd: { textAlign: 'right' },
   progressTrack: { height: 8, marginTop: spacing.lg, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderRadius: 4, backgroundColor: colors.lifeLight },
   progressFill: { height: '100%', alignSelf: 'flex-start', borderRadius: 4, backgroundColor: colors.life },
