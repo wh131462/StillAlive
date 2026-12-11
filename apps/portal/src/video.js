@@ -12,5 +12,5 @@ const player = document.querySelector('[data-video-player]');
 if (selected && player instanceof HTMLVideoElement) {
   player.src = `${base}assets/google-check/${encodeURIComponent(selected.file)}`;
   player.setAttribute('aria-label', `${selected.title}视频`);
-  document.title = `${selected.title} — 仍在`;
+  document.title = `${selected.title} · 仍在`;
 }
