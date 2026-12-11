@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#eef0e8" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#18251e" media="(prefers-color-scheme: dark)" />
-    <meta name="description" content="仍在是一款安静的个人生活记录应用。打卡、写下片段、关联重要的人，让生活沿着时间慢慢形成自己的脉络。" />
+    <meta name="description" content="仍在是一款本地优先的个人生活记录应用。打卡、写下片段、关联重要的人，也可以选择让 AI 帮你找回和整理；内容默认留在设备上。" />
     <meta property="og:title" content="仍在 - 给生活留一个位置" />
-    <meta property="og:description" content="每天留下一点，慢慢得到一份属于自己的生命档案。" />
+    <meta property="og:description" content="每天留下一点，慢慢得到一份属于自己的生命档案。AI 可选，默认关闭。" />
     <title>仍在 - 给生活留一个位置</title>
     <link rel="icon" type="image/svg+xml" href="__BASE__assets/favicon.svg" />
     <link rel="stylesheet" href="__BASE__styles.css" />
@@ -27,6 +27,7 @@
         <a href="#record">如何记录</a>
         <a href="#archive">如何回看</a>
         <a href="#spaces">我的空间</a>
+        <a href="#ai">AI 助手</a>
         <a href="#care">产品原则</a>
       </nav>
       <a class="header-download" href="__APK_URL__">下载 Android 版</a>
@@ -37,7 +38,7 @@
         <div class="hero-copy">
           <p class="eyebrow hero-enter hero-enter-1">给生活一个安静的存放处</p>
           <h1 class="hero-enter hero-enter-2">不必每天写日记。<em>只是别让生活<br />悄悄经过。</em></h1>
-          <p class="hero-lead hero-enter hero-enter-3">点一下，确认今天也在。想说的时候，再留下一句话、一张照片、一段声音，或一个与你有关的人。</p>
+          <p class="hero-lead hero-enter hero-enter-3">点一下，确认今天也在。想说的时候，再留下一句话、一张照片、一段声音，或一个与你有关的人。想不起来的时候，也可以问一句。</p>
           <div class="hero-actions hero-enter hero-enter-4">
             <a class="button button-primary" href="__APK_URL__">
               <span>下载 Android 版</span>
@@ -47,14 +48,16 @@
           <ul class="hero-trust hero-enter hero-enter-5" aria-label="产品特点">
             <li>无需注册</li>
             <li>记录默认留在设备</li>
+            <li>AI 可选，默认关闭</li>
             <li>可以完整备份与恢复</li>
           </ul>
         </div>
 
         <div class="hero-visual hero-enter hero-enter-3">
           <div class="app-window" aria-hidden="true">
-            <header class="app-window-header"><div><small>STILL ALIVE / SPACE</small><strong>空间</strong><p>所有留下的片段，都在这里慢慢生长。</p></div><time datetime="2026-09-20">2026.09.20<br />周日</time></header>
-            <article class="check-in-card"><div class="check-in-meta"><span>TODAY 09.20</span><i aria-hidden="true"></i></div><h2>今天，已经在北京留下坐标</h2><p>就这样也很好。或者，留下一点今天。</p><span class="check-in-link">写一条记录</span></article>
+            <header class="app-window-header"><div><small>STILL ALIVE / SPACE</small><strong>空间</strong><p>所有留下的片段，都在这里慢慢生长。</p></div><time datetime="2026-12-11">2026.12.11<br />周五</time></header>
+            <article class="check-in-card"><div class="check-in-meta"><span>TODAY 12.11</span><i aria-hidden="true"></i></div><h2>今天，已经在北京留下坐标</h2><p>就这样也很好。或者，留下一点今天。</p><span class="check-in-link">写一条记录</span></article>
+            <div class="memory-strip"><span>一年前的今天 · 2025.12.11</span><p>河面结了薄冰，走到桥下时刚好有阳光。</p></div>
             <div class="app-window-footer"><span>MY MOMENTS</span><b>把今天放回自己的时间里</b></div>
           </div>
         </div>
@@ -85,7 +88,7 @@
           <article>
             <small>很久以后</small>
             <h3>让过去重新出现</h3>
-            <p>那年今日与人物回忆，会把旧片段带回合适的时刻。</p>
+            <p>首页回忆和日历回声，会把旧片段带回合适的时刻。</p>
           </article>
         </div>
       </section>
@@ -98,13 +101,13 @@
         </div>
         <div class="archive-grid">
           <article class="archive-card timeline-card" data-reveal>
-            <div class="card-copy"><small>空间</small><h3>今天与过去，在同一条时间里</h3><p>打卡、日记和回忆按日期排在一起。最近发生的事在前面，久远的片段也随时可以回去。</p></div>
+            <div class="card-copy"><small>空间</small><h3>今天与过去，在同一条时间里</h3><p>打卡、日记、照片和回忆按日期排在一起。最近发生的事在前面，久远的片段也随时可以回去。</p></div>
           </article>
           <article class="archive-card calendar-card" data-reveal>
-            <div class="card-copy"><small>日历</small><h3>看见生活留下的痕迹</h3><p>按月回看记录、生日和那些真正发生过的日子。</p></div>
+            <div class="card-copy"><small>日历</small><h3>看见生活留下的痕迹</h3><p>按月回看记录、生日和往年同一天，圆点标出真正留下痕迹的日子。</p></div>
           </article>
           <article class="archive-card people-card" data-reveal>
-            <div class="card-copy"><small>人物</small><h3>每个人，都有一页共同的过去</h3><p>人物资料、生日、相册、喜欢的音乐，以及所有相关记录，都会聚在属于彼此的页面里。</p></div>
+            <div class="card-copy"><small>人物</small><h3>每个人，都有一页共同的过去</h3><p>人物资料、生日、相册、喜欢的音乐、关系树，以及所有相关记录，都会聚在属于彼此的页面里。</p></div>
           </article>
         </div>
       </section>
@@ -123,10 +126,10 @@
             <div><small>音乐盒</small><h3>保存喜欢的声音与歌单</h3><p>听自己的音乐，也为重要的人留下一份喜欢的歌。</p></div>
           </article>
           <article class="space-item space-books">
-            <div><small>书架</small><h3>让阅读也成为生命记录</h3><p>收藏电子书、保留阅读进度，把摘抄与感受写进自己的记录。</p></div>
+            <div><small>书架</small><h3>让阅读也成为生命记录</h3><p>收藏电子书，EPUB 与 PDF 都能读，保留阅读进度，把摘抄与感受写进自己的记录。</p></div>
           </article>
           <article class="space-item space-vault">
-            <div><small>密码本</small><h3>给重要信息一个私密的位置</h3><p>将账号与密码单独收好，需要时再打开，离开后重新锁定。</p></div>
+            <div><small>密码本</small><h3>给重要信息一个私密的位置</h3><p>将账号与密码单独收好；设备支持时可用生物识别打开，离开后重新锁定。</p></div>
           </article>
         </div>
         <div class="spaces-media" data-reveal>
@@ -141,6 +144,58 @@
         </div>
       </section>
 
+      <section class="ai" id="ai">
+        <div class="ai-heading" data-reveal>
+          <p class="section-label">AI 助手</p>
+          <h2>它是一个选择，<br />不是自动运行的程序。</h2>
+          <p class="ai-heading-lead">AI 在设置里默认关闭。只有你主动点开、逐次使用，它才会检索并发送完成这次任务所需的片段；结果先给你看，写入之前再由你确认。</p>
+        </div>
+
+        <div class="ai-body">
+          <div class="ai-capabilities" data-reveal>
+            <article>
+              <small>记录问答</small>
+              <h3>在自己的记录里找答案</h3>
+              <p>问题先在本机检索，回答附上引用的记录；点开引用，可以回到原记录。</p>
+            </article>
+            <article>
+              <small>一句话记账</small>
+              <h3>说一句，账本就填好了</h3>
+              <p>说一句“午饭 28 元”，分类、金额和日期都会填好；你确认后写入，回执卡还能修改或撤销。</p>
+            </article>
+            <article>
+              <small>写作与解读</small>
+              <h3>写不下去、读不懂的时候</h3>
+              <p>编辑器里写一条、润色或续写，为人物给一段印象，解释一段摘抄，都可以让它先出草稿。</p>
+            </article>
+            <article>
+              <small>记忆</small>
+              <h3>记住你愿意让它记住的事</h3>
+              <p>你主动记住的，和它自动整理的重要事实，都能查看、遗忘或永不提及；原始记录始终不受影响。</p>
+            </article>
+          </div>
+
+          <div class="ai-visual" data-reveal>
+            <div class="ai-window" aria-hidden="true">
+              <header><span>AI</span><div><strong>问问记录</strong><small>检索本机记录</small></div></header>
+              <div class="ai-question"><p>去年冬天，我最后一次去河边是什么时候？</p></div>
+              <div class="ai-answer">
+                <p>是 2025 年 12 月 11 日，清晨。你写到“河面结了薄冰，走到桥下时刚好有阳光”。</p>
+                <div class="ai-citation"><span>12.11</span><b>河面结了薄冰，走到桥下时刚好有阳光</b></div>
+                <p class="ai-answer-meta">引用了 1 条记录</p>
+              </div>
+              <div class="ai-composer"><span>问点什么&hellip;</span><i aria-hidden="true">&uarr;</i></div>
+            </div>
+          </div>
+        </div>
+
+        <ul class="ai-guardrails" data-reveal>
+          <li><b>默认关闭</b><span>关闭时不产生任何请求，AI 入口全部隐藏，主流程和没有 AI 时完全一致。</span></li>
+          <li><b>密钥只在本机</b><span>API Key 存在系统安全区，不随备份导出。</span></li>
+          <li><b>不经我们的服务器</b><span>请求从设备直达你选择的模型厂商；只发送纯文本，不发送图片、语音和密码。</span></li>
+        </ul>
+      </section>
+
       <section class="care" id="care">
         <div class="care-copy" data-reveal>
           <p class="eyebrow eyebrow-light">不打扰，也不占有</p>
@@ -150,6 +205,7 @@
         <div class="care-points" data-reveal>
           <article><div><h3>想停就停，回来继续</h3><p>中断不会失去什么。再次打开时，今天依然可以重新开始。</p></div></article>
           <article><div><h3>记录默认只留给自己</h3><p>没有公开主页，也没有社交关系带来的表达压力。</p></div></article>
+          <article><div><h3>AI 不替你做决定</h3><p>写入前都会先给你看，由你决定采纳、修改还是丢弃；关闭后没有任何 AI 请求。</p></div></article>
           <article><div><h3>随时带走完整内容</h3><p>日记、人物、媒体和收藏可以完整备份，也可以从备份恢复。</p></div></article>
         </div>
       </section>
@@ -157,7 +213,7 @@
       <section class="download" id="download">
         <div class="download-copy" data-reveal>
           <h2>给生活留一个<br />以后还能回来看的位置。</h2>
-          <p>当前提供 Android 版本。安装后无需注册，可以直接从今天的第一个坐标开始。</p>
+          <p>当前提供 Android 版本。安装后无需注册，可以直接从今天的第一个坐标开始；需要时再打开 AI。</p>
         </div>
         <div class="download-panel" data-reveal>
           <article class="download-primary">
