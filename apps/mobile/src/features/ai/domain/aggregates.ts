@@ -280,7 +280,12 @@ function formatMoney(cents: number): string {
   return `¥${(cents / 100).toFixed(2)}`;
 }
 
+/**
+ * 汇总 id 必须唯一：只留 ASCII 会把中文 scopeKey（标签值）全折成同一个下划线，
+ * 两条标签就会撞上 knowledge_aggregates 的主键。slug 只为可读，唯一性靠 hash。
+ */
 function scopeKeyToId(scopeKey: string): string {
-  return scopeKey.replace(/[^a-z0-9]+/giu, '_').slice(0, 64);
+  const slug = scopeKey.replace(/[^a-z0-9]+/giu, '_').slice(0, 48);
+  return `${slug}_${hashText(scopeKey)}`;
 }
 
