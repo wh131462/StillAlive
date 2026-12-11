@@ -60,16 +60,27 @@ export function floatingShadow() {
 export const PRESS_ROW = { opacity: 0.72 } as const;
 export const PRESS_BUTTON = { opacity: 0.84, transform: [{ scale: 0.98 }] } as const;
 
-/** Deterministic Morandi avatar background and serif initial ink color for a seed string. */
-export function avatarTone(seed: string): { backgroundColor: string; color: string } {
-  const palette = colors.avatarPalette;
+export interface AvatarToneStyle {
+  backgroundColor: string;
+  accentColor: string;
+  color: string;
+  /** Angle of the rim mark in 22.5° steps. */
+  markAngle: number;
+}
+
+/** Deterministic Morandi avatar tone and rim mark angle for a stable seed string (use person ids). */
+export function avatarTone(seed: string): AvatarToneStyle {
+  const tones = colors.avatarTones;
   let hash = 0;
   for (let index = 0; index < seed.length; index += 1) {
     hash = (hash * 31 + seed.charCodeAt(index)) >>> 0;
   }
+  const tone = tones[hash % tones.length];
   return {
-    backgroundColor: palette[hash % palette.length],
-    color: colors.avatarInk,
+    backgroundColor: tone.background,
+    accentColor: tone.accent,
+    color: tone.ink,
+    markAngle: ((hash ^ 0x9e3779b9) >>> 0) % 16,
   };
 }
 

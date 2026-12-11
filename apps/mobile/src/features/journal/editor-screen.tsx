@@ -35,13 +35,14 @@ import type { EditorAiAction } from '../../application/ai/ai-tasks';
 import { aiErrorMessage, isOutputTruncated } from '../ai/ai-copy';
 import { isAiRequestError } from '../../infrastructure/ai/ai-types';
 import * as Clipboard from 'expo-clipboard';
-import { avatarTone, createThemedStyles, editorTheme, floatingShadow, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { createThemedStyles, editorTheme, floatingShadow, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { persistPickedMedia, persistVoiceRecording } from '../../infrastructure/files/local-media';
 import { resolveDeviceLocation, warmDeviceLocation } from '../../infrastructure/platform/device-location';
 import { ensureAppPermission } from '../../infrastructure/platform/app-permissions';
 import { pickMediaFromCamera, pickMediaFromLibrary } from '../../infrastructure/platform/media-picker';
 import { extractEmbeddedMediaIds } from './embedded-media';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
+import { InitialAvatar } from '../../shared/components/initial-avatar';
 import { personDisplayName } from '../people/person-profile';
 import { MusicShareCard } from '../../application/components/music-share-card';
 import { ReadingShareCard } from '../../application/components/reading-share-card';
@@ -880,9 +881,8 @@ export default function EditorScreen() {
               <ScrollView keyboardShouldPersistTaps="handled" nestedScrollEnabled style={styles.personList}>
                 {people.map((person) => {
                   const selected = selectedPersonIds.includes(person.id);
-                  const tone = avatarTone(person.id);
                   return <Pressable key={person.id} accessibilityRole="button" accessibilityState={{ selected }} onPress={() => selectPerson(person)} style={styles.personRow}>
-                    <View style={[styles.avatar, { backgroundColor: tone.backgroundColor }]}><Text style={[styles.avatarText, { color: tone.color }]}>{personDisplayName(person).slice(0, 1)}</Text></View>
+                    <InitialAvatar label={personDisplayName(person)} seed={person.id} size={42} />
                     <View style={styles.personInfo}><Text style={styles.personName}>{personDisplayName(person)}</Text><Text style={styles.personRelation}>{person.relationToMe ?? '还没有填写关系'}</Text></View>
                     <Text style={[styles.personSelect, selected && styles.personSelected]}>{selected ? '取消关联' : '提到'}</Text>
                   </Pressable>;
@@ -1176,8 +1176,6 @@ const styles = createThemedStyles(() => ({
   sheetCloseText: { color: colors.life, fontSize: 12, fontWeight: '700' },
   personList: { minHeight: 0, flexGrow: 0, flexShrink: 1 },
   personRow: { minHeight: 68, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
-  avatar: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 21 },
-  avatarText: { fontFamily: typography.display, fontSize: 17 },
   personInfo: { flex: 1, marginLeft: spacing.md },
   personName: { color: colors.ink, fontFamily: typography.display, fontSize: 16 },
   personRelation: { marginTop: 3, color: colors.inkFaint, fontSize: typography.size.meta },

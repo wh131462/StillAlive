@@ -13,6 +13,7 @@ import type { NameStyleId } from '@still-alive/types';
 import { useAppState } from '../../application/state/app-state';
 
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
+import { InitialAvatar } from '../../shared/components/initial-avatar';
 import { DatePickerField } from '../people/date-time-picker';
 import type { DateParts } from '../people/date-time-picker';
 import MarkdownView from '../journal/markdown-view.dom';
@@ -25,7 +26,7 @@ import { birthdayForCalendar, birthdayFromDateString, nextBirthday } from '../pe
 import { resolveDeviceLocation, warmDeviceLocation } from '../../infrastructure/platform/device-location';
 import { ensureAppPermission } from '../../infrastructure/platform/app-permissions';
 import { writePersistentError } from '../../infrastructure/platform/persistent-log';
-import { avatarTone, createThemedStyles, editorTheme, HERO_BOOK_RADIUS, PRESS_BUTTON, PRESS_ROW, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { createThemedStyles, editorTheme, HERO_BOOK_RADIUS, PRESS_BUTTON, PRESS_ROW, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { MusicShareCard } from '../../application/components/music-share-card';
 import { ReadingShareCard } from '../../application/components/reading-share-card';
 import { extractMusicShares, withoutMusicShares } from '../../application/music-share';
@@ -297,18 +298,15 @@ export default function SpaceScreen() {
         )}
       </Pressable>
 
-      {upcomingBirthday ? (() => {
-        const birthdayTone = avatarTone(upcomingBirthday.person.id);
-        return (
-          <Pressable accessibilityRole="button" onPress={() => router.push(`/person/${upcomingBirthday.person.id}`)} style={({ pressed }) => [styles.birthdayCard, pressed && styles.pressed]}>
-            <View style={[styles.birthdayAvatar, { backgroundColor: birthdayTone.backgroundColor }]}><Text style={[styles.birthdayAvatarText, { color: birthdayTone.color }]}>{personDisplayName(upcomingBirthday.person).slice(0, 1)}</Text></View>
-            <View style={styles.birthdayContent}>
-              <Text style={styles.birthdayTitle}>{birthdayPromptTitle(upcomingBirthday)}</Text>
-              <Text style={styles.promptFoot}>去看看 ›</Text>
-            </View>
-          </Pressable>
-        );
-      })() : null}
+      {upcomingBirthday ? (
+        <Pressable accessibilityRole="button" onPress={() => router.push(`/person/${upcomingBirthday.person.id}`)} style={({ pressed }) => [styles.birthdayCard, pressed && styles.pressed]}>
+          <InitialAvatar label={personDisplayName(upcomingBirthday.person)} seed={upcomingBirthday.person.id} size={46} />
+          <View style={styles.birthdayContent}>
+            <Text style={styles.birthdayTitle}>{birthdayPromptTitle(upcomingBirthday)}</Text>
+            <Text style={styles.promptFoot}>去看看 ›</Text>
+          </View>
+        </Pressable>
+      ) : null}
 
       {showMemory && homeMemory ? (
         <View style={styles.memory}>
@@ -793,8 +791,6 @@ const styles = createThemedStyles(() => ({
   rowPressed: PRESS_ROW,
   disabled: { opacity: 0.5 },
   birthdayCard: { marginTop: spacing.lg, padding: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
-  birthdayAvatar: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 23 },
-  birthdayAvatarText: { fontFamily: typography.display, fontSize: 20 },
   birthdayContent: { flex: 1, marginLeft: spacing.md },
   birthdayTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 16 },
   promptFoot: { marginTop: 4, color: colors.inkFaint, fontSize: 11 },

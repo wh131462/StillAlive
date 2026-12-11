@@ -3,13 +3,14 @@ import { useRouter } from 'expo-router';
 import type { RelativePathString } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SymbolView } from 'expo-symbols';
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { feedback } from '../../shared/feedback';
 import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import { AppKeyboardAvoidingView } from '../../shared/components/app-keyboard-avoiding-view';
 import { useAppState } from '../../application/state/app-state';
 import { TabPageHeader } from '../../shared/components/tab-page-header';
-import { avatarTone, createThemedStyles, HERO_BOOK_RADIUS, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { createThemedStyles, HERO_BOOK_RADIUS, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { InitialAvatar } from '../../shared/components/initial-avatar';
 import { personDisplayName } from './person-profile';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
 import { StyledName } from './styled-name';
@@ -143,10 +144,9 @@ export default function PeopleScreen() {
             {visiblePeople.map((person, index) => {
               const avatar = person.avatarMediaId ? media.find((item) => item.id === person.avatarMediaId) : null;
               const displayName = personDisplayName(person);
-              const tone = avatarTone(person.id || displayName);
               const summary = summaries[person.id];
               return <Pressable key={person.id} accessibilityLabel={`查看${displayName}的人物详情`} accessibilityRole="button" onPress={() => router.push(`/person/${person.id}`)} style={({ pressed }) => [styles.personRow, index === visiblePeople.length - 1 && styles.personRowLast, pressed && styles.personRowPressed]}>
-                <View style={[styles.avatar, !avatar && { backgroundColor: tone.backgroundColor }]}>{avatar ? <Image accessibilityLabel={`${displayName}的头像`} resizeMode="cover" source={{ uri: avatar.localPath }} style={styles.avatarImage} /> : <Text style={[styles.avatarText, { color: tone.color }]}>{displayName.slice(0, 1)}</Text>}</View>
+                <InitialAvatar imageLabel={`${displayName}的头像`} label={displayName} seed={person.id} size={48} uri={avatar?.localPath} />
                 <View style={styles.personInfo}>
                   <View style={styles.personTitleRow}>
                     <StyledName numberOfLines={1} style={styles.personName} value={displayName} variant={preferences.friendNameStyle} />
@@ -241,9 +241,6 @@ const styles = createThemedStyles(() => ({
   personRow: { minHeight: 92, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   personRowLast: { borderBottomWidth: 0 },
   personRowPressed: { opacity: 0.65 },
-  avatar: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: 24 },
-  avatarImage: { width: '100%', height: '100%' },
-  avatarText: { fontFamily: typography.display, fontSize: 19 },
   personInfo: { flex: 1, marginLeft: spacing.md },
   personTitleRow: { flexDirection: 'row', alignItems: 'center' },
   personName: { maxWidth: '64%', color: colors.ink, fontFamily: typography.display, fontSize: 16.5 },

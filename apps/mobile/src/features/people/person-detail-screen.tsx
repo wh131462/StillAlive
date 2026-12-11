@@ -4,7 +4,7 @@ import type { ComponentProps } from 'react';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SymbolView } from 'expo-symbols';
-import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Linking } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import type { PersonEvent, Post, ProfileCollectionRequest } from '@still-alive/types';
@@ -17,11 +17,12 @@ import { stripMarkdown } from '../ai/domain/knowledge-types';
 import { genderOption } from './gender-picker';
 import { extractAudioEmbeds } from '../journal/embedded-media';
 import { constellationForBirthday, formatBirthday, nextBirthday, personDisplayName, toLocalDayKey, zodiacForBirthday } from './person-profile';
-import { avatarTone, createThemedStyles, floatingShadow, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { createThemedStyles, floatingShadow, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { extractMusicShares, withoutMusicShares } from '../../application/music-share';
 import { readingSourceTitle, withoutReadingSourceQuote } from '../../application/reading-share';
 import { ToolPageHeader, ToolPageHeaderAction } from '../../shared/components/tool-page-header';
 import { MediaThumbnail } from '../../shared/components/media-thumbnail';
+import { InitialAvatar } from '../../shared/components/initial-avatar';
 import { feedback } from '../../shared/feedback';
 import { haptic } from '../../shared/haptics';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
@@ -202,7 +203,7 @@ export default function PersonScreen() {
           <>
             <View style={styles.identityCard}>
               <View style={styles.identityRow}>
-                <View style={[styles.avatar, !avatar && { backgroundColor: avatarTone(person.id).backgroundColor }]}>{avatar ? <Image accessibilityLabel={`${displayName}的头像`} resizeMode="cover" source={{ uri: avatar.localPath }} style={styles.avatarImage} /> : <Text style={[styles.avatarText, { color: avatarTone(person.id).color }]}>{displayName.slice(0, 1)}</Text>}</View>
+                <InitialAvatar imageLabel={`${displayName}的头像`} label={displayName} seed={person.id} size={76} uri={avatar?.localPath} />
                 <View style={styles.identityCopy}>
                 <StyledName numberOfLines={2} style={styles.name} value={displayName} variant={preferences.friendNameStyle} />
                   <View style={styles.relationPill}><Text numberOfLines={1} style={styles.relation}>{person.relationToMe ?? '暂时不定义关系'}</Text></View>
@@ -377,7 +378,7 @@ export default function PersonScreen() {
           {people.filter((item) => item.id !== person?.id).map((member) => {
             const selected = mergeSelection.includes(member.id);
             return <Pressable key={member.id} accessibilityLabel={`选择${personDisplayName(member)}`} accessibilityRole="checkbox" accessibilityState={{ checked: selected }} onPress={() => setMergeSelection((current) => selected ? current.filter((value) => value !== member.id) : [...current, member.id])} style={({ pressed }) => [styles.mergeCandidate, selected && styles.mergeCandidateSelected, pressed && styles.featureRowPressed]}>
-              <View style={[styles.mergeAvatar, !selected && { backgroundColor: avatarTone(member.id).backgroundColor }, selected && styles.mergeAvatarSelected]}><Text style={[styles.mergeAvatarText, !selected && { color: avatarTone(member.id).color }, selected && styles.mergeAvatarTextSelected]}>{personDisplayName(member).slice(0, 1)}</Text></View>
+              <InitialAvatar label={personDisplayName(member)} seed={member.id} size={38} uri={member.avatarMediaId ? media.find((item) => item.id === member.avatarMediaId)?.localPath : null} />
               <View style={styles.mergeCandidateCopy}><Text numberOfLines={1} style={styles.mergeCandidateName}>{personDisplayName(member)}</Text><Text numberOfLines={1} style={styles.mergeCandidateMeta}>{member.relationToMe ?? '未设置关系'}</Text></View>
               <View style={[styles.mergeCheckbox, selected && styles.mergeCheckboxSelected]}>{selected ? <SymbolView name={{ android: 'check', ios: 'checkmark', web: 'check' }} size={15} tintColor={colors.onLife} type="hierarchical" /> : null}</View>
             </Pressable>;
@@ -476,9 +477,6 @@ const styles = createThemedStyles(() => ({
   growQuietText: { color: colors.inkFaint, fontSize: 11 },
   identityCard: { padding: spacing.lg, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   identityRow: { flexDirection: 'row', alignItems: 'center' },
-  avatar: { width: 76, height: 76, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: 38, backgroundColor: colors.lifeLight },
-  avatarImage: { width: '100%', height: '100%' },
-  avatarText: { color: colors.ink, fontFamily: typography.display, fontSize: 31 },
   identityCopy: { flex: 1, marginLeft: spacing.lg, alignItems: 'flex-start' },
   name: { color: colors.ink, fontFamily: typography.display, fontSize: 30, lineHeight: 38 },
   relationPill: { maxWidth: '100%', marginTop: spacing.sm, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, backgroundColor: colors.lifeLight },
@@ -573,10 +571,6 @@ const styles = createThemedStyles(() => ({
   mergeListContent: { paddingBottom: spacing.xs },
   mergeCandidate: { minHeight: 68, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   mergeCandidateSelected: { backgroundColor: colors.lifeLight },
-  mergeAvatar: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 19, backgroundColor: colors.lineSoft },
-  mergeAvatarSelected: { backgroundColor: colors.life },
-  mergeAvatarText: { color: colors.inkSoft, fontFamily: typography.display, fontSize: 16 },
-  mergeAvatarTextSelected: { color: colors.onLife },
   mergeCandidateCopy: { minWidth: 0, flex: 1, marginLeft: spacing.md },
   mergeCandidateName: { color: colors.ink, fontFamily: typography.display, fontSize: 15 },
   mergeCandidateMeta: { marginTop: 3, color: colors.inkFaint, fontSize: 11 },

@@ -3,7 +3,7 @@ import { useNavigation, useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { ImagePickerAsset } from 'expo-image-picker';
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { feedback } from '../../shared/feedback';
 import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import type { BirthdayCalendar, Media } from '@still-alive/types';
@@ -15,9 +15,10 @@ import { GenderPickerField } from '../people/gender-picker';
 import { MbtiPickerField } from '../people/mbti-picker';
 import type { DateParts } from '../people/date-time-picker';
 import { birthdayForCalendar, birthdayFromDateString, constellationForBirthday, zodiacForBirthday } from '../people/person-profile';
-import { avatarTone, createThemedStyles } from '../../shared/theme/app-theme';
+import { createThemedStyles } from '../../shared/theme/app-theme';
 import { pickMediaFromCamera, pickMediaFromLibrary } from '../../infrastructure/platform/media-picker';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
+import { InitialAvatar } from '../../shared/components/initial-avatar';
 import { ToolPageHeader, ToolPageHeaderTextAction } from '../../shared/components/tool-page-header';
 
 export default function ProfileScreen() {
@@ -39,7 +40,6 @@ export default function ProfileScreen() {
   const [newTagName, setNewTagName] = useState('');
   const [pickedAsset, setPickedAsset] = useState<ImagePickerAsset | null>(null);
   const [avatarSourcePickerOpen, setAvatarSourcePickerOpen] = useState(false);
-  const [avatarFailed, setAvatarFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const avatarUri = pickedAsset?.uri ?? currentAvatar?.localPath;
   const birthDateParts: DateParts | null = /^\d{4}-\d{2}-\d{2}$/.test(birthDate) ? (() => { const [year, month, day] = birthDate.split('-').map(Number); return { year, month, day }; })() : null;
@@ -92,14 +92,14 @@ export default function ProfileScreen() {
     setAvatarSourcePickerOpen(false);
     const result = await pickMediaFromCamera({ allowsEditing: true, aspect: [1, 1], mediaTypes: ['images'], quality: 0.9 });
     if (result.canceled) return;
-    setPickedAsset(result.assets[0]); setAvatarFailed(false);
+    setPickedAsset(result.assets[0]);
   };
 
   const pickAvatarPhoto = async () => {
     setAvatarSourcePickerOpen(false);
     const result = await pickMediaFromLibrary({ mediaTypes: ['images'], quality: 0.9 });
     if (result.canceled) return;
-    setPickedAsset(result.assets[0]); setAvatarFailed(false);
+    setPickedAsset(result.assets[0]);
   };
 
   const save = async () => {
@@ -123,11 +123,10 @@ export default function ProfileScreen() {
     } finally { setSaving(false); }
   };
 
-  const selfTone = avatarTone((nickname || profileName).trim() || '我');
   return <SafeAreaView style={styles.safeArea}><AppKeyboardAvoidingView style={styles.flex}>
     <ToolPageHeader backDisabled={saving} onBack={() => router.back()} right={<ToolPageHeaderTextAction disabled={saving} label={saving ? '保存中' : '保存'} onPress={() => void save()} />} title="个人信息" />
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-      <Pressable accessibilityHint="可以拍照或从照片中选择" accessibilityLabel={avatarUri ? '更换头像' : '添加头像'} accessibilityRole="button" onPress={() => setAvatarSourcePickerOpen(true)} style={({ pressed }) => [styles.avatarButton, pressed && styles.avatarPressed]}><View style={[styles.avatar, (!avatarUri || avatarFailed) && { backgroundColor: selfTone.backgroundColor }]}>{avatarUri && !avatarFailed ? <Image onError={() => setAvatarFailed(true)} source={{ uri: avatarUri }} style={styles.avatarImage} /> : <Text style={[styles.avatarText, { color: selfTone.color }]}>{(nickname || profileName).trim().slice(0, 1) || '我'}</Text>}<View style={styles.cameraBadge}><SymbolView name={{ android: 'photo_camera', ios: 'camera.fill', web: 'photo_camera' }} size={15} tintColor={colors.onLife} type="hierarchical" /></View></View></Pressable>
+      <Pressable accessibilityHint="可以拍照或从照片中选择" accessibilityLabel={avatarUri ? '更换头像' : '添加头像'} accessibilityRole="button" onPress={() => setAvatarSourcePickerOpen(true)} style={({ pressed }) => [styles.avatarButton, pressed && styles.avatarPressed]}><View><InitialAvatar imageLabel="我的头像" label={(nickname || profileName).trim()} seed="self" size={100} style={styles.avatar} uri={avatarUri} /><View style={styles.cameraBadge}><SymbolView name={{ android: 'photo_camera', ios: 'camera.fill', web: 'photo_camera' }} size={15} tintColor={colors.onLife} type="hierarchical" /></View></View></Pressable>
 
       <Field label="姓名" maxLength={40} onChangeText={setProfileName} placeholder="你的姓名" value={profileName} />
       <Field label="昵称" maxLength={30} onChangeText={setNickname} placeholder="怎么称呼你" value={nickname} />
@@ -159,7 +158,7 @@ function AvatarSourceOption({ label, onPress }: { label: string; onPress(): void
 
 const styles = createThemedStyles(() => ({
   flex: { flex: 1 }, safeArea: { flex: 1, backgroundColor: colors.paper }, content: { padding: spacing.lg, paddingBottom: spacing.xxl },
-  avatarButton: { alignItems: 'center' }, avatarPressed: { opacity: 0.72 }, avatar: { width: 100, height: 100, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.line, borderRadius: 50 }, avatarImage: { width: '100%', height: '100%', borderRadius: 50 }, avatarText: { fontFamily: typography.display, fontSize: 36 }, cameraBadge: { position: 'absolute', right: 1, bottom: 1, width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: colors.paper, borderRadius: 16, backgroundColor: colors.life },
+  avatarButton: { alignItems: 'center' }, avatarPressed: { opacity: 0.72 }, avatar: { width: 100, height: 100, borderWidth: 2, borderColor: colors.line, borderRadius: 50 }, cameraBadge: { position: 'absolute', right: 1, bottom: 1, width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: colors.paper, borderRadius: 16, backgroundColor: colors.life },
   modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.backdrop }, sourceSheet: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, backgroundColor: colors.sheet }, sheetHandle: { width: 38, height: 4, alignSelf: 'center', marginVertical: spacing.md, borderRadius: 2, backgroundColor: colors.line }, sourceOption: { minHeight: 60, alignItems: 'center', justifyContent: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line }, sourceOptionPressed: { opacity: 0.58 }, sourceOptionText: { color: colors.ink, fontSize: 15, fontWeight: '600' }, sourceCancel: { minHeight: 52, marginTop: spacing.sm, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.sheetSubtle }, sourceCancelText: { color: colors.inkSoft, fontSize: 14, fontWeight: '600' },
   field: { marginTop: spacing.lg }, fieldLabel: { marginBottom: spacing.sm, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1 }, input: { minHeight: 50, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet, color: colors.ink, fontSize: 15 }, inputMultiline: { minHeight: 108, paddingTop: spacing.md, lineHeight: 23 }, segmented: { flexDirection: 'row', padding: 3, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet }, segment: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 9 }, segmentActive: { backgroundColor: colors.lifeLight }, segmentText: { color: colors.inkFaint, fontSize: 12 }, segmentTextActive: { color: colors.life, fontWeight: '700' }, derived: { marginTop: spacing.md, padding: spacing.md, borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 12, backgroundColor: colors.lifeLight }, derivedLabel: { marginBottom: spacing.sm, color: colors.life, fontSize: 11, fontWeight: '700' }, chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, chip: { minHeight: 34, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 17, backgroundColor: colors.sheet }, chipActive: { borderColor: colors.life, backgroundColor: colors.life }, chipText: { color: colors.inkSoft, fontSize: 11 }, chipTextActive: { color: colors.onLife }, derivedChip: { paddingHorizontal: 11, paddingVertical: 7, borderRadius: 15, backgroundColor: colors.sheet }, derivedChipText: { color: colors.life, fontSize: 11 }, inlineCreate: { marginTop: spacing.md, flexDirection: 'row', gap: 8 }, inlineInput: { flex: 1, minHeight: 44, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet, color: colors.ink }, inlineButton: { width: 64, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.life }, inlineButtonText: { color: colors.onLife, fontSize: 11, fontWeight: '700' }, disabled: { opacity: 0.4 }, note: { marginTop: spacing.xl, color: colors.inkFaint, fontSize: 11, lineHeight: 17, textAlign: 'center' },
 }));

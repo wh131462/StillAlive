@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentProps } from 'react';
 import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { Person, PersonRelationship, PersonRelationshipKind, PersonRelationshipNode } from '@still-alive/types';
@@ -11,8 +11,9 @@ import { useAppState } from '../../application/state/app-state';
 import { feedback } from '../../shared/feedback';
 import { haptic } from '../../shared/haptics';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
+import { InitialAvatar } from '../../shared/components/initial-avatar';
 import { ToolPageHeader, ToolPageHeaderAction } from '../../shared/components/tool-page-header';
-import { avatarTone, createThemedStyles, floatingShadow, nameTextStyle, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { createThemedStyles, floatingShadow, nameTextStyle, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { personDisplayName } from './person-profile';
 import { StyledName } from './styled-name';
 
@@ -514,10 +515,9 @@ function RelationshipLine({ end, highlighted = false, start }: { end: { x: numbe
 
 function PersonAvatar({ media, person, placeholder = false, profileAvatarUri = null, size }: { media: ReturnType<typeof useAppState>['media']; person: Person | null; placeholder?: boolean; profileAvatarUri?: string | null; size: number }) {
   const avatar = person?.avatarMediaId ? media.find((item) => item.id === person.avatarMediaId) : null;
-  const uri = profileAvatarUri ?? avatar?.localPath ?? null;
-  const label = person ? personDisplayName(person).slice(0, 1) : '我';
-  const tone = !uri && !placeholder ? avatarTone(person?.id ?? 'self') : null;
-  return <View style={[styles.avatar, placeholder && styles.placeholderAvatar, tone && { backgroundColor: tone.backgroundColor }, { width: size, height: size, borderRadius: size / 2 }]}>{uri ? <Image accessibilityLabel={`${label}的头像`} resizeMode="cover" source={{ uri }} style={styles.avatarImage} /> : placeholder ? <SymbolView name={{ android: 'person_add', ios: 'person.crop.circle.badge.plus', web: 'person_add' }} size={size * 0.42} tintColor={colors.life} type="hierarchical" /> : <Text style={[styles.avatarText, tone && { color: tone.color }, { fontSize: size * 0.36 }]}>{label}</Text>}</View>;
+  const label = person ? personDisplayName(person) : '我';
+  if (placeholder) return <View style={[styles.placeholderAvatar, { width: size, height: size, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: size / 2 }]}><SymbolView name={{ android: 'person_add', ios: 'person.crop.circle.badge.plus', web: 'person_add' }} size={size * 0.42} tintColor={colors.life} type="hierarchical" /></View>;
+  return <InitialAvatar imageLabel={`${label}的头像`} label={label} seed={person?.id ?? SELF_KEY} size={size} uri={profileAvatarUri ?? avatar?.localPath} />;
 }
 
 function buildTreeMembers(people: Person[], nodes: PersonRelationshipNode[], relationships: PersonRelationship[]): TreeMember[] {
@@ -749,10 +749,7 @@ const styles = createThemedStyles(() => ({
   relationshipLineActive: { backgroundColor: colors.life, height: 2, opacity: 1 },
   rootBadge: { position: 'absolute', zIndex: 2, top: 4, right: 2, minWidth: 25, paddingHorizontal: 6, paddingVertical: 3, overflow: 'hidden', borderRadius: 10, backgroundColor: colors.life, color: colors.onLife, fontSize: 8, textAlign: 'center' },
   placeholderBadge: { position: 'absolute', zIndex: 2, top: 4, right: 2, paddingHorizontal: 6, paddingVertical: 3, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lifeLine, borderRadius: 10, backgroundColor: colors.paper, color: colors.life, fontSize: 8, textAlign: 'center' },
-  avatar: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: colors.lifeLight },
   placeholderAvatar: { borderWidth: 1, borderStyle: 'dashed', borderColor: colors.life, backgroundColor: colors.lifeLight },
-  avatarImage: { width: '100%', height: '100%' },
-  avatarText: { color: colors.ink, fontFamily: typography.display },
   nodeName: { width: '100%', marginTop: 8, color: colors.ink, fontFamily: typography.display, fontSize: 14, textAlign: 'center' },
   placeholderNodeName: { color: colors.inkSoft, fontSize: 12 },
   nodeRelation: { maxWidth: '100%', marginTop: 4, paddingHorizontal: 7, paddingVertical: 3, overflow: 'hidden', borderRadius: 10, backgroundColor: colors.lifeLight, color: colors.life, fontSize: 8 },

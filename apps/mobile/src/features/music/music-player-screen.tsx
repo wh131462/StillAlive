@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentProps } from 'react';
-import { Animated, Easing, Image, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { RelativePathString } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
+import { InitialAvatar } from '../../shared/components/initial-avatar';
 import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import type { Media, MusicPlaybackMode, MusicTrack } from '@still-alive/types';
 import { useMusicPlayer } from './music-player-state';
@@ -304,7 +305,7 @@ function QueueSheet({ currentTrackId, onClose, onSelect, open }: { currentTrackI
                   const avatar = person.avatarMediaId ? media.find((item) => item.id === person.avatarMediaId) : null;
                   const selected = person.id === player.queuePersonId;
                   const displayName = personDisplayName(person);
-                  return <Pressable key={person.id} accessibilityLabel={`查看${displayName}喜欢的音乐`} accessibilityState={{ selected }} onPress={() => selectPerson(person.id)} style={({ pressed }) => [styles.personChoice, selected && styles.personChoiceSelected, pressed && styles.pressed]}><View style={styles.personAvatar}>{avatar ? <Image resizeMode="cover" source={{ uri: avatar.localPath }} style={styles.personAvatarImage} /> : <Text style={styles.personAvatarText}>{displayName.slice(0, 1)}</Text>}</View><View style={styles.personChoiceCopy}><Text numberOfLines={1} style={[styles.personChoiceName, selected && styles.personChoiceNameSelected]}>{displayName}</Text><Text style={styles.personChoiceMeta}>{count} 首喜欢的音乐</Text></View><SymbolView name={{ android: selected ? 'check' : 'chevron_right', ios: selected ? 'checkmark' : 'chevron.right', web: selected ? 'check' : 'chevron_right' }} size={18} tintColor={selected ? colors.life : colors.inkFaint} type="hierarchical" /></Pressable>;
+                  return <Pressable key={person.id} accessibilityLabel={`查看${displayName}喜欢的音乐`} accessibilityState={{ selected }} onPress={() => selectPerson(person.id)} style={({ pressed }) => [styles.personChoice, selected && styles.personChoiceSelected, pressed && styles.pressed]}><InitialAvatar label={displayName} seed={person.id} size={44} uri={avatar?.localPath} /><View style={styles.personChoiceCopy}><Text numberOfLines={1} style={[styles.personChoiceName, selected && styles.personChoiceNameSelected]}>{displayName}</Text><Text style={styles.personChoiceMeta}>{count} 首喜欢的音乐</Text></View><SymbolView name={{ android: selected ? 'check' : 'chevron_right', ios: selected ? 'checkmark' : 'chevron.right', web: selected ? 'check' : 'chevron_right' }} size={18} tintColor={selected ? colors.life : colors.inkFaint} type="hierarchical" /></Pressable>;
                 })}
                 {peopleWithMusic.length === 0 ? <View style={styles.queueEmpty}><Text style={styles.emptyText}>还没有人物收藏音乐</Text></View> : null}
               </ScrollView>
@@ -536,9 +537,6 @@ const styles = createThemedStyles(() => ({
   peopleContent: { paddingBottom: spacing.md },
   personChoice: { minHeight: 66, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
   personChoiceSelected: { backgroundColor: colors.lifeLight },
-  personAvatar: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: 22, backgroundColor: colors.lifeLight },
-  personAvatarImage: { width: '100%', height: '100%' },
-  personAvatarText: { color: colors.life, fontFamily: typography.display, fontSize: 17 },
   personChoiceCopy: { flex: 1, minWidth: 0, marginLeft: spacing.md },
   personChoiceName: { color: colors.ink, fontSize: 13, fontWeight: '600' },
   personChoiceNameSelected: { color: colors.life },

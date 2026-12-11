@@ -3,7 +3,7 @@ import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { ImagePickerAsset } from 'expo-image-picker';
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { feedback } from '../../shared/feedback';
 import { colors, radius, spacing, typography } from '@still-alive/tokens';
@@ -18,9 +18,10 @@ import { GenderPickerField } from './gender-picker';
 import { MbtiPickerField } from './mbti-picker';
 import { RelationshipPicker } from './relationship-picker';
 import { birthdayForCalendar } from './person-profile';
-import { avatarTone, createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { pickMediaFromCamera, pickMediaFromLibrary } from '../../infrastructure/platform/media-picker';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
+import { InitialAvatar } from '../../shared/components/initial-avatar';
 import { ToolPageHeader, ToolPageHeaderTextAction } from '../../shared/components/tool-page-header';
 
 const CONTACT_TYPE_OPTIONS = ['手机', '微信', 'QQ', '邮箱'] as const;
@@ -115,7 +116,6 @@ export default function EditPersonScreen() {
   const [pickedAsset, setPickedAsset] = useState<ImagePickerAsset | null>(null);
   const [avatarSourcePickerOpen, setAvatarSourcePickerOpen] = useState(false);
   const [contactTypePickerId, setContactTypePickerId] = useState<string | null>(null);
-  const [avatarFailed, setAvatarFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const allowExitRef = useRef(false);
  const avatarUri = pickedAsset?.uri ?? currentAvatar?.localPath;
@@ -176,7 +176,6 @@ export default function EditPersonScreen() {
     const result = await pickMediaFromCamera({ allowsEditing: true, aspect: [1, 1], mediaTypes: ['images'], quality: 0.9 });
     if (result.canceled) return;
     setPickedAsset(result.assets[0]);
-    setAvatarFailed(false);
   };
 
   const pickAvatarPhoto = async () => {
@@ -184,7 +183,6 @@ export default function EditPersonScreen() {
     const result = await pickMediaFromLibrary({ mediaTypes: ['images'], quality: 0.9 });
     if (result.canceled) return;
     setPickedAsset(result.assets[0]);
-    setAvatarFailed(false);
   };
 
   const handleSave = async () => {
@@ -323,7 +321,7 @@ export default function EditPersonScreen() {
         <ToolPageHeader backDisabled={saving} onBack={() => router.back()} right={<ToolPageHeaderTextAction disabled={saving} label={saving ? '保存中' : '保存'} onPress={() => void handleSave()} />} title="编辑人物" />
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <View style={styles.avatarCard}>
-            <Pressable accessibilityLabel={avatarUri ? '更换头像' : '添加头像'} accessibilityRole="button" onPress={() => setAvatarSourcePickerOpen(true)} style={({ pressed }) => [styles.avatarButton, pressed && styles.avatarPressed]}><View style={[styles.avatar, !(avatarUri && !avatarFailed) && { backgroundColor: avatarTone(person?.id ?? id ?? 'person').backgroundColor }]}>{avatarUri && !avatarFailed ? <Image accessibilityLabel="人物头像预览" onError={() => setAvatarFailed(true)} resizeMode="cover" source={{ uri: avatarUri }} style={styles.avatarImage} /> : <Text style={[styles.avatarText, { color: avatarTone(person?.id ?? id ?? 'person').color }]}>{name.trim().slice(0, 1) || '人'}</Text>}<View style={styles.cameraBadge}><SymbolView name={{ android: 'photo_camera', ios: 'camera.fill', web: 'photo_camera' }} size={14} tintColor={colors.onLife} type="hierarchical" /></View></View></Pressable>
+            <Pressable accessibilityLabel={avatarUri ? '更换头像' : '添加头像'} accessibilityRole="button" onPress={() => setAvatarSourcePickerOpen(true)} style={({ pressed }) => [styles.avatarButton, pressed && styles.avatarPressed]}><View><InitialAvatar imageLabel="人物头像预览" label={name.trim() || '人'} seed={person?.id ?? id ?? 'person'} size={86} uri={avatarUri} /><View style={styles.cameraBadge}><SymbolView name={{ android: 'photo_camera', ios: 'camera.fill', web: 'photo_camera' }} size={14} tintColor={colors.onLife} type="hierarchical" /></View></View></Pressable>
           </View>
 
           <SectionHeader index="01" title="基本资料" />
@@ -530,9 +528,6 @@ const styles = createThemedStyles(() => ({
   avatarCard: { padding: spacing.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   avatarButton: { alignItems: 'center' },
   avatarPressed: { opacity: 0.72 },
-  avatar: { width: 86, height: 86, alignItems: 'center', justifyContent: 'center', borderRadius: 43, backgroundColor: colors.lifeLight },
-  avatarImage: { width: '100%', height: '100%', borderRadius: 43 },
-  avatarText: { color: colors.ink, fontFamily: typography.display, fontSize: 32 },
   cameraBadge: { position: 'absolute', right: 0, bottom: 0, width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: colors.sheet, borderRadius: 14, backgroundColor: colors.life },
   modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.backdrop },
   sourceSheet: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, backgroundColor: colors.sheet },
