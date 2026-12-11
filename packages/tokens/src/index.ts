@@ -29,8 +29,13 @@ export interface ColorTokens {
   codeBackground: string;
   codeForeground: string;
   controlDisabled: string;
-  avatarPalette: readonly [string, string, string, string];
-  avatarInk: string;
+  avatarTones: readonly AvatarTone[];
+}
+
+export interface AvatarTone {
+  background: string;
+  accent: string;
+  ink: string;
 }
 
 export const colorThemes: Record<ColorThemeId, ColorTokens> = {
@@ -43,8 +48,14 @@ export const colorThemes: Record<ColorThemeId, ColorTokens> = {
     backdrop: 'rgba(29, 36, 32, 0.28)', backdropStrong: 'rgba(29, 36, 32, 0.44)', overlay: 'rgba(29, 36, 32, 0.48)',
     toolbar: '#FAF9F5', codeBackground: '#242B27', codeForeground: '#F3F2EC',
     controlDisabled: '#C8D3CC',
-    avatarPalette: ['#DCE8E0', '#EFE2D8', '#DDE5EC', '#ECE7D5'],
-    avatarInk: '#1D2420',
+    avatarTones: [
+      { background: '#5B7669', accent: '#DCE8E0', ink: '#FAF9F5' },
+      { background: '#836C5F', accent: '#EFE2D8', ink: '#FAF9F5' },
+      { background: '#627186', accent: '#DCE3EE', ink: '#FAF9F5' },
+      { background: '#836973', accent: '#ECE0E4', ink: '#FAF9F5' },
+      { background: '#5B7576', accent: '#D6E7E6', ink: '#FAF9F5' },
+      { background: '#847250', accent: '#F0E4CE', ink: '#FAF9F5' },
+    ],
   },
   sand: {
     paper: '#F3EDE2', sheet: '#FBF7F0', sheetSubtle: '#ECE4D8', ink: '#2E261F', inkSoft: '#635649', inkFaint: '#928577',
@@ -55,8 +66,14 @@ export const colorThemes: Record<ColorThemeId, ColorTokens> = {
     backdrop: 'rgba(46, 38, 31, 0.28)', backdropStrong: 'rgba(46, 38, 31, 0.44)', overlay: 'rgba(46, 38, 31, 0.5)',
     toolbar: '#FBF7F0', codeBackground: '#332A23', codeForeground: '#FBF7F0',
     controlDisabled: '#D8CCC0',
-    avatarPalette: ['#ECE0D3', '#E3E5DC', '#E8DDD8', '#EFE6D0'],
-    avatarInk: '#2E261F',
+    avatarTones: [
+      { background: '#826957', accent: '#ECE0D3', ink: '#FBF7F0' },
+      { background: '#6F7563', accent: '#E3E5DC', ink: '#FBF7F0' },
+      { background: '#82665F', accent: '#E8DDD8', ink: '#FBF7F0' },
+      { background: '#80704B', accent: '#EFE6D0', ink: '#FBF7F0' },
+      { background: '#656B7D', accent: '#E0E2E9', ink: '#FBF7F0' },
+      { background: '#786776', accent: '#E7DEE6', ink: '#FBF7F0' },
+    ],
   },
   midnight: {
     paper: '#111713', sheet: '#1A211C', sheetSubtle: '#232C25', ink: '#F0F2EB', inkSoft: '#B9C3B9', inkFaint: '#919E93',
@@ -67,8 +84,14 @@ export const colorThemes: Record<ColorThemeId, ColorTokens> = {
     backdrop: 'rgba(0, 0, 0, 0.48)', backdropStrong: 'rgba(0, 0, 0, 0.66)', overlay: 'rgba(0, 0, 0, 0.58)',
     toolbar: '#222A24', codeBackground: '#090D0A', codeForeground: '#E7ECE5',
     controlDisabled: '#344038',
-    avatarPalette: ['#23332B', '#352B25', '#242F38', '#333024'],
-    avatarInk: '#F0F2EB',
+    avatarTones: [
+      { background: '#63726A', accent: '#949F97', ink: '#102019' },
+      { background: '#746961', accent: '#9F9991', ink: '#102019' },
+      { background: '#626D77', accent: '#949CA0', ink: '#102019' },
+      { background: '#74666B', accent: '#9F9798', ink: '#102019' },
+      { background: '#5E7271', accent: '#919F9C', ink: '#102019' },
+      { background: '#736E59', accent: '#9F9C8C', ink: '#102019' },
+    ],
   },
 };
 
