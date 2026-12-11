@@ -3,11 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#eef0e8" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#18251e" media="(prefers-color-scheme: dark)" />
-    <meta name="description" content="仍在是一款本地优先的个人生活记录应用。打卡、写下片段、关联重要的人，也可以选择让 AI 帮你找回和整理；内容默认留在设备上。" />
+    <meta name="theme-color" content="#F3F2EC" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#111713" media="(prefers-color-scheme: dark)" />
+    <meta name="description" content="仍在是一款本地优先的个人生活记录应用。打卡、写下片段、关联重要的人；AI 可选，默认关闭，内容留在你的设备上。" />
     <meta property="og:title" content="仍在 - 给生活留一个位置" />
-    <meta property="og:description" content="每天留下一点，慢慢得到一份属于自己的生命档案。AI 可选，默认关闭。" />
+    <meta property="og:description" content="每天留下一点，慢慢得到一份属于自己的生命档案。" />
     <title>仍在 - 给生活留一个位置</title>
     <link rel="icon" type="image/svg+xml" href="__BASE__assets/favicon.svg" />
     <link rel="stylesheet" href="__BASE__styles.css" />
@@ -17,228 +17,198 @@
 
     <header class="site-header">
       <a class="brand" href="#top" aria-label="仍在 Still Alive 首页">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="17" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-dasharray="89 18" transform="rotate(-35 32 32)"/><circle cx="32" cy="32" r="3.5" fill="currentColor"/><circle cx="46" cy="22" r="4" class="brand-sun"/></svg>
-        </span>
-        <span>仍在</span>
-        <small>Still Alive</small>
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="17" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-dasharray="89 18" transform="rotate(-35 32 32)"/><circle cx="32" cy="32" r="3.5" fill="currentColor"/><circle cx="46" cy="22" r="4" class="brand-sun"/></svg></span>
+        <span class="brand-name"><b>仍在</b><small>Still Alive</small></span>
       </a>
       <nav aria-label="主导航">
         <a href="#record">如何记录</a>
-        <a href="#archive">如何回看</a>
+        <a href="#review">如何回看</a>
         <a href="#spaces">我的空间</a>
         <a href="#ai">AI 助手</a>
-        <a href="#care">产品原则</a>
+        <a href="#care" class="nav-secondary">产品原则</a>
       </nav>
-      <a class="header-download" href="__APK_URL__">下载 Android 版</a>
     </header>
 
     <main id="main">
       <section class="hero" id="top">
-        <div class="hero-copy">
-          <p class="eyebrow hero-enter hero-enter-1">给生活一个安静的存放处</p>
-          <h1 class="hero-enter hero-enter-2">不必每天写日记。<em>只是别让生活<br />悄悄经过。</em></h1>
-          <p class="hero-lead hero-enter hero-enter-3">点一下，确认今天也在。想说的时候，再留下一句话、一张照片、一段声音，或一个与你有关的人。想不起来的时候，也可以问一句。</p>
-          <div class="hero-actions hero-enter hero-enter-4">
-            <a class="button button-primary" href="__APK_URL__">
-              <span>下载 Android 版</span>
-            </a>
-            <a class="text-link" href="#record">先看看它如何工作 <span class="inline-arrow" aria-hidden="true">&darr;</span></a>
-          </div>
-          <ul class="hero-trust hero-enter hero-enter-5" aria-label="产品特点">
-            <li>无需注册</li>
-            <li>记录默认留在设备</li>
-            <li>AI 可选，默认关闭</li>
-            <li>可以完整备份与恢复</li>
-          </ul>
-        </div>
-
-        <div class="hero-visual hero-enter hero-enter-3">
-          <div class="app-window" aria-hidden="true">
-            <header class="app-window-header"><div><small>STILL ALIVE / SPACE</small><strong>空间</strong><p>所有留下的片段，都在这里慢慢生长。</p></div><time datetime="2026-12-11">2026.12.11<br />周五</time></header>
-            <article class="check-in-card"><div class="check-in-meta"><span>TODAY 12.11</span><i aria-hidden="true"></i></div><h2>今天，已经在北京留下坐标</h2><p>就这样也很好。或者，留下一点今天。</p><span class="check-in-link">写一条记录</span></article>
-            <div class="memory-strip"><span>一年前的今天 · 2025.12.11</span><p>河面结了薄冰，走到桥下时刚好有阳光。</p></div>
-            <div class="app-window-footer"><span>MY MOMENTS</span><b>把今天放回自己的时间里</b></div>
-          </div>
+        <p class="eyebrow">给生活一个安静的存放处</p>
+        <h1>不必每天写日记。<em>只是别让生活悄悄经过。</em></h1>
+        <p class="hero-lead">点一下，确认今天也在。想写的时候，再留下一句话、一张照片或一段声音。</p>
+        <div class="hero-actions">
+          <a class="button button-primary" href="__APK_URL__">下载 Android 版 <span aria-hidden="true">&darr;</span></a>
+          <a class="button button-ghost" href="#record">看看它如何工作</a>
         </div>
       </section>
 
-      <section class="record" id="record">
-        <p class="section-label" data-reveal>如何记录</p>
-        <div class="record-intro" data-reveal>
-          <h2>记录不该是另一件<br />需要坚持的事。</h2>
-          <p>没有最低字数，没有断签惩罚，也不要求每天都有值得讲述的故事。有时一个坐标已经足够；想写的时候，再认真写。</p>
+      <dl class="fragments">
+        <div>
+          <dt>2026.12.11 &middot; 今天</dt>
+          <dd>今天，已经在北京留下坐标。就这样也很好。</dd>
         </div>
-        <div class="record-steps" data-reveal>
-          <article>
-            <small>几秒钟</small>
-            <h3>确认今天也在</h3>
-            <p>一次点击，给今天留下存在过的标记。</p>
-          </article>
-          <article>
-            <small>想说的时候</small>
-            <h3>留下一点此刻</h3>
-            <p>文字、照片、语音和地点，都可以成为记录。</p>
-          </article>
-          <article>
-            <small>故事里的人</small>
-            <h3>把片段与人相连</h3>
-            <p>写到谁，就顺手关联谁，共同经历会自然聚在一起。</p>
-          </article>
-          <article>
-            <small>很久以后</small>
-            <h3>让过去重新出现</h3>
-            <p>首页回忆和日历回声，会把旧片段带回合适的时刻。</p>
-          </article>
+        <div>
+          <dt>2025.12.11 &middot; 一年前的今天</dt>
+          <dd>河面结了薄冰，走到桥下时刚好有阳光。</dd>
         </div>
-      </section>
+        <div>
+          <dt>12.11 &middot; 生日</dt>
+          <dd>还有 3 天。今年想早点准备。</dd>
+        </div>
+      </dl>
 
-      <section class="archive" id="archive">
-        <p class="section-label section-label-light" data-reveal>如何回看</p>
-        <div class="archive-heading" data-reveal>
-          <h2>零散的片段，<br />会慢慢长出脉络。</h2>
-          <p>仍在会沿着日期和人物整理内容。你不需要先想好分类，只管把当下留下，回看的路径会随着记录一起形成。</p>
+      <section class="section record" id="record">
+        <div class="record-head" data-reveal>
+          <h2>记录不该是另一件需要坚持的事。</h2>
+          <p class="section-lead">没有最低字数，也没有断签惩罚。有时一个坐标已经足够，想写的时候再认真写。</p>
         </div>
-        <div class="archive-grid">
-          <article class="archive-card timeline-card" data-reveal>
-            <div class="card-copy"><small>空间</small><h3>今天与过去，在同一条时间里</h3><p>打卡、日记、照片和回忆按日期排在一起。最近发生的事在前面，久远的片段也随时可以回去。</p></div>
-          </article>
-          <article class="archive-card calendar-card" data-reveal>
-            <div class="card-copy"><small>日历</small><h3>看见生活留下的痕迹</h3><p>按月回看记录、生日和往年同一天，圆点标出真正留下痕迹的日子。</p></div>
-          </article>
-          <article class="archive-card people-card" data-reveal>
-            <div class="card-copy"><small>人物</small><h3>每个人，都有一页共同的过去</h3><p>人物资料、生日、相册、喜欢的音乐、关系树，以及所有相关记录，都会聚在属于彼此的页面里。</p></div>
-          </article>
-        </div>
-      </section>
-
-      <section class="spaces" id="spaces">
-        <div class="spaces-heading" data-reveal>
-          <p class="section-label">我的空间</p>
-          <div><h2>喜欢过什么，<br />也值得被记住。</h2></div>
-          <p>有些回忆写在日记里，有些藏在一首歌、一本书和一张照片中。它们都可以留在同一个属于你的空间。</p>
-        </div>
-        <div class="space-list" data-reveal>
-          <article class="space-item space-album">
-            <div><small>相册</small><h3>整理属于自己和重要人物的影像</h3><p>创建相册，把照片与视频放回它们真正属于的人和时刻。</p></div>
-          </article>
-          <article class="space-item space-music">
-            <div><small>音乐盒</small><h3>保存喜欢的声音与歌单</h3><p>听自己的音乐，也为重要的人留下一份喜欢的歌。</p></div>
-          </article>
-          <article class="space-item space-books">
-            <div><small>书架</small><h3>让阅读也成为生命记录</h3><p>收藏电子书，EPUB 与 PDF 都能读，保留阅读进度，把摘抄与感受写进自己的记录。</p></div>
-          </article>
-          <article class="space-item space-vault">
-            <div><small>密码本</small><h3>给重要信息一个私密的位置</h3><p>将账号与密码单独收好；设备支持时可用生物识别打开，离开后重新锁定。</p></div>
-          </article>
-        </div>
-        <div class="spaces-media" data-reveal>
-          <div class="music-window" aria-hidden="true">
-            <header><span aria-hidden="true">⌄</span><div><strong>播放详情</strong><small>1 / 71</small></div><span aria-hidden="true">⋮</span></header>
-            <div class="record-disc" aria-hidden="true"><i></i><b>♪</b></div>
-            <div class="music-title"><h3>漠河舞厅</h3><p>柳爽 / 1st.星球</p></div>
-            <div class="music-progress"><span></span></div><div class="music-times"><span>0:16</span><span>5:34</span></div>
-            <div class="music-controls"><span>↗</span><span>l◀</span><b>▶</b><span>▶l</span><span>≡</span></div>
-          </div>
-          <p class="spaces-media-caption"><span>音乐盒</span><b>喜欢过的声音，也属于你的故事</b></p>
-        </div>
-      </section>
-
-      <section class="ai" id="ai">
-        <div class="ai-heading" data-reveal>
-          <p class="section-label">AI 助手</p>
-          <h2>它是一个选择，<br />不是自动运行的程序。</h2>
-          <p class="ai-heading-lead">AI 在设置里默认关闭。只有你主动点开、逐次使用，它才会检索并发送完成这次任务所需的片段；结果先给你看，写入之前再由你确认。</p>
-        </div>
-
-        <div class="ai-body">
-          <div class="ai-capabilities" data-reveal>
-            <article>
-              <small>记录问答</small>
-              <h3>在自己的记录里找答案</h3>
-              <p>问题先在本机检索，回答附上引用的记录；点开引用，可以回到原记录。</p>
-            </article>
-            <article>
-              <small>一句话记账</small>
-              <h3>说一句，账本就填好了</h3>
-              <p>说一句“午饭 28 元”，分类、金额和日期都会填好；你确认后写入，回执卡还能修改或撤销。</p>
-            </article>
-            <article>
-              <small>写作与解读</small>
-              <h3>写不下去、读不懂的时候</h3>
-              <p>编辑器里写一条、润色或续写，为人物给一段印象，解释一段摘抄，都可以让它先出草稿。</p>
-            </article>
-            <article>
-              <small>记忆</small>
-              <h3>记住你愿意让它记住的事</h3>
-              <p>你主动记住的，和它自动整理的重要事实，都能查看、遗忘或永不提及；原始记录始终不受影响。</p>
-            </article>
-          </div>
-
-          <div class="ai-visual" data-reveal>
-            <div class="ai-window" aria-hidden="true">
-              <header><span>AI</span><div><strong>问问记录</strong><small>检索本机记录</small></div></header>
-              <div class="ai-question"><p>去年冬天，我最后一次去河边是什么时候？</p></div>
-              <div class="ai-answer">
-                <p>是 2025 年 12 月 11 日，清晨。你写到“河面结了薄冰，走到桥下时刚好有阳光”。</p>
-                <div class="ai-citation"><span>12.11</span><b>河面结了薄冰，走到桥下时刚好有阳光</b></div>
-                <p class="ai-answer-meta">引用了 1 条记录</p>
-              </div>
-              <div class="ai-composer"><span>问点什么&hellip;</span><i aria-hidden="true">&uarr;</i></div>
-            </div>
-          </div>
-        </div>
-
-        <ul class="ai-guardrails" data-reveal>
-          <li><b>默认关闭</b><span>关闭时不产生任何请求，AI 入口全部隐藏，主流程和没有 AI 时完全一致。</span></li>
-          <li><b>密钥只在本机</b><span>API Key 存在系统安全区，不随备份导出。</span></li>
-          <li><b>不经我们的服务器</b><span>请求从设备直达你选择的模型厂商；只发送纯文本，不发送图片、语音和密码。</span></li>
+        <ul class="record-steps" data-reveal>
+          <li>
+            <span>几秒钟</span>
+            <div><h3>确认今天也在</h3><p>一次点击，给今天留下存在过的标记。</p></div>
+          </li>
+          <li>
+            <span>想说的时候</span>
+            <div><h3>留下一点此刻</h3><p>文字、照片、语音和地点，都可以成为记录。</p></div>
+          </li>
+          <li>
+            <span>故事里的人</span>
+            <div><h3>把片段与人相连</h3><p>写到谁，就顺手关联谁，共同经历会自然聚在一起。</p></div>
+          </li>
         </ul>
       </section>
 
-      <section class="care" id="care">
-        <div class="care-copy" data-reveal>
-          <p class="eyebrow eyebrow-light">不打扰，也不占有</p>
-          <h2>你的生活，<br />不需要被评价。</h2>
-          <p>仍在不把生活变成连续天数，也不把私密表达变成公开内容。它只负责安静地接住，然后在你需要的时候还给你。</p>
+      <section class="section" id="review">
+        <div class="section-head" data-reveal>
+          <h2>零散的片段，会慢慢长出脉络。</h2>
+          <p class="section-lead">不需要先想好分类。回看的路径会随着记录一起形成。</p>
         </div>
-        <div class="care-points" data-reveal>
-          <article><div><h3>想停就停，回来继续</h3><p>中断不会失去什么。再次打开时，今天依然可以重新开始。</p></div></article>
-          <article><div><h3>记录默认只留给自己</h3><p>没有公开主页，也没有社交关系带来的表达压力。</p></div></article>
-          <article><div><h3>AI 不替你做决定</h3><p>写入前都会先给你看，由你决定采纳、修改还是丢弃；关闭后没有任何 AI 请求。</p></div></article>
-          <article><div><h3>随时带走完整内容</h3><p>日记、人物、媒体和收藏可以完整备份，也可以从备份恢复。</p></div></article>
+        <div class="review-bento" data-reveal>
+          <article>
+            <span class="bento-tag">空间</span>
+            <h3>今天与过去，在同一条时间里</h3>
+            <p>打卡、日记、照片和回忆按日期排在一起，久远的片段随时可以回去。</p>
+          </article>
+          <article>
+            <h3>日历</h3>
+            <p>按月回看记录、生日和往年同一天，圆点标出真正留下痕迹的日子。</p>
+          </article>
+          <article>
+            <h3>人物</h3>
+            <p>每个人一页共同的过去：资料、生日、相册、喜欢的音乐和关系树。</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="section" id="spaces">
+        <div class="section-head" data-reveal>
+          <h2>喜欢过什么，也值得被记住。</h2>
+          <p class="section-lead">有些回忆写在日记里，有些藏在一首歌或一本书中。它们都留在同一个属于你的空间。</p>
+        </div>
+        <div class="space-grid" data-reveal>
+          <article>
+            <span class="icon-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="8.5" cy="10" r="1.5"/><path d="m21 16-5-5-9 8"/></svg></span>
+            <h3>相册</h3>
+            <p>创建相册，把照片与视频放回它们真正属于的人和时刻。</p>
+          </article>
+          <article>
+            <span class="icon-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3v3.5M12 17.5V21"/></svg></span>
+            <h3>音乐盒</h3>
+            <p>导入自己的音乐、整理歌单，也为重要的人留下一份喜欢的歌。</p>
+          </article>
+          <article>
+            <span class="icon-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5v13Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg></span>
+            <h3>书架</h3>
+            <p>收藏 EPUB 与 PDF，保留阅读进度，把摘抄与感受写进记录。</p>
+          </article>
+          <article>
+            <span class="icon-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
+            <h3>密码本</h3>
+            <p>账号与密码单独收好；离开应用后重新锁定。</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="section" id="ai">
+        <div class="section-head" data-reveal>
+          <h2>它是一个选择，不是自动运行的程序。</h2>
+          <p class="section-lead">默认关闭。打开后也只有你主动点，它才检索并发送完成这次任务所需的片段。</p>
+        </div>
+        <div class="ai-grid" data-reveal>
+          <div class="ai-window">
+            <header><span aria-hidden="true">AI</span><div><strong>问问记录</strong><small>检索本机记录</small></div></header>
+            <div class="ai-question"><p>去年冬天，我最后一次去河边是什么时候？</p></div>
+            <div class="ai-answer">
+              <p>是 2025 年 12 月 11 日，清晨。你写到&ldquo;河面结了薄冰，走到桥下时刚好有阳光&rdquo;。</p>
+              <div class="ai-citation"><span>12.11</span><b>河面结了薄冰，走到桥下时刚好有阳光</b></div>
+              <p class="ai-answer-meta">引用了 1 条记录</p>
+            </div>
+            <div class="ai-composer"><span>问点什么&hellip;</span><i aria-hidden="true">&uarr;</i></div>
+          </div>
+          <ul class="ai-facts">
+            <li><b>记录问答</b><span>在本机检索你的记录，回答附上引用，点开回到原记录。</span></li>
+            <li><b>一句话记账</b><span>说一句&ldquo;午饭 28 元&rdquo;，确认后写入，回执卡可修改或撤销。</span></li>
+            <li><b>写作与解读</b><span>写一条、润色续写、人物印象、摘抄解读，先出草稿。</span></li>
+            <li><b>记忆</b><span>你主动记住的和它自动整理的，都能查看、遗忘或永不提及。</span></li>
+            <li><b>密钥只在本机</b><span>API Key 存在系统安全存储，不随备份导出。</span></li>
+            <li><b>不经自建服务器</b><span>请求直达你选择的模型厂商，只发送纯文本。</span></li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="section" id="care">
+        <div class="section-head" data-reveal>
+          <h2>你的生活，不需要被评价。</h2>
+          <p class="section-lead">没有连续天数，也没有公开主页。它只负责安静地接住，然后在你需要的时候还给你。</p>
+        </div>
+        <div class="rules" data-reveal>
+          <div><h3>想停就停</h3><p>中断不会失去什么。再次打开时，今天依然可以重新开始。</p></div>
+          <div><h3>只留给自己</h3><p>没有公开主页，也没有社交关系带来的表达压力。</p></div>
+          <div><h3>写入前先给你看</h3><p>AI 的写入结果由你决定采纳、修改还是丢弃。</p></div>
+          <div><h3>随时带走</h3><p>日记、人物、媒体和收藏都能完整备份与恢复。</p></div>
         </div>
       </section>
 
       <section class="download" id="download">
-        <div class="download-copy" data-reveal>
-          <h2>给生活留一个<br />以后还能回来看的位置。</h2>
-          <p>当前提供 Android 版本。安装后无需注册，可以直接从今天的第一个坐标开始；需要时再打开 AI。</p>
-        </div>
-        <div class="download-panel" data-reveal>
-          <article class="download-primary">
-            <div class="platform-heading">
-              <span class="available">现已提供</span>
+        <div class="download-grid">
+          <div data-reveal>
+            <p class="eyebrow">获取应用</p>
+            <h2>给生活留一个以后还能回来看的位置。</h2>
+            <p class="section-lead">当前提供 Android 版本。安装后无需注册，可以从今天的第一个坐标开始。</p>
+            <ol class="download-steps">
+              <li>下载安装包并安装。</li>
+              <li>首次打开时按需授予相册、麦克风或通知权限。</li>
+              <li>需要时在设置里打开 AI 助手。</li>
+            </ol>
+          </div>
+          <div class="download-panel" data-reveal>
+            <div class="download-primary">
+              <p class="eyebrow">现已提供</p>
+              <h3>Android &middot; v__VERSION__</h3>
+              <p>下载后即可安装使用</p>
+              <a class="button download-button" href="__APK_URL__">下载 Android 版 <span aria-hidden="true">&darr;</span></a>
+              <details class="download-notes"><summary>查看本次更新</summary><p>__RELEASE_NOTES__</p></details>
             </div>
-            <div class="platform-copy"><small>Android</small><h3>仍在 v__VERSION__</h3><p>下载后即可安装使用</p></div>
-            <a class="download-button" href="__APK_URL__">下载 Android 版 <span class="inline-arrow" aria-hidden="true">&darr;</span></a>
-            <details><summary>查看本次更新</summary><p>__RELEASE_NOTES__</p></details>
-          </article>
-          <article class="download-secondary">
-            <div><small>iPhone</small><h3>iOS 版本</h3><p>当前暂未提供下载。</p></div>
-            <button type="button" data-ios-download>查看当前状态</button>
-          </article>
+            <div class="download-other">
+              <div><h3>iPhone</h3><p>当前暂未提供下载。</p></div>
+              <button type="button" data-ios-download>查看当前状态</button>
+            </div>
+          </div>
         </div>
       </section>
     </main>
 
-    <footer>
-      <a class="brand footer-brand" href="#top">
+    <footer class="site-footer">
+      <a class="brand" href="#top">
         <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="17" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-dasharray="89 18" transform="rotate(-35 32 32)"/><circle cx="32" cy="32" r="3.5" fill="currentColor"/><circle cx="46" cy="22" r="4" class="brand-sun"/></svg></span>
-        <span>仍在</span><small>Still Alive</small>
+        <span class="brand-name"><b>仍在</b><small>Still Alive</small></span>
       </a>
       <p>每天留下一点，慢慢得到一份属于自己的生命档案。</p>
-      <div><a href="#care">产品原则</a><a href="__BASE__privacy/">隐私协议</a><a href="#download">获取应用</a><span>&copy; 2026 Still Alive</span></div>
+      <div class="footer-links">
+        <a href="#record">如何记录</a>
+        <a href="#ai">AI 助手</a>
+        <a href="#care">产品原则</a>
+        <a href="__BASE__privacy/">隐私协议</a>
+      </div>
+      <div class="footer-meta"><span>&copy; 2026 Still Alive</span></div>
     </footer>
 
     <div class="toast" role="status" aria-live="polite" data-toast hidden>

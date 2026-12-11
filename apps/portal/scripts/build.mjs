@@ -30,6 +30,9 @@ const collectHtml = (await readFile(path.join(sourceDir, 'collect/index.html'), 
 const receiveHtml = (await readFile(path.join(sourceDir, 'receive/index.html'), 'utf8')).replaceAll('__BASE__', escapeHtml(base));
 const privacyHtml = (await readFile(path.join(sourceDir, 'privacy/index.html'), 'utf8')).replaceAll('__BASE__', escapeHtml(base));
 const videoHtml = (await readFile(path.join(sourceDir, 'video/index.html'), 'utf8')).replaceAll('__BASE__', escapeHtml(base));
+const css = await bundleCss(path.join(sourceDir, 'styles.css'));
+const privacyCss = await bundleCss(path.join(sourceDir, 'privacy.css'));
+const collectionCss = await bundleCss(path.join(sourceDir, 'collection.css'));
 
 await Promise.all([
   writeFile(path.join(outputDir, 'index.html'), html),
@@ -37,10 +40,10 @@ await Promise.all([
   writeFile(path.join(outputDir, 'receive/index.html'), receiveHtml),
   writeFile(path.join(outputDir, 'privacy/index.html'), privacyHtml),
   writeFile(path.join(outputDir, 'video/index.html'), videoHtml),
-  cp(path.join(sourceDir, 'styles.css'), path.join(outputDir, 'styles.css')),
-  cp(path.join(sourceDir, 'privacy.css'), path.join(outputDir, 'privacy.css')),
+  writeFile(path.join(outputDir, 'styles.css'), css),
+  writeFile(path.join(outputDir, 'privacy.css'), privacyCss),
+  writeFile(path.join(outputDir, 'collection.css'), collectionCss),
   cp(path.join(sourceDir, 'app.js'), path.join(outputDir, 'app.js')),
-  cp(path.join(sourceDir, 'collection.css'), path.join(outputDir, 'collection.css')),
   cp(path.join(sourceDir, 'collect.js'), path.join(outputDir, 'collect.js')),
   cp(path.join(sourceDir, 'receive.js'), path.join(outputDir, 'receive.js')),
   cp(path.join(sourceDir, 'video.js'), path.join(outputDir, 'video.js')),
@@ -57,6 +60,16 @@ console.log(`门户已构建：v${release.versionName}，base=${base}`);
 function normalizeBase(value) {
   const withLeadingSlash = value.startsWith('/') ? value : `/${value}`;
   return withLeadingSlash.endsWith('/') ? withLeadingSlash : `${withLeadingSlash}/`;
+}
+
+/** 按声明顺序内联入口文件里的 @import，输出单文件样式；入口只允许包含注释与 @import。 */
+async function bundleCss(entryPath) {
+  const entry = await readFile(entryPath, 'utf8');
+  const imports = [...entry.matchAll(/^@import "(.+?)";$/gm)];
+  if (entry.replace(/^\/\*.*?\*\/$/gm, '').replace(/^@import ".+?";$/gm, '').trim()) throw new Error(`${path.basename(entryPath)} 只能包含注释与 @import`);
+  const parts = await Promise.all(imports.map(([, file]) => readFile(path.join(path.dirname(entryPath), file), 'utf8')));
+  if (!parts.length) throw new Error(`${path.basename(entryPath)} 没有可合并的样式`);
+  return parts.join('\n');
 }
 
 function assertRelease(value) {

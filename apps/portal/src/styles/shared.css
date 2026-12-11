@@ -1,0 +1,58 @@
+/* 公共构件：品牌标记、按钮、区块节奏、页头页脚。 */
+.skip-link { position: fixed; z-index: 10; top: 12px; left: 12px; padding: 10px 16px; border-radius: var(--radius-control); background: var(--life-deep); color: var(--on-life); transform: translateY(-180%); }
+.skip-link:focus { transform: translateY(0); }
+
+.brand { display: inline-flex; align-items: center; gap: 10px; }
+.brand-mark { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--life); color: var(--on-life); }
+.brand-mark svg { width: 26px; }
+.brand-sun { fill: var(--sun); }
+.brand-name { display: flex; flex-direction: column; gap: 5px; line-height: 1; }
+.brand-name b { font: 700 19px/1 var(--font-display); }
+.brand-name small { color: var(--meta); font: 600 9px/1 var(--font-body); letter-spacing: .14em; text-transform: uppercase; }
+
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 50px; padding: 0 24px; border: 1px solid transparent; border-radius: var(--radius-control); font-size: 15px; font-weight: 600; white-space: nowrap; transition: background 160ms ease, border-color 160ms ease, transform 160ms ease; }
+.button:active { transform: translateY(1px); }
+.button-primary { background: var(--life); color: var(--on-life); }
+.button-primary:hover { background: var(--life-deep); }
+.button-ghost { border-color: var(--line); color: var(--ink); }
+.button-ghost:hover { border-color: var(--ink); }
+
+.eyebrow { color: var(--life); font: 600 11px/1.4 var(--font-mono); letter-spacing: .16em; text-transform: uppercase; }
+
+.section { padding: var(--section) var(--gutter); }
+.section + .section { padding-top: 0; }
+.section-head { display: flex; flex-direction: column; gap: 18px; max-width: 46rem; }
+.section-head h2 { font-size: clamp(28px, 3.2vw, 42px); line-height: 1.32; }
+.section-lead { max-width: 38rem; color: var(--ink-soft); font-size: 17px; line-height: 1.8; }
+
+.site-header { position: sticky; z-index: 5; top: 0; display: flex; align-items: center; gap: 24px; height: 68px; padding: 0 var(--gutter); border-bottom: 1px solid var(--line); background: var(--paper); }
+.site-header nav { display: flex; gap: 2px; margin-left: auto; }
+.site-header nav a { padding: 8px 13px; border-radius: var(--radius-control); color: var(--meta); font-size: 14px; white-space: nowrap; transition: background 160ms ease, color 160ms ease; }
+.site-header nav a:hover { background: var(--sheet-subtle); color: var(--ink); }
+
+.site-footer { display: grid; gap: 30px; padding: 56px var(--gutter) 44px; border-top: 1px solid var(--line); }
+.site-footer p { max-width: 26em; color: var(--ink-soft); font-family: var(--font-display); font-size: 18px; line-height: 1.65; }
+.footer-links { display: flex; flex-wrap: wrap; gap: 0 26px; color: var(--meta); font-size: 14px; }
+.footer-links a { display: inline-flex; align-items: center; min-height: 40px; }
+.footer-links a:hover { color: var(--life); }
+.footer-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--meta); font: 12px/1.6 var(--font-mono); }
+
+@media (max-width: 900px) {
+  :root { --section: 92px; }
+}
+
+@media (max-width: 767px) {
+  :root { --gutter: 20px; --section: 72px; }
+  html { scroll-padding-top: 104px; }
+  .section + .section { padding-top: 0; }
+  .section-lead { font-size: 16px; }
+  .brand-name { flex: none; white-space: nowrap; }
+  .site-header { flex-wrap: wrap; gap: 0 8px; height: auto; padding-top: 12px; }
+  .site-header nav { order: 3; flex: 1 0 100%; margin: 4px 0 0; overflow-x: auto; scrollbar-width: none; }
+  .site-header nav::-webkit-scrollbar { display: none; }
+  .site-header nav a { padding: 7px 10px; font-size: 13px; }
+  .site-header nav a.nav-secondary { display: none; }
+  .site-footer { padding-top: 40px; }
+  .button { width: 100%; }
+  .hero-actions .button, .download-button { width: auto; }
+}

@@ -1,0 +1,44 @@
+/* 浅色令牌：色值与 packages/tokens 的 moss 主题逐一对应，此处只做门户内部的语义映射。 */
+:root {
+  color-scheme: light;
+
+  --paper: #f3f2ec;
+  --sheet: #faf9f5;
+  --sheet-subtle: #ecece4;
+  --ink: #1d2420;
+  --ink-soft: #5f6963;
+  --ink-faint: #8f9892;
+  /* 小字号文本专用：--ink-faint 在纸白上对比度只有 2.6:1，达不到 AA，只留给分隔线与装饰。 */
+  --meta: #5f6963;
+  --line: #e4e3da;
+
+  --life: #1e5c45;
+  --life-deep: #174936;
+  --life-light: #e1eee6;
+  --life-line: #c3dacb;
+  --sun: #d4a84f;
+  --sun-ink: #1d2420;
+  --on-life: #faf9f5;
+  --on-life-muted: rgba(250, 249, 245, .78);
+  --on-life-line: rgba(250, 249, 245, .24);
+  --danger: #a84a3f;
+
+  /* 强调带：全站唯一一段反色区域，深底需要独立配色，不能复用为浅底按钮设计的 life / on-life。 */
+  --band-bg: #174936;
+  --band-ink: #faf9f5;
+  --band-ink-muted: rgba(250, 249, 245, .78);
+  --band-line: rgba(250, 249, 245, .22);
+
+  --shadow: 0 18px 48px rgba(29, 36, 32, .1);
+
+  --font-display: "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", serif;
+  --font-body: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  /* 形状锁定：内容容器一律纸页直角，交互元素一律胶囊，圆形只用于品牌标记与印章。 */
+  --radius-surface: 3px;
+  --radius-control: 999px;
+
+  --gutter: max(24px, calc((100vw - 1120px) / 2));
+  --section: 132px;
+}

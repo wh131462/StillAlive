@@ -1,0 +1,81 @@
+/* 首页分区：记录、回看、空间、原则、AI。每个分区用不同的版式族。 */
+.record { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: clamp(32px, 6vw, 96px); align-items: start; }
+.record-head { position: sticky; top: 108px; display: flex; flex-direction: column; gap: 18px; }
+.record-head h2 { font-size: clamp(28px, 3.2vw, 42px); line-height: 1.32; }
+.record-steps { list-style: none; }
+.record-steps li { display: grid; grid-template-columns: 7em minmax(0, 1fr); gap: 8px 24px; padding: 26px 0; border-top: 1px solid var(--line); }
+.record-steps li:last-child { border-bottom: 1px solid var(--line); }
+.record-steps li > span { color: var(--life); font: 600 12px/1.9 var(--font-mono); letter-spacing: .08em; }
+.record-steps h3 { font-size: 20px; line-height: 1.6; }
+.record-steps p { margin-top: 6px; color: var(--ink-soft); font-size: 15px; line-height: 1.75; }
+
+/* 回看：一格主位加两格辅位的 bento，三格对应三条路径。 */
+.review-bento { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); grid-template-rows: auto auto; gap: 1px; margin-top: 44px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-surface); background: var(--line); }
+.review-bento article { padding: 30px; background: var(--sheet); }
+.review-bento article:first-child { grid-row: span 2; display: flex; flex-direction: column; justify-content: flex-end; min-height: 300px; background: var(--life-light); }
+.review-bento h3 { font-size: 20px; line-height: 1.55; }
+.review-bento p { margin-top: 8px; color: var(--ink-soft); font-size: 15px; line-height: 1.75; }
+.review-bento article:first-child p { color: var(--ink-soft); }
+.review-bento .bento-tag { display: block; margin-bottom: auto; color: var(--life); font: 600 11px/1.6 var(--font-mono); letter-spacing: .12em; }
+
+/* 空间：四格等分，图标与文案左对齐。 */
+.space-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin-top: 44px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-surface); background: var(--line); }
+.space-grid article { padding: 28px; background: var(--sheet); }
+.space-grid h3 { margin-top: 16px; font-size: 20px; }
+.space-grid p { margin-top: 8px; color: var(--ink-soft); font-size: 15px; line-height: 1.75; }
+.icon-badge { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-surface); background: var(--life-light); color: var(--life); }
+.icon-badge svg { width: 20px; height: 20px; }
+
+/* AI：对话样张加右侧事实清单，左右分栏。 */
+.ai-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .85fr); gap: clamp(32px, 5vw, 72px); margin-top: 44px; align-items: start; }
+.ai-window { padding: 24px; border: 1px solid var(--line); border-radius: var(--radius-surface); background: var(--sheet); }
+.ai-window header { display: flex; align-items: center; gap: 10px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+.ai-window header > span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--life); color: var(--on-life); font: 600 11px/1 var(--font-mono); }
+.ai-window header strong { font: 600 16px/1.4 var(--font-display); }
+.ai-window header small { display: block; color: var(--meta); font-size: 12px; line-height: 1.5; }
+.ai-question { display: flex; justify-content: flex-end; margin-top: 22px; }
+.ai-question p { max-width: 88%; padding: 11px 16px; border-radius: 16px 4px 16px 16px; background: var(--life); color: var(--on-life); font-size: 14px; line-height: 1.65; }
+.ai-answer { margin-top: 14px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 4px 16px 16px 16px; background: var(--paper); }
+.ai-answer > p { color: var(--ink); font-size: 14px; line-height: 1.85; }
+.ai-citation { margin-top: 14px; padding: 12px 14px; border-left: 2px solid var(--sun); background: var(--sheet-subtle); }
+.ai-citation span { color: var(--life); font: 600 10px/1.7 var(--font-mono); letter-spacing: .1em; }
+.ai-citation b { display: block; font-size: 13px; font-weight: 500; line-height: 1.75; }
+.ai-answer > p.ai-answer-meta { margin-top: 12px; color: var(--meta); font-size: 12px; line-height: 1.6; }
+.ai-composer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding: 8px 8px 8px 16px; border: 1px solid var(--line); border-radius: var(--radius-control); color: var(--meta); font-size: 14px; }
+.ai-composer i { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--life); color: var(--on-life); font-size: 15px; font-style: normal; }
+
+.ai-facts { list-style: none; }
+.ai-facts li { padding: 18px 0; border-top: 1px solid var(--line); }
+.ai-facts li:last-child { border-bottom: 1px solid var(--line); }
+.ai-facts b { display: block; color: var(--ink); font-size: 15px; }
+.ai-facts span { display: block; margin-top: 4px; color: var(--ink-soft); font-size: 14px; line-height: 1.7; }
+
+/* 原则：四条横向细则，用上边线分隔，不做卡片。 */
+.rules { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin-top: 44px; border-top: 1px solid var(--line); }
+.rules > div { padding: 24px 26px 0 0; }
+.rules > div + div { padding-left: 26px; border-left: 1px solid var(--line); }
+.rules h3 { font-size: 17px; line-height: 1.6; }
+.rules p { margin-top: 8px; color: var(--ink-soft); font-size: 14px; line-height: 1.75; }
+
+@media (max-width: 1024px) {
+  .record { grid-template-columns: 1fr; gap: 32px; }
+  .record-head { position: static; }
+  .ai-grid { grid-template-columns: 1fr; }
+  .rules { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 0; }
+  .rules > div { padding: 22px 22px 22px 0; }
+  .rules > div:nth-child(3) { padding-left: 0; border-left: 0; }
+  .rules > div:nth-child(n+3) { border-top: 1px solid var(--line); }
+}
+
+@media (max-width: 767px) {
+  .review-bento { grid-template-columns: 1fr; grid-template-rows: auto; }
+  .review-bento article:first-child { grid-row: auto; min-height: 0; }
+  .space-grid { grid-template-columns: 1fr; }
+  .record-steps li { grid-template-columns: 1fr; gap: 2px; padding: 20px 0; }
+  .record-steps li > span { line-height: 1.7; }
+  .rules { grid-template-columns: 1fr; }
+  .rules > div, .rules > div + div { padding: 16px 0; border-left: 0; }
+  .rules > div + div { border-top: 1px solid var(--line); }
+  .review-bento article, .space-grid article { padding: 24px 20px; }
+  .ai-window { padding: 20px; }
+}

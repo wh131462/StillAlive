@@ -1,0 +1,18 @@
+/* 隐私协议正文：单栏长文，行宽受控。 */
+.article { width: min(720px, 100%); margin: 0 auto; padding: 72px var(--gutter) 96px; }
+.article-header { padding-bottom: 28px; border-bottom: 1px solid var(--line); }
+.article-header h1 { margin-top: 16px; font-size: clamp(36px, 5.4vw, 52px); line-height: 1.24; }
+.updated { margin-top: 16px; color: var(--meta); font: 12px/1.6 var(--font-mono); }
+.lead { margin-top: 28px; font: 400 17px/1.85 var(--font-display); }
+.policy-section { margin-top: 38px; padding-top: 28px; border-top: 1px solid var(--line); }
+.policy-section h2 { font-size: 22px; line-height: 1.5; }
+.policy-section p { margin-top: 14px; color: var(--ink-soft); font: 400 15px/1.95 var(--font-display); }
+code { padding: 2px 6px; border-radius: 2px; background: var(--sheet-subtle); color: var(--life); font: 12px var(--font-mono); }
+.article + .site-footer { width: min(720px, 100%); margin: 0 auto; padding: 24px var(--gutter) 40px; border: 0; }
+.article + .site-footer a:hover { color: var(--life); }
+
+@media (max-width: 767px) {
+  .article { padding-top: 48px; padding-bottom: 64px; }
+  .lead { font-size: 16px; }
+  .policy-section p { font-size: 14px; }
+}

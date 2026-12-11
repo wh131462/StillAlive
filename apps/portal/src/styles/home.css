@@ -1,0 +1,26 @@
+/* 首屏：宣言式排版，不用设备外壳冒充截图；产品质感交给下方记录样张。 */
+.hero { display: flex; flex-direction: column; justify-content: center; min-height: min(680px, calc(100dvh - 68px)); padding: 72px var(--gutter) 88px; }
+.hero h1 { max-width: 20em; margin-top: 20px; font-size: clamp(38px, 5.4vw, 66px); line-height: 1.24; letter-spacing: -.01em; text-wrap: pretty; }
+.hero h1 em { display: block; color: var(--life); font-style: normal; }
+.hero-lead { max-width: 34em; margin-top: 26px; color: var(--ink-soft); font-size: 18px; line-height: 1.8; }
+.hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 34px; }
+
+/* 记录样张：三则真实记录语气的片段，横向索引排列。 */
+.fragments { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 var(--gutter); border-top: 1px solid var(--line); }
+.fragments > div { padding: 26px 30px 30px 0; }
+.fragments > div + div { padding-left: 30px; border-left: 1px solid var(--line); }
+.fragments dt { color: var(--meta); font: 600 11px/1.6 var(--font-mono); letter-spacing: .12em; }
+.fragments dd { margin-top: 10px; font-family: var(--font-display); font-size: 17px; line-height: 1.75; }
+
+@media (max-width: 900px) {
+  .hero { min-height: 0; padding-top: 56px; padding-bottom: 64px; }
+  .hero-lead { font-size: 17px; }
+}
+
+@media (max-width: 767px) {
+  .hero h1 { font-size: clamp(34px, 9.4vw, 46px); }
+  .hero-lead { font-size: 16px; }
+  .fragments { grid-template-columns: 1fr; }
+  .fragments > div { padding: 22px 0; }
+  .fragments > div + div { padding-left: 0; border-top: 1px solid var(--line); border-left: 0; }
+}
