@@ -41,10 +41,14 @@ const COUNT_KEYWORDS = ['多少天', '多少条', '几天', '记录天数', '打
 const BOOK_KEYWORDS = ['书', '摘抄', '读', '笔记'];
 const PEOPLE_KEYWORDS = ['谁', '标签', '关系', '认识', '资料'];
 
-export function routeStructuredQueries(question: string, data: KnowledgeDataInput, now = new Date()): StructuredQuery[] {
+/** 从记录详情进入时，问题里的「记录」指的就是当前这条，不该再触发「最近几条记录」。 */
+const FOCUS_IGNORED_POST_KEYWORDS = new Set(['记录', '日记', '那段时间']);
+
+export function routeStructuredQueries(question: string, data: KnowledgeDataInput, now = new Date(), options: { focusPostId?: string } = {}): StructuredQuery[] {
   const queries: StructuredQuery[] = [];
   const text = question.trim();
   if (!text) return queries;
+  const postKeywords = options.focusPostId ? POSTS_KEYWORDS.filter((keyword) => !FOCUS_IGNORED_POST_KEYWORDS.has(keyword)) : POSTS_KEYWORDS;
   const person = findMentionedPerson(text, data.people);
   const ranges = parseDateExpression(text, now);
   const asksBirthday = BIRTHDAY_KEYWORDS.some((keyword) => text.includes(keyword));
@@ -74,7 +78,7 @@ export function routeStructuredQueries(question: string, data: KnowledgeDataInpu
   if (asksCounts) queries.push({ kind: 'counts' });
   // 「最近」太宽泛：只有当问题没有落到别的领域时，才把它当成“翻最近的记录”。
   const asksRecentRecords = text.includes('最近') && !asksBirthday && !asksMusic && !asksLedger && !asksBooks && !asksCounts;
-  const asksExplicitPosts = POSTS_KEYWORDS.some((keyword) => keyword !== '最近' && text.includes(keyword));
+  const asksExplicitPosts = postKeywords.some((keyword) => keyword !== '最近' && text.includes(keyword));
   if (asksExplicitPosts || asksRecentRecords || (person && ranges.from)) {
     queries.push({ kind: 'posts', ...(person ? { personId: person.id } : {}), ...(ranges.from ? { from: ranges.from } : {}), ...(ranges.to ? { to: ranges.to } : {}), latest: text.includes('最近') || text.includes('第一次') });
   }

@@ -49,7 +49,7 @@ export interface KnowledgeContextValue {
   setAutoExtract(value: boolean): Promise<void>;
   ensureIndexed(force?: boolean): Promise<KnowledgeIndexResult>;
   search(input: KnowledgeQuery): Promise<KnowledgeSearchResult>;
-  buildChatMessages(input: { question: string; history: ChatPromptInput['history']; scopeLabel?: string; pinnedContext?: string; now?: Date }): Promise<{ messages: ReturnType<typeof buildChatAnswerMessages>; result: KnowledgeSearchResult; coreMemories: MemoryItem[]; recalledMemories: MemoryHit[] }>;
+  buildChatMessages(input: { question: string; history: ChatPromptInput['history']; scopeLabel?: string; pinnedContext?: string; pinnedPostId?: string; pinnedTruncated?: boolean; now?: Date }): Promise<{ messages: ReturnType<typeof buildChatAnswerMessages>; result: KnowledgeSearchResult; coreMemories: MemoryItem[]; recalledMemories: MemoryHit[] }>;
   recallMemories(question: string, subject?: MemorySubject): Promise<{ core: MemoryItem[]; recalled: MemoryHit[] }>;
   rememberMemory(input: { content: string; kind?: MemoryKind; subject?: MemorySubject }): Promise<void>;
   forgetMemory(memoryId: string): Promise<void>;
@@ -164,7 +164,7 @@ export function KnowledgeProvider({ children }: PropsWithChildren) {
     const query = input.text.trim();
     const scopeLabel = describeScope(input);
     const now = input.now ? new Date(input.now) : new Date();
-    const structured = resolveStructuredQueries(routeStructuredQueries(query, data, now), data, now);
+    const structured = resolveStructuredQueries(routeStructuredQueries(query, data, now, input.focusPostId ? { focusPostId: input.focusPostId } : {}), data, now);
     if (!query) return { ...empty, structured, scopeLabel };
     await ensureIndexed();
     const terms = buildQueryTerms(query);
@@ -189,7 +189,7 @@ export function KnowledgeProvider({ children }: PropsWithChildren) {
     }
     const chunks = [...new Map([...ftsChunks, ...likeChunks].map((chunk) => [chunk.id, chunk])).values()];
     const personNames = new Map(appState.people.map((person) => [person.id, person.nickname.trim() || person.name]));
-    const preferredSourceIds = new Set([...structured.entityIds.postIds, ...structured.entityIds.personIds, ...structured.entityIds.trackIds, ...structured.entityIds.bookIds]);
+    const preferredSourceIds = new Set([...structured.entityIds.postIds, ...structured.entityIds.personIds, ...structured.entityIds.trackIds, ...structured.entityIds.bookIds, ...(input.focusPostId ? [input.focusPostId] : [])]);
     const scored = scoreChunks({ chunks, terms, matches, personNames: { get: (id) => personNames.get(id) }, scope: input.scope, preferredSourceIds, excludePrivate: true });
     const packed = packKnowledgeHits({
       scored,
@@ -392,16 +392,17 @@ export function KnowledgeProvider({ children }: PropsWithChildren) {
     setLastIndexedAt(null);
   }, [repository]);
 
-  const buildChatMessages = useCallback(async (input: { question: string; history: ChatPromptInput['history']; scopeLabel?: string; pinnedContext?: string; now?: Date }): Promise<{ messages: ReturnType<typeof buildChatAnswerMessages>; result: KnowledgeSearchResult; coreMemories: MemoryItem[]; recalledMemories: MemoryHit[] }> => {
+  const buildChatMessages = useCallback(async (input: { question: string; history: ChatPromptInput['history']; scopeLabel?: string; pinnedContext?: string; pinnedPostId?: string; pinnedTruncated?: boolean; now?: Date }): Promise<{ messages: ReturnType<typeof buildChatAnswerMessages>; result: KnowledgeSearchResult; coreMemories: MemoryItem[]; recalledMemories: MemoryHit[] }> => {
     const now = input.now ?? new Date();
     const budget = profileContextBudget(ai.defaultProvider);
-    const result = await search({ text: input.question, tokenBudget: budget.recordTokens, limit: budget.recordLimit, now: now.toISOString() });
+    const result = await search({ text: input.question, tokenBudget: budget.recordTokens, limit: budget.recordLimit, now: now.toISOString(), ...(input.pinnedPostId ? { focusPostId: input.pinnedPostId } : {}) });
     const { core, recalled } = await recallMemories(input.question);
     const messages = buildChatAnswerMessages({
       question: input.question,
       scopeLabel: input.scopeLabel ?? result.scopeLabel,
       structuredText: result.structured.renderedText,
       ...(input.pinnedContext ? { pinnedContext: input.pinnedContext } : {}),
+      ...(input.pinnedTruncated ? { pinnedTruncated: true } : {}),
       hits: result.hits,
       hitsTruncated: result.truncated,
       coreMemories: core,

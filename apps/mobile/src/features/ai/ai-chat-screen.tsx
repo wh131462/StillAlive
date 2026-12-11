@@ -19,7 +19,7 @@ import { parseActionProposals, prepareAction } from '../../features/ai/domain/ap
 import { packHistory, profileContextBudget } from '../../features/ai/domain/context-budget';
 import { buildCompactionMessages, normalizeSummary, planCompaction, summaryHistoryMessage, SUMMARY_MAX_TOKENS } from '../../features/ai/domain/history-compaction';
 import type { CompactionPlan } from '../../features/ai/domain/history-compaction';
-import { estimateTokens } from '../../features/ai/domain/knowledge-types';
+import { estimateTokens, stripMarkdown } from '../../features/ai/domain/knowledge-types';
 import type { PreparedAiAction } from '../../features/ai/domain/app-actions';
 import { personDisplayName } from '../people/person-profile';
 import type { LedgerTransaction } from '@still-alive/types';
@@ -170,7 +170,7 @@ export default function AiChatScreen() {
   const ai = useAi();
   const chat = useChatHistory();
   const knowledge = useKnowledge();
-  const { checkInToday, createLedgerTransaction, createPerson, deleteLedgerTransaction, ledgerTransactions, people, posts, savePost, today, todayCheckIn } = useAppState();
+  const { checkInToday, createLedgerTransaction, createPerson, deleteLedgerTransaction, ledgerTransactions, people, posts, ready: appReady, savePost, today, todayCheckIn } = useAppState();
   const scrollRef = useRef<ScrollView>(null);
   const autoFollowRef = useRef(true);
   const scrollMetricsRef = useRef({ contentHeight: 0, viewportHeight: 0, offsetY: 0 });
@@ -197,12 +197,23 @@ export default function AiChatScreen() {
   const effortActive = activeEffort !== 'off';
   const pinnedChars = profileContextBudget(effortProvider).pinnedChars;
 
-  const pinnedContext = useMemo(() => {
-    if (!params.postId) return undefined;
+  /**
+   * 「问问这条记录」的置顶上下文：带上日期和地点，正文按预算截断并明确告诉模型被截断了，
+   * 免得模型拿到半截正文还以为那就是全部。正文走 stripMarkdown，和索引时的读法保持一致。
+   */
+  const pinnedRecord = useMemo(() => {
+    if (!params.postId) return null;
     const post = posts.find((item) => item.id === params.postId);
-    if (!post) return undefined;
-    return `[${post.dayKey}] ${post.bodyMarkdown.slice(0, pinnedChars)}`;
+    if (!post) return null;
+    const body = stripMarkdown(post.bodyMarkdown);
+    const truncated = body.length > pinnedChars;
+    const header = `[${post.dayKey}]${post.locationName?.trim() ? ` ${post.locationName.trim()}` : ''}`;
+    return { context: `${header}\n${truncated ? body.slice(0, pinnedChars) : body}`, postId: post.id, truncated };
   }, [params.postId, pinnedChars, posts]);
+  const pinnedPrompt = useMemo(
+    () => (pinnedRecord ? { pinnedContext: pinnedRecord.context, pinnedPostId: pinnedRecord.postId, pinnedTruncated: pinnedRecord.truncated } : {}),
+    [pinnedRecord],
+  );
 
   useEffect(() => {
     if (params.ask?.trim()) setInput(params.ask);
@@ -299,7 +310,7 @@ export default function AiChatScreen() {
       if (options?.saveQuestion !== false) await chat.append(createMessage({ conversationId: conversation.id, role: 'user', text: trimmed, question: trimmed }));
       scrollToEnd();
       const history = reuseConversation ? await buildHistory(chat.messages, conversation) : [];
-      const { messages: promptMessages, result, coreMemories, recalledMemories } = await knowledge.buildChatMessages({ question: trimmed, history, now: new Date(), ...(pinnedContext ? { pinnedContext } : {}) });
+      const { messages: promptMessages, result, coreMemories, recalledMemories } = await knowledge.buildChatMessages({ question: trimmed, history, now: new Date(), ...pinnedPrompt });
       const answer = await ai.chat(promptMessages, { taskId: 'chat.answer', maxOutputTokens: 1200, temperature: 0.65, ...(supportsReasoningEffort ? { reasoningEffort: activeEffort } : {}), signal: controller.signal });
       if (isOutputTruncated(answer.finishReason)) feedback.notice('回答被输出上限截断，可能没写完');
       const memoryCount = coreMemories.length + recalledMemories.length;
@@ -329,7 +340,7 @@ export default function AiChatScreen() {
       setThinking(false);
       abortRef.current = null;
     }
-  }, [activeEffort, ai, buildHistory, chat, knowledge, pinnedContext, scrollToEnd, supportsReasoningEffort, thinking]);
+  }, [activeEffort, ai, buildHistory, chat, knowledge, pinnedPrompt, scrollToEnd, supportsReasoningEffort, thinking]);
 
   const regenerate = useCallback(async (message: AiChatMessage) => {
     const question = message.question.trim();
@@ -346,7 +357,7 @@ export default function AiChatScreen() {
     abortRef.current = controller;
     try {
       const history = chat.activeConversation ? await buildHistory(before, chat.activeConversation) : [];
-      const { messages: promptMessages, result, coreMemories, recalledMemories } = await knowledge.buildChatMessages({ question, history, now: new Date(), ...(pinnedContext ? { pinnedContext } : {}) });
+      const { messages: promptMessages, result, coreMemories, recalledMemories } = await knowledge.buildChatMessages({ question, history, now: new Date(), ...pinnedPrompt });
       const answer = await ai.chat(promptMessages, { taskId: 'chat.answer', maxOutputTokens: 1200, temperature: 0.65, ...(supportsReasoningEffort ? { reasoningEffort: activeEffort } : {}), signal: controller.signal });
       if (isOutputTruncated(answer.finishReason)) feedback.notice('回答被输出上限截断，可能没写完');
       const memoryCount = coreMemories.length + recalledMemories.length;
@@ -369,15 +380,17 @@ export default function AiChatScreen() {
       setThinking(false);
       abortRef.current = null;
     }
-  }, [activeEffort, ai, buildHistory, chat, knowledge, pinnedContext, scrollToEnd, supportsReasoningEffort, thinking]);
+  }, [activeEffort, ai, buildHistory, chat, knowledge, pinnedPrompt, scrollToEnd, supportsReasoningEffort, thinking]);
 
   useEffect(() => {
     if (params.auto !== '1' || autoStartedRef.current || !ai.enabled || !chat.loaded) return;
+    // 记录还没进应用状态就先等：直接发出去的话「这条记录」的上下文会缺一半。
+    if (params.postId && !pinnedRecord && !appReady) return;
     const question = params.ask?.trim();
     if (!question) return;
     autoStartedRef.current = true;
     void send(question, { fresh: true });
-  }, [ai.enabled, chat.loaded, params.ask, params.auto, send]);
+  }, [ai.enabled, appReady, chat.loaded, params.ask, params.auto, params.postId, pinnedRecord, send]);
 
   const stop = () => {
     abortRef.current?.abort();

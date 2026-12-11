@@ -132,6 +132,8 @@ export interface KnowledgeQuery {
   tokenBudget?: number;
   includeAggregates?: boolean;
   now?: string;
+  /** 从记录详情进入时正在看的那条记录：检索优先它，结构化查询也不再补别的记录。 */
+  focusPostId?: string;
 }
 
 export interface KnowledgeHit {
