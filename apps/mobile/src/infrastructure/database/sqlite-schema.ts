@@ -867,6 +867,10 @@ export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
     ALTER TABLE ai_conversations ADD COLUMN summary_covers_id TEXT;
     PRAGMA user_version = 47;
   `);
+  if (currentVersion < 48) await db.execAsync(`
+    ALTER TABLE ai_chat_messages ADD COLUMN reference_json TEXT;
+    PRAGMA user_version = 48;
+  `);
   const finalResult = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
   writePersistentLog('INFO', 'database.migration.version.completed', { fromVersion: currentVersion, toVersion: finalResult?.user_version ?? currentVersion });
 }

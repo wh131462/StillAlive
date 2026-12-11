@@ -7,7 +7,7 @@ import { createLocalId, defaultTagSystemSettings, mapBook, mapBookExcerpt, mapCh
 import { writePersistentError } from '../platform/persistent-log';
 import { AI_USAGE_TASK_IDS, parseAiContextTier, parseAiReasoningEffort } from '../ai/ai-types';
 import type { AggregateGenerator, KnowledgeAggregate, KnowledgeChunk, KnowledgeSourceKind, KnowledgeSourceSignature, MemoryItem, MemoryKind, MemoryOrigin, MemoryRevision, MemorySourceRef, MemorySourceRow, MemoryStatus, MemorySubjectType } from '../../features/ai/domain/knowledge-types';
-import type { AiChatMessage, AiConversation, AiConversationSource, AiProviderProfile, AiUsageRecord, AiUsageTaskId } from '../ai/ai-types';
+import type { AiChatMessage, AiChatMessageReference, AiConversation, AiConversationSource, AiProviderProfile, AiUsageRecord, AiUsageTaskId } from '../ai/ai-types';
 
 function mediaKindForMimeType(mimeType: string): 'image' | 'video' | 'audio' {
   if (mimeType.startsWith('audio/')) return 'audio';
@@ -1309,12 +1309,14 @@ export class SQLiteStillAliveRepository implements StillAliveRepository {
 
   async saveAiChatMessage(message: AiChatMessage): Promise<void> {
     await this.enqueueWrite(() => this.db.runAsync(
-      `INSERT INTO ai_chat_messages (id, conversation_id, role, text, question, failed, memory_count, input_tokens, sources_json, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO ai_chat_messages (id, conversation_id, role, text, question, failed, memory_count, input_tokens, sources_json, reference_json, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET role = excluded.role, text = excluded.text, question = excluded.question,
-         failed = excluded.failed, memory_count = excluded.memory_count, input_tokens = excluded.input_tokens, sources_json = excluded.sources_json`,
+         failed = excluded.failed, memory_count = excluded.memory_count, input_tokens = excluded.input_tokens, sources_json = excluded.sources_json,
+         reference_json = excluded.reference_json`,
       message.id, message.conversationId, message.role, message.text, message.question,
-      message.failed ? 1 : 0, message.memoryCount, message.inputTokens ?? null, JSON.stringify(message.sources), message.createdAt,
+      message.failed ? 1 : 0, message.memoryCount, message.inputTokens ?? null, JSON.stringify(message.sources),
+      message.reference ? JSON.stringify(message.reference) : null, message.createdAt,
     ));
   }
 
@@ -1761,8 +1763,20 @@ function mapAiChatMessage(row: AiChatMessageRow): AiChatMessage {
     memoryCount: row.memory_count,
     inputTokens: row.input_tokens,
     sources: parseAiConversationSources(row.sources_json),
+    reference: parseAiChatMessageReference(row.reference_json),
     createdAt: row.created_at,
   };
+}
+
+function parseAiChatMessageReference(value: string | null): AiChatMessageReference | null {
+  if (!value) return null;
+  try {
+    const parsed = JSON.parse(value) as Partial<AiChatMessageReference>;
+    if (parsed.kind !== 'post' || typeof parsed.id !== 'string' || !parsed.id) return null;
+    return { kind: 'post', id: parsed.id, dayKey: typeof parsed.dayKey === 'string' ? parsed.dayKey : null, title: typeof parsed.title === 'string' ? parsed.title : '' };
+  } catch {
+    return null;
+  }
 }
 
 function parseAiConversationSources(value: string | null): AiConversationSource[] {

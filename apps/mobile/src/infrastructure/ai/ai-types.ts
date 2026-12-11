@@ -165,6 +165,15 @@ export interface AiConversationSource {
   origin?: 'me' | 'people';
 }
 
+/** 用户从记录详情提问时，这条消息引用的记录；展示在消息气泡里。 */
+export interface AiChatMessageReference {
+  kind: 'post';
+  id: string;
+  dayKey: string | null;
+  /** 记录正文摘要。 */
+  title: string;
+}
+
 export interface AiChatMessage {
   id: string;
   conversationId: string;
@@ -177,6 +186,8 @@ export interface AiChatMessage {
   /** 这次回答实际带入的输入 token；服务商不返回用量时为 null。 */
   inputTokens?: number | null;
   sources: AiConversationSource[];
+  /** 用户消息在当前记录页发出时引用的那条记录。 */
+  reference?: AiChatMessageReference | null;
   createdAt: string;
 }
 

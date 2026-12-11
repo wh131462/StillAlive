@@ -10,9 +10,10 @@ import { colors, spacing, typography } from '@still-alive/tokens';
 import { useAi } from '../../application/ai/ai-provider';
 import { createChatId, useChatHistory } from '../../application/ai/chat-history-provider';
 import { useKnowledge } from '../../application/knowledge/knowledge-provider';
+import { withoutMusicShares } from '../../application/music-share';
 import { useAppState } from '../../application/state/app-state';
 import type { KnowledgeHit } from '../../features/ai/domain/knowledge-types';
-import type { AiChatMessage, AiConversation, AiConversationSource, AiMessage, AiReasoningEffort } from '../../infrastructure/ai/ai-types';
+import type { AiChatMessage, AiChatMessageReference, AiConversation, AiConversationSource, AiMessage, AiReasoningEffort } from '../../infrastructure/ai/ai-types';
 import { AI_REASONING_EFFORTS, isAiRequestError } from '../../infrastructure/ai/ai-types';
 import { AI_REASONING_EFFORT_HINTS, AI_REASONING_EFFORT_LABELS, aiErrorMessage, formatRelativeTime, formatTokens, isOutputTruncated } from '../ai/ai-copy';
 import { parseActionProposals, prepareAction } from '../../features/ai/domain/app-actions';
@@ -123,7 +124,7 @@ function structuredFactRoute(fact: { label: string; source: { kind: string; id: 
   return '';
 }
 
-function createMessage(input: Pick<AiChatMessage, 'conversationId' | 'role' | 'text' | 'question'> & Partial<Pick<AiChatMessage, 'failed' | 'memoryCount' | 'inputTokens' | 'sources'>>): AiChatMessage {
+function createMessage(input: Pick<AiChatMessage, 'conversationId' | 'role' | 'text' | 'question'> & Partial<Pick<AiChatMessage, 'failed' | 'memoryCount' | 'inputTokens' | 'sources' | 'reference'>>): AiChatMessage {
   return {
     id: createChatId('ai_message'),
     conversationId: input.conversationId,
@@ -134,6 +135,7 @@ function createMessage(input: Pick<AiChatMessage, 'conversationId' | 'role' | 't
     memoryCount: input.memoryCount ?? 0,
     inputTokens: input.inputTokens ?? null,
     sources: input.sources ?? [],
+    reference: input.reference ?? null,
     createdAt: new Date().toISOString(),
   };
 }
@@ -176,6 +178,8 @@ export default function AiChatScreen() {
   const scrollMetricsRef = useRef({ contentHeight: 0, viewportHeight: 0, offsetY: 0 });
   const abortRef = useRef<AbortController | null>(null);
   const autoStartedRef = useRef(false);
+  /** 这次从记录页发起的对话；从历史切到别的对话后就不再带这条记录的上下文。 */
+  const pinnedConversationIdRef = useRef<string | null>(null);
   const extractingMemoryRef = useRef(false);
   const executedLedgerIdsRef = useRef<Map<string, string>>(new Map());
   const [input, setInput] = useState('');
@@ -200,20 +204,20 @@ export default function AiChatScreen() {
   /**
    * 「问问这条记录」的置顶上下文：带上日期和地点，正文按预算截断并明确告诉模型被截断了，
    * 免得模型拿到半截正文还以为那就是全部。正文走 stripMarkdown，和索引时的读法保持一致。
+   * 同时生成展示在消息气泡里的引用摘要。
    */
   const pinnedRecord = useMemo(() => {
     if (!params.postId) return null;
     const post = posts.find((item) => item.id === params.postId);
     if (!post) return null;
-    const body = stripMarkdown(post.bodyMarkdown);
+    const text = withoutMusicShares(post.bodyMarkdown);
+    const body = stripMarkdown(text);
     const truncated = body.length > pinnedChars;
     const header = `[${post.dayKey}]${post.locationName?.trim() ? ` ${post.locationName.trim()}` : ''}`;
-    return { context: `${header}\n${truncated ? body.slice(0, pinnedChars) : body}`, postId: post.id, truncated };
+    const preview = stripMarkdownPreview(text);
+    const reference: AiChatMessageReference = { kind: 'post', id: post.id, dayKey: post.dayKey, title: preview.length > 80 ? `${preview.slice(0, 80)}…` : preview };
+    return { context: `${header}\n${truncated ? body.slice(0, pinnedChars) : body}`, postId: post.id, truncated, reference };
   }, [params.postId, pinnedChars, posts]);
-  const pinnedPrompt = useMemo(
-    () => (pinnedRecord ? { pinnedContext: pinnedRecord.context, pinnedPostId: pinnedRecord.postId, pinnedTruncated: pinnedRecord.truncated } : {}),
-    [pinnedRecord],
-  );
 
   useEffect(() => {
     if (params.ask?.trim()) setInput(params.ask);
@@ -296,7 +300,9 @@ export default function AiChatScreen() {
       feedback.alert('AI 功能未启用', '请先在设置里启用并添加服务商。');
       return;
     }
-    const reuseConversation = !options?.fresh && Boolean(chat.activeConversation);
+    const activeConversation = chat.activeConversation;
+    const startsConversation = Boolean(options?.fresh) || !activeConversation;
+    const anchor = startsConversation || pinnedConversationIdRef.current === activeConversation?.id ? pinnedRecord : null;
     autoFollowRef.current = true;
     setShowScrollToBottom(false);
     setFailure(null);
@@ -306,11 +312,12 @@ export default function AiChatScreen() {
     const controller = new AbortController();
     abortRef.current = controller;
     try {
-      const conversation = options?.fresh || !chat.activeConversation ? await chat.start(trimmed) : chat.activeConversation;
-      if (options?.saveQuestion !== false) await chat.append(createMessage({ conversationId: conversation.id, role: 'user', text: trimmed, question: trimmed }));
+      const conversation = startsConversation ? await chat.start(trimmed) : activeConversation;
+      if (startsConversation && anchor) pinnedConversationIdRef.current = conversation.id;
+      if (options?.saveQuestion !== false) await chat.append(createMessage({ conversationId: conversation.id, role: 'user', text: trimmed, question: trimmed, ...(anchor ? { reference: anchor.reference } : {}) }));
       scrollToEnd();
-      const history = reuseConversation ? await buildHistory(chat.messages, conversation) : [];
-      const { messages: promptMessages, result, coreMemories, recalledMemories } = await knowledge.buildChatMessages({ question: trimmed, history, now: new Date(), ...pinnedPrompt });
+      const history = startsConversation ? [] : await buildHistory(chat.messages, conversation);
+      const { messages: promptMessages, result, coreMemories, recalledMemories } = await knowledge.buildChatMessages({ question: trimmed, history, now: new Date(), ...(anchor ? { pinnedContext: anchor.context, pinnedPostId: anchor.postId, pinnedTruncated: anchor.truncated } : {}) });
       const answer = await ai.chat(promptMessages, { taskId: 'chat.answer', maxOutputTokens: 1200, temperature: 0.65, ...(supportsReasoningEffort ? { reasoningEffort: activeEffort } : {}), signal: controller.signal });
       if (isOutputTruncated(answer.finishReason)) feedback.notice('回答被输出上限截断，可能没写完');
       const memoryCount = coreMemories.length + recalledMemories.length;
@@ -340,7 +347,7 @@ export default function AiChatScreen() {
       setThinking(false);
       abortRef.current = null;
     }
-  }, [activeEffort, ai, buildHistory, chat, knowledge, pinnedPrompt, scrollToEnd, supportsReasoningEffort, thinking]);
+  }, [activeEffort, ai, buildHistory, chat, knowledge, pinnedRecord, scrollToEnd, supportsReasoningEffort, thinking]);
 
   const regenerate = useCallback(async (message: AiChatMessage) => {
     const question = message.question.trim();
@@ -355,9 +362,10 @@ export default function AiChatScreen() {
     setActionState((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(`${message.id}:`))));
     const controller = new AbortController();
     abortRef.current = controller;
+    const anchor = pinnedRecord && pinnedConversationIdRef.current === chat.activeConversation?.id ? pinnedRecord : null;
     try {
       const history = chat.activeConversation ? await buildHistory(before, chat.activeConversation) : [];
-      const { messages: promptMessages, result, coreMemories, recalledMemories } = await knowledge.buildChatMessages({ question, history, now: new Date(), ...pinnedPrompt });
+      const { messages: promptMessages, result, coreMemories, recalledMemories } = await knowledge.buildChatMessages({ question, history, now: new Date(), ...(anchor ? { pinnedContext: anchor.context, pinnedPostId: anchor.postId, pinnedTruncated: anchor.truncated } : {}) });
       const answer = await ai.chat(promptMessages, { taskId: 'chat.answer', maxOutputTokens: 1200, temperature: 0.65, ...(supportsReasoningEffort ? { reasoningEffort: activeEffort } : {}), signal: controller.signal });
       if (isOutputTruncated(answer.finishReason)) feedback.notice('回答被输出上限截断，可能没写完');
       const memoryCount = coreMemories.length + recalledMemories.length;
@@ -380,7 +388,7 @@ export default function AiChatScreen() {
       setThinking(false);
       abortRef.current = null;
     }
-  }, [activeEffort, ai, buildHistory, chat, knowledge, pinnedPrompt, scrollToEnd, supportsReasoningEffort, thinking]);
+  }, [activeEffort, ai, buildHistory, chat, knowledge, pinnedRecord, scrollToEnd, supportsReasoningEffort, thinking]);
 
   useEffect(() => {
     if (params.auto !== '1' || autoStartedRef.current || !ai.enabled || !chat.loaded) return;
@@ -666,7 +674,10 @@ export default function AiChatScreen() {
         </View> : null}
 
         {chat.messages.map((message) => message.role === 'user'
-          ? <View key={message.id} style={styles.userRow}><View style={styles.bubble}><Text selectable style={styles.userText}>{message.text}</Text></View></View>
+          ? <View key={message.id} style={styles.userRow}><View style={styles.bubble}>
+              {message.reference ? <QuotedRecord reference={message.reference} /> : null}
+              <Text selectable style={styles.userText}>{message.text}</Text>
+            </View></View>
           : (() => {
             const parsed = parseActionProposals(message.text);
             const receiptParsed = extractExecutedReceipts(parsed.visibleText);
@@ -870,6 +881,25 @@ export default function AiChatScreen() {
   </SafeAreaView>;
 }
 
+/** 用户消息里展示这次提问引用的那条记录，点开回到记录详情。 */
+function QuotedRecord({ reference }: { reference: AiChatMessageReference }) {
+  const router = useRouter();
+  return (
+    <Pressable
+      accessibilityLabel={reference.dayKey ? `查看引用的记录，${reference.dayKey}` : '查看引用的记录'}
+      accessibilityRole="button"
+      onPress={() => router.push(`/post/${reference.id}` as RelativePathString)}
+      style={({ pressed }) => [styles.quotedRecord, pressed && styles.pressed]}
+    >
+      <View style={styles.quotedRecordHead}>
+        <SymbolView name={{ android: 'format_quote', ios: 'text.quote', web: 'format_quote' }} size={12} tintColor={colors.lifeDeep} type="hierarchical" />
+        <Text style={styles.quotedRecordDate}>{reference.dayKey ? reference.dayKey.replaceAll('-', '.') : '记录'}</Text>
+      </View>
+      {reference.title ? <Text numberOfLines={2} style={styles.quotedRecordText}>{reference.title}</Text> : null}
+    </Pressable>
+  );
+}
+
 function ThinkingIndicator() {
   const pulse = useRef(new Animated.Value(0.35)).current;
 
@@ -1042,6 +1072,10 @@ const styles = createThemedStyles(() => ({
   recentTime: { color: colors.inkFaint, fontSize: 11, ...TABULAR_NUMS },
   userRow: { marginTop: spacing.lg, alignItems: 'flex-end' },
   bubble: { maxWidth: '78%', paddingHorizontal: 14, paddingVertical: 10, borderTopLeftRadius: 16, borderTopRightRadius: 16, borderBottomRightRadius: 4, borderBottomLeftRadius: 16, backgroundColor: colors.lifeLight },
+  quotedRecord: { marginBottom: 8, paddingHorizontal: 10, paddingVertical: 8, borderLeftWidth: 2, borderLeftColor: colors.life, borderRadius: 10, backgroundColor: colors.sheet },
+  quotedRecordHead: { marginBottom: 2, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  quotedRecordDate: { color: colors.inkSoft, fontFamily: typography.body, fontSize: 11, ...TABULAR_NUMS },
+  quotedRecordText: { color: colors.inkSoft, fontSize: 13, lineHeight: 19 },
   userText: { color: colors.ink, fontSize: 15, lineHeight: 23 },
   answerBlock: { marginTop: spacing.lg },
   answerMarkdown: { width: '100%', alignSelf: 'stretch', backgroundColor: 'transparent' },
