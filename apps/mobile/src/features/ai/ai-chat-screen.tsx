@@ -150,6 +150,12 @@ function toHistoryMessage(message: AiChatMessage): AiMessage {
   return { role: message.role, content: message.role === 'assistant' ? visible.replace(CITATION_GROUP_PATTERN, '') : visible };
 }
 
+/** 当前这一问会作为 prompt 的最后一条重发；历史末尾相同的一条要去掉，否则同一句话会连着出现两遍。 */
+function dropTrailingQuestion(messages: AiChatMessage[], question: string): AiChatMessage[] {
+  const last = messages[messages.length - 1];
+  return last && last.role === 'user' && last.text === question ? messages.slice(0, -1) : messages;
+}
+
 /** 只展示回答里真正引用到的来源；模型没写编号时最多退回展示前 8 条检索来源。 */
 function citedSourceIds(text: string): Set<string> {
   const ids = new Set<string>();
@@ -254,7 +260,7 @@ export default function AiChatScreen() {
   }, []);
 
   /** 把装不下的旧对话压成摘要存回会话；失败就返回 null，让本次请求按未压缩的历史继续。 */
-  const runCompaction = useCallback(async (conversationId: string, plan: CompactionPlan, previousSummary: string | null): Promise<string | null> => {
+  const runCompaction = useCallback(async (conversationId: string, plan: CompactionPlan, previousSummary: string | null, signal?: AbortSignal): Promise<string | null> => {
     let summary = previousSummary;
     let coversId: string | null = null;
     for (const step of plan.steps) {
@@ -263,6 +269,7 @@ export default function AiChatScreen() {
         maxOutputTokens: SUMMARY_MAX_TOKENS,
         temperature: 0.2,
         reasoningEffort: 'off',
+        signal,
       });
       const next = normalizeSummary(result.text);
       if (!next) return null;
@@ -278,7 +285,7 @@ export default function AiChatScreen() {
    * 组织本次请求的对话历史：先按预算装最近的消息，装不下的旧消息够多时压成摘要，
    * 再把摘要放在历史最前面。已经压缩过的消息由 summaryCoversId 排除。
    */
-  const buildHistory = useCallback(async (source: AiChatMessage[], conversation: AiConversation | null): Promise<AiMessage[]> => {
+  const buildHistory = useCallback(async (source: AiChatMessage[], conversation: AiConversation | null, signal?: AbortSignal): Promise<AiMessage[]> => {
     const budget = profileContextBudget(ai.defaultProvider);
     const usable = source.filter((message) => !message.failed);
     const coveredIndex = conversation?.summaryCoversId ? usable.findIndex((message) => message.id === conversation.summaryCoversId) : -1;
@@ -294,7 +301,7 @@ export default function AiChatScreen() {
       const dropped = live.slice(0, droppedCount).map((message) => ({ id: message.id, message: toHistoryMessage(message) }));
       const plan = planCompaction({ dropped, historyTokens: budget.historyTokens });
       if (plan) {
-        const compacted = await runCompaction(conversation.id, plan, summary).catch(() => null);
+        const compacted = await runCompaction(conversation.id, plan, summary, signal).catch(() => null);
         if (compacted) summary = compacted;
       }
     }
@@ -324,7 +331,7 @@ export default function AiChatScreen() {
       if (startsConversation && anchor) pinnedConversationIdRef.current = conversation.id;
       if (options?.saveQuestion !== false) await chat.append(createMessage({ conversationId: conversation.id, role: 'user', text: trimmed, question: trimmed, ...(anchor ? { reference: anchor.reference } : {}) }));
       scrollToEnd();
-      const history = startsConversation ? [] : await buildHistory(chat.messages, conversation);
+      const history = startsConversation ? [] : await buildHistory(options?.saveQuestion === false ? dropTrailingQuestion(chat.messages, trimmed) : chat.messages, conversation, controller.signal);
       const { messages: promptMessages, result, coreMemories, recalledMemories } = await knowledge.buildChatMessages({ question: trimmed, history, now: new Date(), ...(anchor ? { pinnedContext: anchor.context, pinnedPostId: anchor.postId, pinnedTruncated: anchor.truncated } : {}) });
       const answer = await ai.chat(promptMessages, { taskId: 'chat.answer', maxOutputTokens: 1200, temperature: 0.65, ...(supportsReasoningEffort ? { reasoningEffort: activeEffort } : {}), signal: controller.signal });
       if (isOutputTruncated(answer.finishReason)) feedback.notice('回答被输出上限截断，可能没写完');
@@ -362,7 +369,7 @@ export default function AiChatScreen() {
     const question = message.question.trim();
     if (thinking || !ai.enabled || !question) return;
     const index = chat.messages.findIndex((item) => item.id === message.id);
-    const before = chat.messages.slice(0, index < 0 ? 0 : index);
+    const before = dropTrailingQuestion(chat.messages.slice(0, index < 0 ? 0 : index), question);
     autoFollowRef.current = true;
     setShowScrollToBottom(false);
     setFailure(null);
@@ -373,7 +380,7 @@ export default function AiChatScreen() {
     abortRef.current = controller;
     const anchor = pinnedRecord && pinnedConversationIdRef.current === chat.activeConversation?.id ? pinnedRecord : null;
     try {
-      const history = chat.activeConversation ? await buildHistory(before, chat.activeConversation) : [];
+      const history = chat.activeConversation ? await buildHistory(before, chat.activeConversation, controller.signal) : [];
       const { messages: promptMessages, result, coreMemories, recalledMemories } = await knowledge.buildChatMessages({ question, history, now: new Date(), ...(anchor ? { pinnedContext: anchor.context, pinnedPostId: anchor.postId, pinnedTruncated: anchor.truncated } : {}) });
       const answer = await ai.chat(promptMessages, { taskId: 'chat.answer', maxOutputTokens: 1200, temperature: 0.65, ...(supportsReasoningEffort ? { reasoningEffort: activeEffort } : {}), signal: controller.signal });
       if (isOutputTruncated(answer.finishReason)) feedback.notice('回答被输出上限截断，可能没写完');
