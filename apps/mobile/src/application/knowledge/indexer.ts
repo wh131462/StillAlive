@@ -1,6 +1,7 @@
 import type { StillAliveRepository } from '../../infrastructure/database/repository-contract';
 import { buildAggregateChunks, buildKnowledgeSources } from '../../features/ai/domain/chunker';
 import { buildDeterministicAggregates } from '../../features/ai/domain/aggregates';
+import { hashText } from '../../features/ai/domain/knowledge-types';
 import type { KnowledgeDataInput } from '../../features/ai/domain/knowledge-types';
 
 export const KNOWLEDGE_INDEX_VERSION = 'knowledge-v2';
@@ -22,12 +23,18 @@ export async function ensureKnowledgeIndex(input: {
 }): Promise<KnowledgeIndexResult> {
   const startedAt = Date.now();
   const now = new Date().toISOString();
-  const [existingSources, indexVersion, lastIndexedAt] = await Promise.all([
+  const [existingSources, indexVersion, lastIndexedAt, storedFingerprint] = await Promise.all([
     input.repository.listKnowledgeSources(),
     input.repository.getKnowledgeState('index_version'),
     input.repository.getKnowledgeState('last_indexed_at'),
+    input.repository.getKnowledgeState('data_fingerprint'),
   ]);
   const force = Boolean(input.force) || indexVersion !== KNOWLEDGE_INDEX_VERSION || (!existingSources.length && !lastIndexedAt && hasAnyData(input.data));
+  // 每次提问都会走这里：数据没变就直接返回，不再重建全部 chunks。索引被清空但状态还在时要重建，所以要求 sources 非空。
+  const fingerprint = dataFingerprint(input.data);
+  if (!force && fingerprint === storedFingerprint && existingSources.length) {
+    return { indexed: 0, deleted: 0, chunks: 0, aggregates: 0, durationMs: Date.now() - startedAt };
+  }
   const existingByKey = new Map(existingSources.map((source) => [`${source.sourceKind}:${source.sourceId}`, source]));
 
   const aggregates = buildDeterministicAggregates(input.data, now);
@@ -64,6 +71,7 @@ export async function ensureKnowledgeIndex(input: {
   if (aggregates.length) await input.repository.saveKnowledgeAggregates(aggregates);
   await input.repository.setKnowledgeState('index_version', KNOWLEDGE_INDEX_VERSION);
   await input.repository.setKnowledgeState('last_indexed_at', now);
+  await input.repository.setKnowledgeState('data_fingerprint', fingerprint);
   await input.repository.setKnowledgeState('aggregate_count', String(aggregates.length));
 
   return {
@@ -111,6 +119,29 @@ export function buildKnowledgeData(input: {
 
 function hasAnyData(data: KnowledgeDataInput): boolean {
   return data.posts.length > 0 || data.people.length > 0 || data.bookExcerpts.length > 0 || data.ledgerTransactions.length > 0 || data.musicTracks.length > 0;
+}
+
+/**
+ * 只覆盖「会影响 chunks 内容」的字段。挑字段而不是塞整个 data：
+ * 摘抄没有 updatedAt，只能按正文算；今天的日期每天变，和索引无关，故意不进来。
+ */
+function dataFingerprint(data: KnowledgeDataInput): string {
+  const parts: string[] = [`self:${data.self.name}:${data.self.birthday ? JSON.stringify(data.self.birthday) : ''}`];
+  for (const post of data.posts) {
+    parts.push(`post:${post.id}:${post.updatedAt}:${post.dayKey}:${post.locationName ?? ''}:${post.comments.map((comment) => `${comment.id}:${comment.updatedAt}`).join('|')}`);
+  }
+  for (const relation of data.postPersons) parts.push(`post-person:${relation.postId}:${relation.personId}`);
+  for (const person of data.people) parts.push(`person:${person.id}:${person.updatedAt}`);
+  for (const tag of data.personTags) parts.push(`tag:${tag.personId}:${tag.kind}:${tag.value}`);
+  for (const event of data.personEvents) parts.push(`event:${event.id}:${event.updatedAt}`);
+  for (const excerpt of data.bookExcerpts) parts.push(`excerpt:${excerpt.id}:${excerpt.bookId ?? ''}:${excerpt.bookTitle ?? ''}:${excerpt.chapterTitle ?? ''}:${hashText(`${excerpt.text}\n${excerpt.note ?? ''}`)}`);
+  for (const book of data.books) parts.push(`book:${book.id}:${book.updatedAt}`);
+  for (const transaction of data.ledgerTransactions) parts.push(`ledger:${transaction.id}:${transaction.updatedAt}`);
+  for (const checkIn of data.checkIns) parts.push(`checkin:${checkIn.id}:${checkIn.dayKey}:${checkIn.city ?? ''}`);
+  for (const track of data.musicTracks) parts.push(`music:${track.id}:${track.updatedAt}:${track.playCount}`);
+  for (const entry of data.musicCollectionEntries) parts.push(`collection:${entry.trackId}:${entry.targetType}:${entry.targetId ?? ''}`);
+  for (const entry of data.personBooks) parts.push(`person-book:${entry.personId}:${entry.bookId}`);
+  return hashText(parts.join('\n'));
 }
 
 function yieldToUi(): Promise<void> {

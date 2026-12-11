@@ -131,7 +131,7 @@ export function buildAggregateChunks(aggregates: Array<{ id: string; kind: strin
   return aggregates.flatMap((aggregate) => {
     const body = stripMarkdown(aggregate.bodyMarkdown);
     if (!body) return [];
-    const contentHash = hashText(body);
+    const contentHash = hashText(`${aggregate.title}\n${aggregate.kind}\n${body}`);
     const chunks: KnowledgeChunk[] = splitText(body).map((part, index) => ({
       id: `knowledge_chunk_aggregate_${aggregate.id}_${index}`,
       sourceKind: 'aggregate',
@@ -171,7 +171,8 @@ function buildTextChunks(input: {
   const body = input.body.trim();
   if (!body) return null;
   const parts = splitText(body);
-  const contentHash = hashText(`${body}\n${input.personIds.join(',')}\n${input.tagKeys.join(',')}`);
+  // 前缀和标题也会进 chunks 的正文，只改地点、日期或人名时必须触发重建，否则模型拿到的是旧标注。
+  const contentHash = hashText(`${input.title}\n${input.contextPrefix}\n${body}\n${input.personIds.join(',')}\n${input.tagKeys.join(',')}`);
   const chunks = parts.map((part, index) => ({
     id: `knowledge_chunk_${input.sourceKind}_${input.sourceId}_${index}`,
     sourceKind: input.sourceKind,

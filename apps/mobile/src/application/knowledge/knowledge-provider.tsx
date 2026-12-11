@@ -343,7 +343,7 @@ export function KnowledgeProvider({ children }: PropsWithChildren) {
         sourcesSummary: input.sourcesSummary,
         knownPeople,
         existingMemories: existing.filter((item) => item.status === 'active').slice(0, 20).map((item) => item.content),
-      }), { taskId: 'memory.extract', maxOutputTokens: 400, temperature: 0.2 });
+      }), { taskId: 'memory.extract', maxOutputTokens: 400, temperature: 0.2, reasoningEffort: 'off' });
       const parsedDrafts = parseMemoryExtractionResponse(result.text, new Set(knownPeople.map((person) => person.id)));
       if (!parsedDrafts.length) return 0;
       // 只有能在用户问题或检索资料里找到原文依据、且模型有基本把握的记忆才写入。
@@ -362,7 +362,7 @@ export function KnowledgeProvider({ children }: PropsWithChildren) {
       const verified = await ai.chat(buildMemoryVerifyMessages({
         candidates: drafts.map((draft) => ({ content: draft.content, evidence: draft.evidence })),
         sourceText: `${input.question}\n${input.sourcesSummary}`,
-      }), { taskId: 'memory.verify', maxOutputTokens: 300, temperature: 0.1 });
+      }), { taskId: 'memory.verify', maxOutputTokens: 300, temperature: 0.1, reasoningEffort: 'off' });
       const supported = parseMemoryVerificationResponse(verified.text, drafts.length);
       const verifiedDrafts = drafts.filter((_draft, index) => supported.has(index));
       if (!verifiedDrafts.length) return 0;
