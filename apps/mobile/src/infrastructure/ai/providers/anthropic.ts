@@ -1,6 +1,6 @@
 import { AiRequestError } from '../ai-types';
-import type { AiChatRequest, AiChatResult, AiModelOption, AiProbeResult, AiProviderAdapter, AiProviderProfile, AiUsage } from '../ai-types';
-import { normalizeError, normalizeHttpsBaseUrl, requestAiJson } from '../ai-http';
+import type { AiChatRequest, AiChatResult, AiMessage, AiModelOption, AiProbeResult, AiProviderAdapter, AiProviderProfile, AiUsage } from '../ai-types';
+import { chatTimeoutMs, normalizeError, normalizeHttpsBaseUrl, requestAiJson } from '../ai-http';
 import { probeStatusFromError } from './openai-compatible';
 
 const ANTHROPIC_VERSION = '2023-06-01';
@@ -36,6 +36,19 @@ async function listAnthropicModels(profile: AiProviderProfile, key: string, sign
   return items.flatMap((item) => typeof item.id === 'string' && item.id ? [{ id: item.id, label: typeof item.display_name === 'string' && item.display_name ? item.display_name : item.id }] : []);
 }
 
+/** Anthropic 要求消息在 user / assistant 之间交替，且第一条必须是 user。 */
+function normalizeAnthropicConversation(messages: AiMessage[]): Array<{ role: 'user' | 'assistant'; content: string }> {
+  const merged: Array<{ role: 'user' | 'assistant'; content: string }> = [];
+  for (const message of messages) {
+    if (message.role === 'system') continue;
+    const last = merged[merged.length - 1];
+    if (last && last.role === message.role) last.content = `${last.content}\n\n${message.content}`;
+    else merged.push({ role: message.role, content: message.content });
+  }
+  while (merged[0]?.role === 'assistant') merged.shift();
+  return merged;
+}
+
 export const anthropicAdapter: AiProviderAdapter = {
   async listModels(profile, key, signal) {
     return listAnthropicModels(profile, key, signal);
@@ -45,21 +58,23 @@ export const anthropicAdapter: AiProviderAdapter = {
     const { profile, key, messages, signal } = request;
     if (!profile.modelId.trim()) throw new AiRequestError('invalid_config', '还没有选择模型，请先在服务商设置里填写模型名');
     const system = messages.filter((item) => item.role === 'system').map((item) => item.content).join('\n\n');
-    const conversation = messages.filter((item) => item.role !== 'system').map((item) => ({ role: item.role, content: item.content }));
+    const conversation = normalizeAnthropicConversation(messages);
     if (!conversation.length) throw new AiRequestError('invalid_config', '没有可发送的消息');
     const startedAt = Date.now();
+    const maxOutputTokens = request.maxOutputTokens ?? 1024;
     const payload = await requestAiJson<AnthropicMessagesResponse>({
       url: `${resolveAnthropicBase(profile)}/messages`,
       method: 'POST',
       headers: anthropicHeaders(key),
       body: {
         model: profile.modelId.trim(),
-        max_tokens: request.maxOutputTokens ?? 1024,
+        max_tokens: maxOutputTokens,
         ...(system ? { system } : {}),
         ...(request.temperature === undefined ? {} : { temperature: request.temperature }),
         messages: conversation,
       },
       signal,
+      timeoutMs: chatTimeoutMs(maxOutputTokens),
       providerLabel: profile.label,
     });
     const text = (Array.isArray(payload.content) ? payload.content : [])

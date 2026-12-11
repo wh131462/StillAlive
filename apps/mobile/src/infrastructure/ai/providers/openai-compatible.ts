@@ -1,6 +1,6 @@
 import { AiRequestError } from '../ai-types';
 import type { AiChatRequest, AiChatResult, AiModelOption, AiProbeResult, AiProviderAdapter, AiProviderProfile, AiUsage } from '../ai-types';
-import { normalizeError, normalizeHttpsBaseUrl, requestAiJson } from '../ai-http';
+import { chatTimeoutMs, normalizeError, normalizeHttpsBaseUrl, requestAiJson } from '../ai-http';
 
 export interface OpenAiCompatibleEndpoints {
   chat: string;
@@ -80,6 +80,7 @@ export async function chatWithOpenAiCompatible(
   const { profile, key, messages, signal } = request;
   if (!profile.modelId.trim()) throw new AiRequestError('invalid_config', '还没有选择模型，请先在服务商设置里填写模型名');
   const startedAt = Date.now();
+  const maxOutputTokens = request.maxOutputTokens ?? 1024;
   const payload = await requestAiJson<OpenAiChatResponse>({
     url: endpoints.chat,
     method: 'POST',
@@ -88,11 +89,12 @@ export async function chatWithOpenAiCompatible(
       model: profile.modelId.trim(),
       messages,
       stream: false,
-      max_tokens: request.maxOutputTokens ?? 1024,
+      max_tokens: maxOutputTokens,
       ...(request.temperature === undefined ? {} : { temperature: request.temperature }),
       ...(request.reasoningEffort === 'off' ? {} : { reasoning_effort: request.reasoningEffort }),
     },
     signal,
+    timeoutMs: chatTimeoutMs(maxOutputTokens),
     providerLabel: profile.label,
   });
   const choice = Array.isArray(payload.choices) ? payload.choices[0] : undefined;
