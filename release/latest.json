@@ -1,6 +1,6 @@
 {
-  "versionCode": 36,
-  "versionName": "1.1.27",
-  "apkUrl": "https://github.com/wh131462/StillAlive/releases/latest/download/still-alive-pro-v1.1.27.apk",
-  "releaseNotes": "备份导出改用原生打包，支持实时进度、剩余时间、随时取消，切到后台再回来会接着进行；数据管理页可分享或删除保留的备份。\nAI 对话里的写账操作会变成回执卡片，可直接修改或撤销；引用支持点开预览、来源列表可收起。\n首页时间线支持展开全文和拍照快捷入口，日历用深浅圆点标记活跃度；整体配色、字号与卡片样式更统一，底部 AI 球更小。"
+  "versionCode": 37,
+  "versionName": "1.1.28",
+  "apkUrl": "https://github.com/wh131462/StillAlive/releases/latest/download/still-alive-pro-v1.1.28.apk",
+  "releaseNotes": "AI 提问会展示引用的记录并可点开回到原文，支持按昨天、上周、最近几天等时间范围查找，隐私人物的资料不再进入 AI。\n统一各页面头像样式，摘抄解释、记账识别与日记生成更快，提问响应更迅速，长回答不再被误判超时。\n修复重新提问时同一句问话重复出现、旧回答引用角标显示异常、标签汇总内容串行，错误提示补充服务商原始说明。"
 }
