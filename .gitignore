@@ -69,3 +69,4 @@ web-build/
 # Certificates
 *.pem
 *.crt
+/output
