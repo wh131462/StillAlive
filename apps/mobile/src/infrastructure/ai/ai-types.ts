@@ -161,6 +161,8 @@ export interface AiConversationSource {
   route: string;
   dayKey: string | null;
   personNames: string[];
+  /** 引用到的原文片段；预览时优先展示它，避免只看到整条记录的开头。 */
+  snippet?: string;
   /** me：我的信息（记录/账本/记忆等）；people：人物资料 */
   origin?: 'me' | 'people';
 }

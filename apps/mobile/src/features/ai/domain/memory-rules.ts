@@ -166,7 +166,10 @@ export function packRecalledMemories(hits: MemoryHit[], tokenBudget: number): Me
 }
 
 export function formatMemoriesForPrompt(memories: MemoryHit[]): string {
-  return memories.map((hit, index) => `<memory id="M${index + 1}" origin="${hit.item.origin}">${hit.item.content}</memory>`).join('\n');
+  return memories.map((hit, index) => {
+    const recorded = hit.item.recordedAt.slice(0, 10);
+    return `<memory id="M${index + 1}" origin="${hit.item.origin}" recorded="${recorded}">${hit.item.content}</memory>`;
+  }).join('\n');
 }
 
 export function createMemoryRevisionJson(item: MemoryItem): string {

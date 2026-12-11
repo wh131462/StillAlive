@@ -34,11 +34,13 @@ export interface CombinedStructuredResult {
 }
 
 const BIRTHDAY_KEYWORDS = ['生日', '过生', '几号生', '农历'];
-const MUSIC_KEYWORDS = ['听', '歌', '音乐', '歌手', '播放', '专辑'];
-const LEDGER_KEYWORDS = ['花', '支出', '收入', '账', '钱', '余额', '开销'];
+const MUSIC_KEYWORDS = ['在听', '听了', '听歌', '听音乐', '音乐', '歌', '歌手', '播放', '专辑', '歌单', '单曲'];
+const LEDGER_KEYWORDS = ['支出', '收入', '账', '钱', '余额', '开销', '花费', '消费'];
+/** 「花」单独出现时多数不是记账（花了一个下午），要求后面跟着金额或钱相关词。 */
+const MONEY_HINT_PATTERN = /(花|付|消费|支出|收入)[^。！？；\n]{0,8}(\d|多少|钱|块|元)/u;
 const POSTS_KEYWORDS = ['最近', '第一次', '见面', '记录', '日记', '那段时间'];
 const COUNT_KEYWORDS = ['多少天', '多少条', '几天', '记录天数', '打卡', '多少张', '多少首'];
-const BOOK_KEYWORDS = ['书', '摘抄', '读', '笔记'];
+const BOOK_KEYWORDS = ['书', '读书', '读过', '读完', '在读', '阅读', '摘抄', '笔记'];
 const PEOPLE_KEYWORDS = ['谁', '标签', '关系', '认识', '资料'];
 
 /** 从记录详情进入时，问题里的「记录」指的就是当前这条，不该再触发「最近几条记录」。 */
@@ -53,7 +55,7 @@ export function routeStructuredQueries(question: string, data: KnowledgeDataInpu
   const ranges = parseDateExpression(text, now);
   const asksBirthday = BIRTHDAY_KEYWORDS.some((keyword) => text.includes(keyword));
   const asksMusic = MUSIC_KEYWORDS.some((keyword) => text.includes(keyword));
-  const asksLedger = LEDGER_KEYWORDS.some((keyword) => text.includes(keyword));
+  const asksLedger = LEDGER_KEYWORDS.some((keyword) => text.includes(keyword)) || MONEY_HINT_PATTERN.test(text);
   const asksBooks = BOOK_KEYWORDS.some((keyword) => text.includes(keyword));
   const asksCounts = COUNT_KEYWORDS.some((keyword) => text.includes(keyword));
 
@@ -310,6 +312,49 @@ function findMentionedArtist(text: string, tracks: MusicTrack[]): string | null 
   return artists.find((artist) => text.includes(artist)) ?? null;
 }
 
+export interface QuestionDayRange {
+  from: DayKey;
+  to: DayKey;
+  /** 用在 prompt 里的范围说明，例如「昨天 2026-12-10」。 */
+  label: string;
+}
+
+/**
+ * 把「今天 / 昨天 / 前天 / 本周 / 上周 / 最近 N 天」解析成具体日期。
+ * 只处理本机能回答的过去范围；明天、后天这类未来日期不返回。
+ */
+export function parseQuestionDayRange(text: string, now: Date): QuestionDayRange | null {
+  const today = startOfDay(now);
+  const dayMs = 86_400_000;
+  const shift = (days: number) => new Date(today.getTime() + days * dayMs);
+  const single = (name: string, days: number): QuestionDayRange => {
+    const date = shift(days);
+    return { from: toDayKey(date), to: toDayKey(date), label: `${name} ${formatLocalDayKey(date)}` };
+  };
+  if (text.includes('大前天')) return single('大前天', -3);
+  if (text.includes('前天')) return single('前天', -2);
+  if (text.includes('昨天') || text.includes('昨日')) return single('昨天', -1);
+  if (text.includes('今天') || text.includes('今日')) return single('今天', 0);
+  const weekOffset = (today.getDay() + 6) % 7;
+  if (/上周|上星期/u.test(text)) {
+    const from = shift(-weekOffset - 7);
+    const to = shift(-weekOffset - 1);
+    return { from: toDayKey(from), to: toDayKey(to), label: `上周 ${formatLocalDayKey(from)} 至 ${formatLocalDayKey(to)}` };
+  }
+  if (/本周|这周|这一周|这星期/u.test(text)) {
+    const from = shift(-weekOffset);
+    return { from: toDayKey(from), to: toDayKey(today), label: `本周 ${formatLocalDayKey(from)} 至 ${formatLocalDayKey(today)}` };
+  }
+  const recent = /最近\s*(\d+)\s*天/u.exec(text);
+  const days = recent?.[1] ? Number(recent[1]) : 0;
+  // 超过 31 天就不再按日期拉取：范围太大，chunk 会挤掉真正相关的检索结果。
+  if (Number.isInteger(days) && days >= 1 && days <= 31) {
+    const from = shift(-(days - 1));
+    return { from: toDayKey(from), to: toDayKey(today), label: `最近 ${days} 天 ${formatLocalDayKey(from)} 至 ${formatLocalDayKey(today)}` };
+  }
+  return null;
+}
+
 function parseDateExpression(text: string, now: Date): { from?: DayKey; to?: DayKey; month?: string } {
   const year = now.getFullYear();
   const month = now.getMonth() + 1;
@@ -323,6 +368,8 @@ function parseDateExpression(text: string, now: Date): { from?: DayKey; to?: Day
     const from = new Date(now.getTime() - days * 86_400_000);
     return { from: toDayKey(from), to: toDayKey(now) };
   }
+  const dayRange = parseQuestionDayRange(text, now);
+  if (dayRange) return { from: dayRange.from, to: dayRange.to };
   const monthMatch = /(\d{4})\s*年\s*(\d{1,2})\s*月/u.exec(text);
   if (monthMatch?.[1] && monthMatch[2]) {
     const value = `${monthMatch[1]}-${String(Number(monthMatch[2])).padStart(2, '0')}`;

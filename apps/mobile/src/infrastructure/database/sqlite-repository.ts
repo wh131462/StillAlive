@@ -1402,6 +1402,16 @@ export class SQLiteStillAliveRepository implements StillAliveRepository {
     return rows.map(mapKnowledgeChunk);
   }
 
+  async listKnowledgeChunksByDayRange(from: DayKey, to: DayKey, limit: number): Promise<KnowledgeChunk[]> {
+    const rows = await this.db.getAllAsync<KnowledgeChunkRow>(
+      'SELECT * FROM knowledge_chunks WHERE day_key >= ? AND day_key <= ? ORDER BY day_key DESC, chunk_index ASC LIMIT ?',
+      from,
+      to,
+      limit,
+    );
+    return rows.map(mapKnowledgeChunk);
+  }
+
   async searchKnowledgeLike(patterns: string[], limit: number): Promise<KnowledgeChunk[]> {
     if (!patterns.length) return [];
     const found = new Map<string, KnowledgeChunk>();
@@ -1794,6 +1804,7 @@ function parseAiConversationSources(value: string | null): AiConversationSource[
         route: typeof candidate.route === 'string' ? candidate.route : '',
         dayKey: typeof candidate.dayKey === 'string' ? candidate.dayKey : null,
         personNames: Array.isArray(candidate.personNames) ? candidate.personNames.filter((name): name is string => typeof name === 'string') : [],
+        ...(typeof candidate.snippet === 'string' && candidate.snippet ? { snippet: candidate.snippet } : {}),
         ...(candidate.origin === 'me' || candidate.origin === 'people' ? { origin: candidate.origin } : {}),
       }];
     });

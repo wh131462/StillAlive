@@ -108,6 +108,7 @@ function toSource(hit: KnowledgeHit): AiConversationSource {
     route: hit.route,
     dayKey: hit.dayKey ?? null,
     personNames: hit.persons.map((person) => person.name),
+    snippet: hit.bodyText,
     origin: hit.sourceKind === 'person' || hit.sourceKind === 'person_event' ? 'people' : 'me',
   };
 }
@@ -140,16 +141,21 @@ function createMessage(input: Pick<AiChatMessage, 'conversationId' | 'role' | 't
   };
 }
 
+const CITATION_GROUP_PATTERN = /[\[［【（(][SKC]\d+(?:[、,，;；\s]+[SKC]\d+)*[\]］】）)]/gu;
+
 /** 发回模型时只用可见正文，操作提案代码块不重复送回。 */
 function toHistoryMessage(message: AiChatMessage): AiMessage {
-  return { role: message.role, content: parseActionProposals(message.text).visibleText };
+  const visible = parseActionProposals(message.text).visibleText;
+  // 历史回答里的编号属于上一轮资料，重发时编号会重排；留着会让模型把旧编号当成这一轮的来源。
+  return { role: message.role, content: message.role === 'assistant' ? visible.replace(CITATION_GROUP_PATTERN, '') : visible };
 }
 
 /** 只展示回答里真正引用到的来源；模型没写编号时最多退回展示前 8 条检索来源。 */
 function citedSourceIds(text: string): Set<string> {
   const ids = new Set<string>();
-  const groups = text.match(/[\[（(][SKC]\d+(?:[、,，\s]+[SKC]\d+)*[\]）)]/gu) ?? [];
-  for (const group of groups) for (const id of group.match(/[SK]\d+/gu) ?? []) ids.add(id);
+  for (const group of text.match(CITATION_GROUP_PATTERN) ?? []) {
+    for (const id of group.match(/[SK]\d+/gu) ?? []) ids.add(id);
+  }
   return ids;
 }
 
@@ -282,6 +288,8 @@ export default function AiChatScreen() {
     const summaryTokens = summary ? estimateTokens(summary) + 4 : 0;
     const packed = packHistory(mapped, Math.max(0, budget.historyTokens - summaryTokens));
     const droppedCount = mapped.length - packed.length;
+    // 预算不够时可能只剩一条 AI 回答：没有对应的问题，容易让模型把上个回答当成这轮的上下文。
+    while (packed.length && packed[0]?.role === 'assistant') packed.shift();
     if (conversation && droppedCount > 0) {
       const dropped = live.slice(0, droppedCount).map((message) => ({ id: message.id, message: toHistoryMessage(message) }));
       const plan = planCompaction({ dropped, historyTokens: budget.historyTokens });
@@ -327,6 +335,7 @@ export default function AiChatScreen() {
         route: structuredFactRoute(fact),
         dayKey: null,
         personNames: [],
+        snippet: fact.value,
         origin: fact.source?.kind === 'person' ? 'people' : 'me',
       }));
       const sources = [...structuredSources, ...result.hits.map(toSource)];
@@ -335,7 +344,7 @@ export default function AiChatScreen() {
       void knowledge.markMemoriesUsed([...coreMemories.map((item) => item.id), ...recalledMemories.map((hit) => hit.item.id)]).catch(() => undefined);
       if (knowledge.autoExtract && knowledge.memoryEnabled && !extractingMemoryRef.current) {
         extractingMemoryRef.current = true;
-        const sourcesSummary = result.structured.renderedText || result.hits.map((hit) => `${hit.title}：${hit.snippet}`).join('\n');
+        const sourcesSummary = [result.structured.renderedText, result.hits.map((hit) => `${hit.title}：${hit.bodyText}`).join('\n\n')].filter((part) => part.trim()).join('\n\n');
         void knowledge.extractMemories({ question: trimmed, answer: answer.text, sourcesSummary }).then((count) => {
           if (count > 0) setPendingMemoryBatch(count);
         }).catch(() => undefined).finally(() => { extractingMemoryRef.current = false; });
@@ -375,6 +384,7 @@ export default function AiChatScreen() {
         route: structuredFactRoute(fact),
         dayKey: null,
         personNames: [],
+        snippet: fact.value,
         origin: fact.source?.kind === 'person' ? 'people' : 'me',
       }));
       const sources = [...structuredSources, ...result.hits.map(toSource)];
@@ -599,8 +609,10 @@ export default function AiChatScreen() {
   const emptyTopOffset = Math.min(104, Math.max(36, Math.round(windowHeight * 0.12)));
   const recentConversations = chat.conversations.slice(0, 2);
   const citationSnippet = useMemo(() => {
-    if (!citationPreview?.source?.route) return null;
+    if (!citationPreview?.source) return null;
+    if (citationPreview.source.snippet?.trim()) return citationPreview.source.snippet.slice(0, 260);
     const route = citationPreview.source.route;
+    if (!route) return null;
     if (route.startsWith('/post/')) {
       const targetPostId = route.slice('/post/'.length);
       const targetPost = posts.find((item) => item.id === targetPostId);
@@ -707,7 +719,7 @@ export default function AiChatScreen() {
               <View style={styles.sourcesSection}>
                 <Pressable accessibilityRole="button" accessibilityState={{ expanded: sourcesExpanded }} onPress={() => toggleSourcesExpanded(message.id)} style={({ pressed }) => [styles.sourcesCapsule, pressed && styles.pressed]}>
                   <SymbolView name={{ android: 'description', ios: 'doc.text', web: 'description' }} size={14} tintColor={colors.inkSoft} type="hierarchical" />
-                  <Text style={styles.sourcesCapsuleText}>引用了 {visibleSources.length} 条记录</Text>
+                  <Text style={styles.sourcesCapsuleText}>{cited.size ? '引用了' : '检索到'} {visibleSources.length} 条记录</Text>
                   <View style={styles.sourcesCapsuleRight}>
                     {message.inputTokens ? <Text style={styles.sourcesCapsuleTokens}>{formatTokens(message.inputTokens)} token</Text> : null}
                     <SymbolView name={{ android: sourcesExpanded ? 'expand_less' : 'expand_more', ios: sourcesExpanded ? 'chevron.up' : 'chevron.down', web: sourcesExpanded ? 'expand_less' : 'expand_more' }} size={15} tintColor={colors.inkFaint} type="hierarchical" />

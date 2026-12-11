@@ -134,6 +134,8 @@ export interface KnowledgeQuery {
   now?: string;
   /** 从记录详情进入时正在看的那条记录：检索优先它，结构化查询也不再补别的记录。 */
   focusPostId?: string;
+  /** 问题里明确的时间范围（如昨天、上周），用于按日期补一批记录片段。 */
+  dateRange?: { from: DayKey; to: DayKey };
 }
 
 export interface KnowledgeHit {

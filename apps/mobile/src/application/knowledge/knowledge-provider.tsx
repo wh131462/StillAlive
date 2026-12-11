@@ -8,7 +8,7 @@ import { buildKnowledgeData, ensureKnowledgeIndex } from './indexer';
 import type { KnowledgeIndexResult } from './indexer';
 import { birthdayFromDateString } from '../../features/people/person-profile';
 import { buildQueryTerms, packKnowledgeHits, routeForKnowledgeSource, scoreChunks } from '../../features/ai/domain/retrieval';
-import { routeStructuredQueries, resolveStructuredQueries } from '../../features/ai/domain/intent-resolvers';
+import { parseQuestionDayRange, routeStructuredQueries, resolveStructuredQueries } from '../../features/ai/domain/intent-resolvers';
 import type { CombinedStructuredResult } from '../../features/ai/domain/intent-resolvers';
 import { createMemoryRevisionJson, normalizeMemoryEvidence, packRecalledMemories, planMemoryWrite, scoreMemories, selectCoreMemories } from '../../features/ai/domain/memory-rules';
 import type { MemoryHit } from '../../features/ai/domain/memory-rules';
@@ -111,20 +111,26 @@ export function KnowledgeProvider({ children }: PropsWithChildren) {
   }, [repository]);
 
   const buildData = useCallback(async (): Promise<KnowledgeDataInput> => {
-    const postPersons = await repository.listPostPersons();
+    const rawPostPersons = await repository.listPostPersons();
+    // 隐私人物整体不进 AI：人物、关联记录、事件、收藏都在数据边界过滤，索引和结构化查询才不会各走一套口径。
+    const privatePersonIds = new Set(appState.people.filter((person) => person.privacyMode === 'private').map((person) => person.id));
+    const privatePostIds = new Set(rawPostPersons.filter((relation) => privatePersonIds.has(relation.personId)).map((relation) => relation.postId));
+    const posts = appState.posts.filter((post) => !privatePostIds.has(post.id));
+    const people = appState.people.filter((person) => !privatePersonIds.has(person.id));
+    const postPersons = rawPostPersons.filter((relation) => !privatePostIds.has(relation.postId) && !privatePersonIds.has(relation.personId));
     return buildKnowledgeData({
-      posts: appState.posts,
-      people: appState.people,
-      personEvents: appState.personEvents,
+      posts,
+      people,
+      personEvents: appState.personEvents.filter((event) => !privatePersonIds.has(event.personId) && !event.participantIds.some((id) => privatePersonIds.has(id))),
       postPersons,
-      personTags: appState.personTags,
+      personTags: appState.personTags.filter((tag) => !privatePersonIds.has(tag.personId)),
       bookExcerpts: appState.bookExcerpts,
       books: appState.books,
       ledgerTransactions: appState.ledgerTransactions,
       checkIns: appState.checkIns,
       musicTracks: appState.musicTracks,
-      musicCollectionEntries: appState.musicCollectionEntries,
-      personBooks: appState.personBooks,
+      musicCollectionEntries: appState.musicCollectionEntries.filter((entry) => !(entry.targetType === 'person' && entry.targetId !== null && privatePersonIds.has(entry.targetId))),
+      personBooks: appState.personBooks.filter((entry) => !privatePersonIds.has(entry.personId)),
       self: {
         name: appState.preferences.nickname.trim() || appState.preferences.profileName.trim(),
         birthday: appState.preferences.birthDate
@@ -167,6 +173,7 @@ export function KnowledgeProvider({ children }: PropsWithChildren) {
     const structured = resolveStructuredQueries(routeStructuredQueries(query, data, now, input.focusPostId ? { focusPostId: input.focusPostId } : {}), data, now);
     if (!query) return { ...empty, structured, scopeLabel };
     await ensureIndexed();
+    const dateRange = resolveDateRange(input.dateRange);
     const terms = buildQueryTerms(query);
     // trigram 至少要三个字；两字人名（唐慧、慧慧）用 LIKE 补一条精确词。
     for (const person of appState.people) {
@@ -176,18 +183,25 @@ export function KnowledgeProvider({ children }: PropsWithChildren) {
         terms.likePatterns.push(`%${name}%`);
       }
     }
-    const [ftsChunks, likeChunks] = await Promise.all([
+    const [ftsChunks, likeChunks, dateChunks] = await Promise.all([
       terms.ftsMatch ? repository.searchKnowledgeFts(terms.ftsMatch, 120) : Promise.resolve([]),
       terms.likePatterns.length ? repository.searchKnowledgeLike(terms.likePatterns, 60) : Promise.resolve([]),
+      // 「昨天/上周」这类问题几乎没有关键词可匹配，直接按日期补一批记录片段，否则会误报「没有记录」。
+      dateRange ? repository.listKnowledgeChunksByDayRange(dateRange.from, dateRange.to, 60) : Promise.resolve([]),
     ]);
-    const matches = new Map<string, Array<'fts' | 'like'>>();
+    const matches = new Map<string, Array<'fts' | 'like' | 'filter'>>();
     for (const chunk of ftsChunks) matches.set(chunk.id, ['fts']);
     for (const chunk of likeChunks) {
       const current = matches.get(chunk.id) ?? [];
       if (!current.includes('like')) current.push('like');
       matches.set(chunk.id, current);
     }
-    const chunks = [...new Map([...ftsChunks, ...likeChunks].map((chunk) => [chunk.id, chunk])).values()];
+    for (const chunk of dateChunks) {
+      const current = matches.get(chunk.id) ?? [];
+      if (!current.includes('filter')) current.push('filter');
+      matches.set(chunk.id, current);
+    }
+    const chunks = [...new Map([...ftsChunks, ...likeChunks, ...dateChunks].map((chunk) => [chunk.id, chunk])).values()];
     const personNames = new Map(appState.people.map((person) => [person.id, person.nickname.trim() || person.name]));
     const preferredSourceIds = new Set([...structured.entityIds.postIds, ...structured.entityIds.personIds, ...structured.entityIds.trackIds, ...structured.entityIds.bookIds, ...(input.focusPostId ? [input.focusPostId] : [])]);
     const scored = scoreChunks({ chunks, terms, matches, personNames: { get: (id) => personNames.get(id) }, scope: input.scope, preferredSourceIds, excludePrivate: true });
@@ -205,7 +219,9 @@ export function KnowledgeProvider({ children }: PropsWithChildren) {
     if (!memoryEnabled) return { core: [], recalled: [] };
     const { memoryTokens } = profileContextBudget(ai.defaultProvider);
     const items = await repository.listMemoryItems();
-    const active = items.filter((item) => item.status === 'active' && item.validTo === null);
+    // 指向隐私人物的记忆同样不进 AI，否则「人物不进」只挡住了记录，记忆仍会把 ta 带进来。
+    const privatePersonIds = new Set(appState.people.filter((person) => person.privacyMode === 'private').map((person) => person.id));
+    const active = items.filter((item) => item.status === 'active' && item.validTo === null && !(item.subjectType === 'person' && item.subjectId !== null && privatePersonIds.has(item.subjectId)));
     const core = selectCoreMemories(active, Math.round(memoryTokens * CORE_MEMORY_SHARE));
     const coreIds = new Set(core.map((item) => item.id));
     const coreTokens = core.reduce((sum, item) => sum + estimateTokens(item.content), 0);
@@ -214,7 +230,7 @@ export function KnowledgeProvider({ children }: PropsWithChildren) {
       Math.max(0, memoryTokens - coreTokens),
     );
     return { core, recalled };
-  }, [ai.defaultProvider?.contextTier, ai.defaultProvider?.modelId, ai.defaultProvider?.modelsJson, memoryEnabled, repository]);
+  }, [ai.defaultProvider?.contextTier, ai.defaultProvider?.modelId, ai.defaultProvider?.modelsJson, appState.people, memoryEnabled, repository]);
 
   const writeMemoryPlan = useCallback(async (draft: { content: string; kind: MemoryKind; subject: MemorySubject; origin: MemoryItem['origin']; confidence?: number; importance?: 1 | 2 | 3; sources: MemorySourceRef[]; extractionBatchId?: string }) => {
     const existing = await repository.listMemoryItems();
@@ -319,7 +335,7 @@ export function KnowledgeProvider({ children }: PropsWithChildren) {
     if (!memoryEnabled || !autoExtract || !ai.enabled) return 0;
     let batchId: string | null = null;
     try {
-      const knownPeople = appState.people.map((person) => ({ id: person.id, name: person.nickname.trim() || person.name }));
+      const knownPeople = appState.people.filter((person) => person.privacyMode !== 'private').map((person) => ({ id: person.id, name: person.nickname.trim() || person.name }));
       const existing = await repository.listMemoryItems();
       const result = await ai.chat(buildMemoryExtractMessages({
         question: input.question,
@@ -395,11 +411,20 @@ export function KnowledgeProvider({ children }: PropsWithChildren) {
   const buildChatMessages = useCallback(async (input: { question: string; history: ChatPromptInput['history']; scopeLabel?: string; pinnedContext?: string; pinnedPostId?: string; pinnedTruncated?: boolean; now?: Date }): Promise<{ messages: ReturnType<typeof buildChatAnswerMessages>; result: KnowledgeSearchResult; coreMemories: MemoryItem[]; recalledMemories: MemoryHit[] }> => {
     const now = input.now ?? new Date();
     const budget = profileContextBudget(ai.defaultProvider);
-    const result = await search({ text: input.question, tokenBudget: budget.recordTokens, limit: budget.recordLimit, now: now.toISOString(), ...(input.pinnedPostId ? { focusPostId: input.pinnedPostId } : {}) });
+    const dayRange = parseQuestionDayRange(input.question, now);
+    const result = await search({
+      text: input.question,
+      tokenBudget: budget.recordTokens,
+      limit: budget.recordLimit,
+      now: now.toISOString(),
+      ...(input.pinnedPostId ? { focusPostId: input.pinnedPostId } : {}),
+      ...(dayRange ? { dateRange: { from: dayRange.from, to: dayRange.to } } : {}),
+    });
     const { core, recalled } = await recallMemories(input.question);
     const messages = buildChatAnswerMessages({
       question: input.question,
       scopeLabel: input.scopeLabel ?? result.scopeLabel,
+      ...(dayRange ? { timeHint: dayRange.label } : {}),
       structuredText: result.structured.renderedText,
       ...(input.pinnedContext ? { pinnedContext: input.pinnedContext } : {}),
       ...(input.pinnedTruncated ? { pinnedTruncated: true } : {}),
@@ -451,13 +476,26 @@ export function useKnowledge(): KnowledgeContextValue {
   return value;
 }
 
+const MAX_DATE_RANGE_DAYS = 31;
+
+/** 只对短范围按日期补片段；「今年」这种大范围会挤掉真正匹配的检索结果。 */
+function resolveDateRange(range: KnowledgeQuery['dateRange']): NonNullable<KnowledgeQuery['dateRange']> | null {
+  if (!range || range.from > range.to) return null;
+  const from = new Date(`${range.from}T00:00:00`).getTime();
+  const to = new Date(`${range.to}T00:00:00`).getTime();
+  if (!Number.isFinite(from) || !Number.isFinite(to)) return null;
+  const days = Math.round((to - from) / 86_400_000) + 1;
+  return days >= 1 && days <= MAX_DATE_RANGE_DAYS ? range : null;
+}
+
 function describeScope(query: KnowledgeQuery): string {
-  if (!query.scope) return '全部记录';
+  // 只说明检索范围，不暗示资料完整：实际进 prompt 的永远是一小撮片段。
+  if (!query.scope) return '相关片段';
   const parts: string[] = [];
   if (query.scope.personId) parts.push('指定人物');
   if (query.scope.from || query.scope.to) parts.push(`${query.scope.from ?? '—'} 至 ${query.scope.to ?? '—'}`);
   if (query.scope.tag) parts.push(`标签 ${query.scope.tag}`);
   if (query.scope.bookId) parts.push('指定书籍');
-  return parts.join('、') || '全部记录';
+  return parts.join('、') || '相关片段';
 }
 

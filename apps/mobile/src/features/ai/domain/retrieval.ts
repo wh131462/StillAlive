@@ -35,7 +35,7 @@ export function buildQueryTerms(text: string): QueryTerms {
 export function scoreChunks(input: {
   chunks: KnowledgeChunk[];
   terms: QueryTerms;
-  matches: Map<string, Array<'fts' | 'like'>>;
+  matches: Map<string, Array<'fts' | 'like' | 'filter'>>;
   ranks?: Map<string, number>;
   personNames: PersonNameLookup;
   now?: number;
@@ -60,7 +60,9 @@ export function scoreChunks(input: {
     const personHit = input.terms.terms.some((term) => personNames.includes(term)) ? 1 : 0;
     const tagHit = input.terms.terms.some((term) => chunk.tagKeys.some((tag) => tag.includes(term))) ? 1 : 0;
     const preferred = input.preferredSourceIds?.has(chunk.sourceId) ? 0.2 : 0;
-    const score = relevance * 0.55 + recency * 0.15 + Math.min(1, fieldHits / 3) * 0.1 + personHit * 0.1 + tagHit * 0.05 + (chunk.sourceKind === 'aggregate' ? 0.05 : 0) + preferred;
+    // 按日期挑出来的片段（filter）没有关键词排名，给一个中等权重，保证「昨天干了什么」这类问题排得进来。
+    const dateHit = matchedBy.includes('filter') ? 0.3 : 0;
+    const score = relevance * 0.55 + recency * 0.15 + Math.min(1, fieldHits / 3) * 0.1 + personHit * 0.1 + tagHit * 0.05 + (chunk.sourceKind === 'aggregate' ? 0.05 : 0) + preferred + dateHit;
     return { chunk, score, matchedBy };
   });
   return scored
@@ -123,7 +125,9 @@ export function packKnowledgeHits(input: {
 export function formatHitsForPrompt(hits: KnowledgeHit[]): string {
   return hits.map((hit) => {
     const meta = [hit.dayKey?.replaceAll('-', '.'), hit.persons.map((person) => person.name).join('、')].filter(Boolean).join('，');
-    const origin = hit.sourceKind === 'person' || hit.sourceKind === 'person_event' ? '人物资料' : '我的记录';
+    const origin = hit.sourceKind === 'person' || hit.sourceKind === 'person_event'
+      ? '人物资料'
+      : hit.sourceKind === 'aggregate' ? '我的汇总' : '我的记录';
     return `[${hit.citationId}]（${origin}${meta ? `，${meta}` : ''}）${hit.title}\n${hit.bodyText || hit.snippet}`;
   }).join('\n\n');
 }

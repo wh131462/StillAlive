@@ -130,6 +130,7 @@ export interface StillAliveRepository {
   deleteKnowledgeSources(keys: Array<{ sourceKind: KnowledgeChunk['sourceKind']; sourceId: string }>): Promise<void>;
   searchKnowledgeFts(match: string, limit: number): Promise<KnowledgeChunk[]>;
   searchKnowledgeLike(patterns: string[], limit: number): Promise<KnowledgeChunk[]>;
+  listKnowledgeChunksByDayRange(from: DayKey, to: DayKey, limit: number): Promise<KnowledgeChunk[]>;
   saveKnowledgeAggregates(items: KnowledgeAggregate[]): Promise<void>;
   listKnowledgeAggregates(): Promise<KnowledgeAggregate[]>;
   getKnowledgeState(key: string): Promise<string | null>;
