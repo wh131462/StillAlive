@@ -76,14 +76,14 @@ export default function MarkdownView({ citations, markdown, maxHeight, media, on
 
 /** 旧回答常把编号写在句号前；统一挪到标点后，避免标点单独换行。 */
 function normalizeCitationPunctuation(markdown: string): string {
-  return markdown.replace(/([\[（(][SKC]\d+(?:[、,，]\s*[SKC]\d+)*[\]）)])([。；，、！？：])/gu, '$2$1');
+  return markdown.replace(/([\[［【（(][SKC]\d+(?:[、,，;；]\s*[SKC]\d+)*[\]］】）)])([。；，、！？：])/gu, '$2$1');
 }
 
-const CITATION_GROUP_PATTERN = /[\[（(]([SKC]\d+(?:[、,，\s]+[SKC]\d+)*)[\]）)]/gu;
-const CITATION_GROUP_TEST = /[\[（(][SKC]\d+/u;
+const CITATION_GROUP_PATTERN = /[\[［【（(]([SKC]\d+(?:[、,，;；\s]+[SKC]\d+)*)[\]］】）)]/gu;
+const CITATION_GROUP_TEST = /[\[［【（(][SKC]\d+/u;
 
 /**
- * 把正文里的 [S1]/[K2]（兼容（S1）、(S1) 与括号内并列）替换成可辨识的角标；
+ * 把正文里的 [S1]/[K2]（兼容全角括号、圆括号与括号内并列）替换成可辨识的角标；
  * 只处理传入的已知编号，代码块与链接内不动，未知编号保持原样。
  */
 function renderCitationMarkers(html: string, citations?: string[]): string {
