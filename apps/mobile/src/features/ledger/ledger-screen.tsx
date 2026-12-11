@@ -101,7 +101,7 @@ export default function LedgerScreen() {
     const controller = new AbortController();
     aiParseAbortRef.current = controller;
     try {
-      const result = await ai.chat(buildLedgerParseMessages({ text, today, categories: LEDGER_CATEGORIES }), { taskId: 'ledger.parse', maxOutputTokens: 300, temperature: 0.2, signal: controller.signal });
+      const result = await ai.chat(buildLedgerParseMessages({ text, today, categories: LEDGER_CATEGORIES }), { taskId: 'ledger.parse', maxOutputTokens: 300, temperature: 0.2, reasoningEffort: 'off', signal: controller.signal });
       const parsed = parseLedgerParseResponse(result.text, { today, categories: LEDGER_CATEGORIES });
       if (!parsed) {
         feedback.alert('没看懂这句话', '换个说法试试，例如“昨天午饭 32，打车 18”。');

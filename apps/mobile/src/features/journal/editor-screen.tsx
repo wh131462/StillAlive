@@ -734,6 +734,7 @@ export default function EditorScreen() {
         taskId: action === 'generate' ? 'editor.generate' : action === 'polish' ? 'editor.polish' : action === 'continue' ? 'editor.continue' : action === 'title' ? 'editor.title' : 'editor.organize',
         maxOutputTokens: action === 'title' ? 120 : action === 'generate' ? 900 : 800,
         temperature: action === 'generate' ? 0.7 : 0.55,
+        reasoningEffort: 'off',
         signal: controller.signal,
       });
       setAiPreview({ action, text: result.text.trim() });
