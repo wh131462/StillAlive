@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import type { ComponentProps } from 'react';
 import { useRouter } from 'expo-router';
 import type { RelativePathString } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { colors, spacing, typography } from '@still-alive/tokens';
 import type { CheckIn, DayKey, Post } from '@still-alive/types';
 import { useAppState } from '../../application/state/app-state';
@@ -12,15 +12,14 @@ import { useAppState } from '../../application/state/app-state';
 import { toDayKey } from '../../shared/core/day-key';
 import { StyledName } from '../people/styled-name';
 import { TabPageHeader } from '../../shared/components/tab-page-header';
-import { avatarTone, createThemedStyles, HERO_BOOK_RADIUS, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { createThemedStyles, HERO_BOOK_RADIUS, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { InitialAvatar } from '../../shared/components/initial-avatar';
 
 export default function DataScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
   const { albumMedia, albums, books, checkIns, ledgerTransactions, media, musicCollectionEntries, musicPlaylists, posts, preferences, today } = useAppState();
-  const [avatarFailed, setAvatarFailed] = useState(false);
   const avatar = preferences.profileAvatarMediaId ? media.find((item) => item.id === preferences.profileAvatarMediaId) : null;
-  const avatarUri = avatar?.localPath ?? null;
   const selfAlbums = albums.filter((album) => album.personId === null);
   const selfAlbumIds = new Set(selfAlbums.map((album) => album.id));
   const selfPhotos = albumMedia.filter((item) => selfAlbumIds.has(item.albumId));
@@ -28,10 +27,7 @@ export default function DataScreen() {
   const recordedDays = new Set([...posts.map((post) => post.dayKey), ...checkIns.map((item) => item.dayKey)]).size;
   const visibleHeatmapWeeks = Math.max(1, Math.floor((width - spacing.lg * 2 - spacing.md * 2 - HEATMAP_WEEKDAY_WIDTH) / HEATMAP_WEEK_STEP));
   const activityHeatmap = useMemo(() => buildActivityHeatmap(today, posts, checkIns, visibleHeatmapWeeks), [checkIns, posts, today, visibleHeatmapWeeks]);
-  useEffect(() => setAvatarFailed(false), [avatarUri]);
 
-  const selfDisplayName = preferences.nickname.trim() || preferences.profileName.trim() || '我';
-  const selfTone = avatarTone(selfDisplayName);
 
   return <SafeAreaView edges={['top']} style={styles.safeArea}>
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -43,7 +39,7 @@ export default function DataScreen() {
 
       <Pressable accessibilityRole="button" onPress={() => router.push('/profile')} style={({ pressed }) => [styles.profileCard, pressed && styles.pressed]}>
         <View pointerEvents="none" style={styles.profileCardAccent} />
-        <View style={[styles.avatar, !avatarUri || avatarFailed ? { backgroundColor: selfTone.backgroundColor } : null]}>{avatarUri && !avatarFailed ? <Image accessibilityLabel="我的头像" onError={() => setAvatarFailed(true)} resizeMode="cover" source={{ uri: avatarUri }} style={styles.avatarImage} /> : <Text style={[styles.avatarText, { color: selfTone.color }]}>{preferences.nickname.trim().slice(0, 1) || '我'}</Text>}</View>
+        <InitialAvatar imageLabel="我的头像" label={preferences.nickname.trim() || preferences.profileName.trim() || '我'} seed="self" size={72} style={styles.avatar} uri={avatar?.localPath} />
         <View style={styles.profileCopy}><StyledName numberOfLines={1} style={styles.name} value={preferences.nickname.trim() || '未设置昵称'} variant={preferences.selfNameStyle} />{preferences.profileSignature ? <Text numberOfLines={2} style={styles.profileSignature}>{preferences.profileSignature}</Text> : null}</View>
         <View style={styles.editIcon}><SymbolView name={{ android: 'edit', ios: 'pencil', web: 'edit' }} size={16} tintColor={colors.life} type="hierarchical" /></View>
       </Pressable>
@@ -200,7 +196,7 @@ function SpaceEntry({ accessibilityLabel, icon, index, last = false, meta, onPre
 
 const styles = createThemedStyles(() => ({
   safeArea: { flex: 1, backgroundColor: colors.paper }, content: { padding: spacing.lg, paddingBottom: spacing.xxl + 96 }, settingsButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 21, backgroundColor: colors.sheet },
-  profileCard: { marginTop: 0, padding: 20, flexDirection: 'row', alignItems: 'center', overflow: 'hidden', borderWidth: 1, borderColor: colors.line, ...HERO_BOOK_RADIUS, backgroundColor: colors.sheet }, profileCardAccent: { position: 'absolute', top: 0, right: 24, width: 58, height: 4, borderBottomLeftRadius: 2, borderBottomRightRadius: 2, backgroundColor: colors.life }, avatar: { width: 72, height: 72, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 1.5, borderColor: colors.lifeLine, borderRadius: 36 }, avatarImage: { width: '100%', height: '100%' }, avatarText: { fontFamily: typography.display, fontSize: 28 }, profileCopy: { flex: 1, marginLeft: spacing.md, paddingRight: spacing.xl }, name: { fontFamily: typography.display, fontSize: 21 }, profileSignature: { marginTop: 5, color: colors.inkSoft, fontFamily: typography.display, fontSize: 12, lineHeight: 18 }, editIcon: { position: 'absolute', top: 14, right: 14, width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: colors.lifeLight },
+  profileCard: { marginTop: 0, padding: 20, flexDirection: 'row', alignItems: 'center', overflow: 'hidden', borderWidth: 1, borderColor: colors.line, ...HERO_BOOK_RADIUS, backgroundColor: colors.sheet }, profileCardAccent: { position: 'absolute', top: 0, right: 24, width: 58, height: 4, borderBottomLeftRadius: 2, borderBottomRightRadius: 2, backgroundColor: colors.life }, avatar: { width: 72, height: 72, borderWidth: 1.5, borderColor: colors.lifeLine, borderRadius: 36 }, profileCopy: { flex: 1, marginLeft: spacing.md, paddingRight: spacing.xl }, name: { fontFamily: typography.display, fontSize: 21 }, profileSignature: { marginTop: 5, color: colors.inkSoft, fontFamily: typography.display, fontSize: 12, lineHeight: 18 }, editIcon: { position: 'absolute', top: 14, right: 14, width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: colors.lifeLight },
   sectionLabel: { marginTop: 26, marginBottom: spacing.sm, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1.2 },
   recordPanel: { overflow: 'hidden', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet }, stats: { minHeight: 82, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', backgroundColor: 'transparent' }, stat: { flex: 1, alignItems: 'center' }, statValue: { color: colors.ink, fontFamily: typography.display, fontSize: 24, ...TABULAR_NUMS }, statLabel: { marginTop: 3, color: colors.inkFaint, fontSize: 11 }, statDivider: { width: StyleSheet.hairlineWidth, height: 28, backgroundColor: colors.line }, activityCard: { paddingHorizontal: spacing.md, paddingBottom: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }, heatmapContent: { paddingTop: spacing.md }, monthLabels: { height: 16, paddingLeft: 22, flexDirection: 'row' }, monthLabelCell: { width: 11, marginRight: 3 }, monthLabel: { width: 28, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9, ...TABULAR_NUMS }, heatmapRow: { flexDirection: 'row', alignItems: 'center' }, weekdaySpacer: { width: 22 }, weekdayLabels: { width: 18, height: 95, marginRight: spacing.xs, justifyContent: 'space-between' }, weekdayLabel: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9, lineHeight: 9, textAlign: 'right' }, heatmapGrid: { height: 95, flexDirection: 'row' }, heatmapWeek: { width: 11, marginRight: 3, rowGap: 3 }, heatmapCell: { width: 11, height: 11, borderRadius: 2 }, heatmapCellFuture: { backgroundColor: 'transparent', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft }, heatmapLegend: { marginTop: spacing.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 }, heatmapLegendText: { color: colors.inkFaint, fontSize: 11 }, legendCell: { width: 9, height: 9, borderRadius: 2 },
   spacePanel: { overflow: 'hidden', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
