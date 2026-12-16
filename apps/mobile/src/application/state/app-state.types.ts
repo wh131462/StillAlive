@@ -45,6 +45,7 @@ export interface AppStateValue {
   savePost(bodyMarkdown: string, personIds?: string[], dayKey?: DayKey, locationName?: string | null): Promise<Post>;
   updatePost(postId: string, bodyMarkdown: string, personIds?: string[], locationName?: string | null): Promise<void>;
   setPostPinned(postId: string, pinned: boolean): Promise<void>;
+  setPostLiked(postId: string, liked: boolean): Promise<void>;
   savePostComment(postId: string, body: string | null, commentId?: string, mediaIds?: string[]): Promise<void>;
   deletePost(postId: string): Promise<void>;
   getPersonIdsByPost(postId: string): Promise<string[]>;
