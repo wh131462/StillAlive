@@ -871,6 +871,11 @@ export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
     ALTER TABLE ai_chat_messages ADD COLUMN reference_json TEXT;
     PRAGMA user_version = 48;
   `);
+  if (currentVersion < 49) {
+    await addColumnIfMissing(db, 'posts', 'liked', 'INTEGER NOT NULL DEFAULT 0');
+    await addColumnIfMissing(db, 'posts', 'liked_updated_at', 'TEXT');
+    await db.execAsync('PRAGMA user_version = 49;');
+  }
   const finalResult = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
   writePersistentLog('INFO', 'database.migration.version.completed', { fromVersion: currentVersion, toVersion: finalResult?.user_version ?? currentVersion });
 }

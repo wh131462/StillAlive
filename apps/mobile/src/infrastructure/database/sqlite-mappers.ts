@@ -13,6 +13,8 @@ export function mapPost(row: PostRow): Post {
     comments: JSON.parse(row.comments_json),
     locationName: row.location_name,
     pinned: row.pinned === 1,
+    liked: row.liked === 1,
+    likedUpdatedAt: row.liked_updated_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

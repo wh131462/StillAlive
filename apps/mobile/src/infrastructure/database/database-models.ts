@@ -3,7 +3,7 @@ import type { MemoryNotificationExposure, MemoryNotificationSchedule } from '../
 import type { MemoryItem, MemoryRevision, MemorySourceRow } from '../../features/ai/domain/knowledge-types';
 
 export interface CheckInRow { id: string; day_key: string; city: string | null; created_at: string; }
-export interface PostRow { comments_json: string; id: string; day_key: string; body_markdown: string; location_name: string | null; pinned: number; created_at: string; updated_at: string; }
+export interface PostRow { comments_json: string; id: string; day_key: string; body_markdown: string; location_name: string | null; pinned: number; liked: number; liked_updated_at: string | null; created_at: string; updated_at: string; }
 export interface DraftRow { id: string; day_key: string; body_markdown: string; updated_at: string; }
 export interface LedgerTransactionRow { id: string; type: LedgerTransaction['type']; amount_cents: number; category: string; day_key: string; note: string | null; created_at: string; updated_at: string; }
 export interface PersonRow {

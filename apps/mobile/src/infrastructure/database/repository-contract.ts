@@ -14,6 +14,7 @@ export interface StillAliveRepository {
   createPost(post: Post, personIds?: string[]): Promise<void>;
   updatePost(post: Post, personIds?: string[]): Promise<void>;
   setPostPinned(postId: string, pinned: boolean): Promise<void>;
+  setPostLiked(postId: string, liked: boolean, likedUpdatedAt: string): Promise<void>;
   savePostComment(postId: string, body: string | null, commentId?: string, mediaIds?: string[]): Promise<void>;
   deletePost(postId: string): Promise<void>;
   listPersonIdsByPost(postId: string): Promise<string[]>;

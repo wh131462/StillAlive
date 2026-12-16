@@ -91,6 +91,8 @@ export interface Post {
   comments: PostComment[];
   locationName: string | null;
   pinned: boolean;
+  liked: boolean;
+  likedUpdatedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
