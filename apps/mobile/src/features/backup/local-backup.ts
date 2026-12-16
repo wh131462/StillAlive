@@ -5,7 +5,7 @@ import { bytesToHex } from '@noble/hashes/utils.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { BACKUP_SCHEMA_VERSION } from './backup-contract';
 import type { BackupManifest } from './backup-contract';
-import type { MusicTrack, PersonRelationship, PersonRelationshipNode } from '@still-alive/types';
+import type { MusicTrack, PersonRelationship, PersonRelationshipNode, Post } from '@still-alive/types';
 import { PERSON_CUSTOM_FIELD_VALUE_MAX_LENGTH } from '@still-alive/types';
 import type { BackupSnapshot } from '../../infrastructure/database/database-models';
 import { createAudioEmbed, extractAudioEmbeds, formatAudioDuration } from '../journal/embedded-media';
@@ -466,9 +466,15 @@ export function mergeBackupSnapshots(current: BackupSnapshot, incoming: BackupSn
     incoming.personRelationshipNodes ?? [],
     (item) => item.kind === 'self' ? 'self' : item.personId ? `person:${item.personId}` : `placeholder:${item.id}`,
   );
+  const currentPosts = new Map(current.posts.map((post) => [post.id, post]));
+  const incomingPosts = new Map(incoming.posts.map((post) => [post.id, post]));
   const currentComments = new Map(current.posts.map((post) => [post.id, post.comments ?? []]));
   const incomingComments = new Map(incoming.posts.map((post) => [post.id, post.comments ?? []]));
-  const posts = mergeUpdatedById(current.posts, incoming.posts).map((post) => ({ ...post, comments: mergeUpdatedById(currentComments.get(post.id) ?? [], incomingComments.get(post.id) ?? []).sort((left, right) => Date.parse(left.createdAt) - Date.parse(right.createdAt)) }));
+  const posts = mergeUpdatedById(current.posts, incoming.posts).map((post) => ({
+    ...post,
+    ...mergePostLikedState(currentPosts.get(post.id), incomingPosts.get(post.id)),
+    comments: mergeUpdatedById(currentComments.get(post.id) ?? [], incomingComments.get(post.id) ?? []).sort((left, right) => Date.parse(left.createdAt) - Date.parse(right.createdAt)),
+  }));
   const albums = mergeUpdatedById(current.albums ?? [], incoming.albums ?? []);
   const musicTracks = mergeUpdatedEntities(current.musicTracks ?? [], incoming.musicTracks ?? [], (item) => item.mediaId);
   const musicPlaylists = mergeUpdatedById(current.musicPlaylists ?? [], incoming.musicPlaylists ?? []);
@@ -849,6 +855,8 @@ function validateSnapshot(value: BackupSnapshot, allowLegacyGenericMediaPath = f
   for (const checkIn of value.checkIns) if (checkIn.city !== null && (typeof checkIn.city !== 'string' || checkIn.city.length > 40)) throw new Error('备份中的打卡城市无效');
   for (const post of value.posts) {
     if (post.locationName !== null && (typeof post.locationName !== 'string' || post.locationName.length > 80)) throw new Error('备份中的记录地点无效');
+    if (typeof post.liked !== 'boolean') throw new Error('备份中的记录喜欢状态无效');
+    if (post.likedUpdatedAt !== null && !isValidDate(post.likedUpdatedAt)) throw new Error('备份中的记录喜欢时间无效');
     post.comments ??= [];
     if (!Array.isArray(post.comments)) throw new Error('备份中的记录评论无效');
     const commentIds = new Set<string>();
@@ -1040,6 +1048,8 @@ function migrateSnapshot(value: BackupSnapshot): void {
   if (Array.isArray(value.checkIns)) for (const checkIn of value.checkIns) checkIn.city ??= null;
   if (Array.isArray(value.posts)) for (const post of value.posts) {
     post.locationName ??= null;
+    post.liked ??= false;
+    post.likedUpdatedAt ??= null;
     migrateLegacyAudio(post);
   }
   if (Array.isArray(value.drafts)) for (const draft of value.drafts) migrateLegacyAudio(draft);
@@ -1116,6 +1126,14 @@ function mergeCheckIns(current: BackupSnapshot['checkIns'], incoming: BackupSnap
     days.add(item.dayKey);
   }
   return items;
+}
+
+function mergePostLikedState(current: Post | undefined, incoming: Post | undefined): Pick<Post, 'liked' | 'likedUpdatedAt'> {
+  if (!current) return { liked: incoming?.liked ?? false, likedUpdatedAt: incoming?.likedUpdatedAt ?? null };
+  if (!incoming) return { liked: current.liked, likedUpdatedAt: current.likedUpdatedAt };
+  return (incoming.likedUpdatedAt ?? '') > (current.likedUpdatedAt ?? '')
+    ? { liked: incoming.liked, likedUpdatedAt: incoming.likedUpdatedAt }
+    : { liked: current.liked, likedUpdatedAt: current.likedUpdatedAt };
 }
 
 function mergeUpdatedById<T extends { id: string; updatedAt: string }>(current: T[], incoming: T[]): T[] {

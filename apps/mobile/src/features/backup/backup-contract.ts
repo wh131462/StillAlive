@@ -1,4 +1,4 @@
-export const BACKUP_SCHEMA_VERSION = 16;
+export const BACKUP_SCHEMA_VERSION = 17;
 
 export interface BackupManifest {
   schemaVersion: number;
