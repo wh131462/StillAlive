@@ -1,0 +1,20 @@
+diff --git a/android/src/main/java/expo/modules/medialibrary/assets/GetAssetsQuery.kt b/android/src/main/java/expo/modules/medialibrary/assets/GetAssetsQuery.kt
+index 0d3748e468edd87772c8b78c1897bb9243f6c233..a4fcf810a1edbc0c106219d8cc9938daad95a5e2 100644
+--- a/android/src/main/java/expo/modules/medialibrary/assets/GetAssetsQuery.kt
++++ b/android/src/main/java/expo/modules/medialibrary/assets/GetAssetsQuery.kt
+@@ -108,7 +108,14 @@ fun convertOrderDescriptors(orderDescriptor: List<String>): String {
+ 
+     val key = parseSortByKey(parts[0])
+     val order = parts[1]
+-    results.add("$key $order")
++    // Newly added files may have no DATE_TAKEN, and SQLite puts NULL last for DESC ordering.
++    // Fall back to DATE_ADDED (seconds) so those files still sort by when they were added.
++    val sortExpression = if (key == SortBy.CREATION_TIME.mediaColumnName) {
++      "COALESCE($key, ${MediaStore.MediaColumns.DATE_ADDED} * 1000)"
++    } else {
++      key
++    }
++    results.add("$sortExpression $order")
+   }
+   return results.joinToString(separator = ",")
+ }
