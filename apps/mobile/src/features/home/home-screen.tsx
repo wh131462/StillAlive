@@ -1,4 +1,5 @@
 import { PostCommentComposer, PostCommentMenu, PostCommentPreview } from '../journal/post-comments';
+import { PostLikedMark } from '../journal/post-actions';
 import { AppKeyboardAvoidingView } from '../../shared/components/app-keyboard-avoiding-view';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -39,6 +40,8 @@ type TimelineItem =
   | { kind: 'check-in'; checkIn: CheckIn }
   | { kind: 'post'; post: Post };
 
+type TimelineFilter = 'all' | 'liked';
+
 interface TimelineSection {
   key: string;
   title: DayKey;
@@ -73,6 +76,9 @@ export default function SpaceScreen() {
   const [checkingIn, setCheckingIn] = useState(false);
   const [showMemoryTrace, setShowMemoryTrace] = useState(false);
   const [highlightedPostId, setHighlightedPostId] = useState<string | null>(null);
+  const [timelineFilter, setTimelineFilter] = useState<TimelineFilter>('all');
+  const timelineFilterRef = useRef<TimelineFilter>('all');
+  timelineFilterRef.current = timelineFilter;
   const listRef = useRef<SectionList<TimelineItem, TimelineSection>>(null);
   const checkInActionInProgressRef = useRef(false);
   const checkInLocationTasksRef = useRef(new Set<string>());
@@ -82,7 +88,8 @@ export default function SpaceScreen() {
   const yesterday = toDayKey(new Date(new Date().setDate(new Date().getDate() - 1)));
   const returningAfterBreak = Boolean(lastCheckInDay && lastCheckInDay !== today && lastCheckInDay !== yesterday);
   const mediaById = useMemo(() => new Map(media.map((item) => [item.id, item])), [media]);
-  const timelineSections = useMemo(() => buildTimelineSections(posts, checkIns), [checkIns, posts]);
+  const visiblePosts = useMemo(() => timelineFilter === 'liked' ? posts.filter((post) => post.liked) : posts, [posts, timelineFilter]);
+  const timelineSections = useMemo(() => buildTimelineSections(visiblePosts, timelineFilter === 'liked' ? [] : checkIns), [checkIns, timelineFilter, visiblePosts]);
   const upcomingBirthday = useMemo(() => findUpcomingBirthday(people, today), [people, today]);
   const memoryImageId = homeMemory ? firstMediaId(homeMemory.post.bodyMarkdown) : null;
   const memoryImage = memoryImageId ? mediaById.get(memoryImageId) : null;
@@ -99,6 +106,10 @@ export default function SpaceScreen() {
   useFocusEffect(useCallback(() => {
     const postId = consumeNewPost();
     if (!postId) return;
+    if (timelineFilterRef.current !== 'all') {
+      setTimelineFilter('all');
+      return;
+    }
     const sectionIndex = timelineSections.findIndex((section) => section.data.some((item) => item.kind === 'post' && item.post.id === postId));
     const itemIndex = sectionIndex >= 0 ? timelineSections[sectionIndex].data.findIndex((item) => item.kind === 'post' && item.post.id === postId) : -1;
     if (sectionIndex < 0 || itemIndex < 0) return;
@@ -339,7 +350,21 @@ export default function SpaceScreen() {
         <View>
           <Text style={styles.timelineTitle}>我的动态</Text>
         </View>
-        <Text style={styles.timelineCount}>{posts.length + checkIns.length} ITEMS</Text>
+        <Text style={styles.timelineCount}>{timelineFilter === 'liked' ? visiblePosts.length : posts.length + checkIns.length} ITEMS</Text>
+      </View>
+      <View style={styles.timelineFilters}>
+        {(['all', 'liked'] as const).map((filter) => (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ selected: timelineFilter === filter }}
+            hitSlop={4}
+            key={filter}
+            onPress={() => setTimelineFilter(filter)}
+            style={[styles.timelineFilter, timelineFilter === filter && styles.timelineFilterActive]}
+          >
+            <Text style={[styles.timelineFilterText, timelineFilter === filter && styles.timelineFilterTextActive]}>{filter === 'all' ? '全部' : '喜欢'}</Text>
+          </Pressable>
+        ))}
       </View>
     </View>
   );
@@ -353,7 +378,7 @@ export default function SpaceScreen() {
         style={styles.feed}
         contentContainerStyle={styles.container}
         keyExtractor={(item) => item.kind === 'post' ? item.post.id : item.checkIn.id}
-        ListEmptyComponent={<Text style={styles.empty}>还没有记录。今天，可以从一个小小的坐标开始。</Text>}
+        ListEmptyComponent={<Text style={styles.empty}>{timelineFilter === 'liked' ? '还没有喜欢的记录。' : '还没有记录。今天，可以从一个小小的坐标开始。'}</Text>}
         ListHeaderComponent={listHeader}
         onScrollToIndexFailed={(info) => (listRef.current as unknown as { scrollToOffset?: (params: { offset: number; animated?: boolean }) => void } | null)?.scrollToOffset?.({ offset: info.averageItemLength * info.index, animated: true })}
         renderItem={({ item, index, section }) => {
@@ -473,12 +498,13 @@ function PostCard({ authorName, highlighted, isFirst, isLast, mediaById, nameSty
   };
 
   return (
-    <Pressable accessibilityLabel={`打开 ${post.dayKey} ${formatTime(post.createdAt)} 的记录`} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.timelineItem, highlighted && styles.postCardHighlighted, pressed && styles.feedPressed]}>
+    <Pressable accessibilityLabel={`打开 ${post.dayKey} ${formatTime(post.createdAt)} 的记录${post.liked ? '，已喜欢' : ''}`} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.timelineItem, highlighted && styles.postCardHighlighted, pressed && styles.feedPressed]}>
       <TimelineRail createdAt={post.createdAt} isFirst={isFirst} isLast={isLast} />
       <View style={styles.timelineRight}>
         <View style={styles.postAuthorRow}>
           <StyledName numberOfLines={1} style={styles.postAuthor} value={authorName} variant={nameStyle} />
           {post.pinned ? <View style={styles.postPinnedBadge}><Text style={styles.postPinned}>置顶</Text></View> : null}
+          {post.liked ? <PostLikedMark /> : null}
         </View>
         {renderPostPreviewSegments({ displayMarkdown: orderedMarkdown, expanded, mediaById, onImagePress, onOverflowChange: setBodyOverflowed })}
         {hasOverflow && !expanded ? (
@@ -814,6 +840,11 @@ const styles = createThemedStyles(() => ({
   timelineHeading: { marginTop: 28, paddingBottom: 4, flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   timelineTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 20 },
   timelineCount: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1, ...TABULAR_NUMS },
+  timelineFilters: { marginTop: 10, padding: 3, flexDirection: 'row', alignSelf: 'flex-start', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet },
+  timelineFilter: { minHeight: 38, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
+  timelineFilterActive: { backgroundColor: colors.lifeLight },
+  timelineFilterText: { color: colors.inkFaint, fontSize: 12 },
+  timelineFilterTextActive: { color: colors.life, fontWeight: '700' },
   dayHeader: { marginTop: 16, paddingTop: 10, paddingBottom: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.paper },
   dayTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 17, fontWeight: '600' },
   dayMetaGroup: { marginLeft: 8, flexDirection: 'row', alignItems: 'baseline', gap: 6 },
