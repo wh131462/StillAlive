@@ -23,6 +23,7 @@ import { ToolPageHeader, ToolPageHeaderAction } from '../../shared/components/to
 import { MediaVideo } from '../../shared/components/media-video';
 import { PostShareDialog } from './post-share-dialog';
 import { PostCommentComposer, PostCommentMenu, PostComments } from './post-comments';
+import { PostLikeButton } from './post-actions';
 import { AppKeyboardAvoidingView } from '../../shared/components/app-keyboard-avoiding-view';
 import * as Clipboard from 'expo-clipboard';
 
@@ -141,7 +142,13 @@ export default function PostDetailScreen() {
               onReady={handleContentReady}
               readingSource={readingSource}
             />
-            <View style={styles.commentBar}><Text style={styles.detailTime}>{post.pinned ? '已置顶 / ' : ''}{post.locationName ? `${post.locationName} / ` : ''}记录于 {formatDate(post.dayKey)} {formatTime(post.createdAt)}</Text><PostCommentMenu onComment={() => openComment()} /></View>
+            <View style={styles.commentBar}>
+              <Text style={styles.detailTime}>{post.pinned ? '已置顶 / ' : ''}{post.locationName ? `${post.locationName} / ` : ''}记录于 {formatDate(post.dayKey)} {formatTime(post.createdAt)}</Text>
+              <View style={styles.detailActions}>
+                <PostLikeButton post={post} />
+                <PostCommentMenu onComment={() => openComment()} />
+              </View>
+            </View>
             <PostComments key={post.id} post={post} onEdit={(comment) => openComment(comment.id)} />
           </ScrollView>
           {commentTarget ? <PostCommentComposer key={`${post.id}:${commentTarget.commentId ?? 'new'}`} post={post} comment={post.comments.find((comment) => comment.id === commentTarget.commentId)} onClose={() => setCommentTarget(null)} /> : null}
@@ -373,6 +380,7 @@ const styles = createThemedStyles(() => ({
   contentHidden: { opacity: 0 },
   commentBar: { marginTop: spacing.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   detailTime: { flex: 1, color: colors.inkFaint, fontSize: 11, ...TABULAR_NUMS },
+  detailActions: { marginLeft: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: 4 },
   markdownView: { width: '100%', alignSelf: 'stretch', backgroundColor: 'transparent' },
   musicShare: { marginBottom: spacing.lg },
   readingShare: { marginBottom: spacing.lg },

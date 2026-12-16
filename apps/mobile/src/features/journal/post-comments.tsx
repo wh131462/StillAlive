@@ -12,22 +12,18 @@ import { MediaThumbnail } from '../../shared/components/media-thumbnail';
 import { pickMediaFromLibrary } from '../../infrastructure/platform/media-picker';
 import { persistPickedImage } from '../../infrastructure/files/local-media';
 import { previewRouteParams, toSelectedPreviewFile } from '../files/file-preview.types';
+import { PostActionButton } from './post-actions';
 
 export function PostCommentMenu({ onComment }: { onComment(): void }) {
-  return <Pressable
+  return <PostActionButton
     accessibilityLabel="写一句评论"
-    accessibilityRole="button"
-    hitSlop={6}
-    onPress={(event) => {
-      event.stopPropagation();
+    icon={{ android: 'add_comment', ios: 'bubble.and.pencil', web: 'add_comment' }}
+    label="写一句"
+    onPress={() => {
       Keyboard.dismiss();
       onComment();
     }}
-    style={({ pressed }) => [styles.commentTrigger, pressed && styles.commentTriggerPressed]}
-  >
-    <SymbolView name={{ android: 'chat_bubble_outline', ios: 'bubble.right', web: 'chat_bubble_outline' }} size={14} tintColor={colors.inkFaint} />
-    <Text style={styles.commentTriggerText}>写一句</Text>
-  </Pressable>;
+  />;
 }
 
 export function PostCommentPreview({ post, onEdit }: { post: Post; onEdit?(comment: PostComment): void }) {
@@ -159,9 +155,6 @@ function formatCommentTime(value: string) {
 }
 
 const styles = createThemedStyles(() => StyleSheet.create({
-  commentTrigger: { minHeight: 30, paddingHorizontal: 4, flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 12 },
-  commentTriggerPressed: { backgroundColor: colors.lineSoft, opacity: 0.72 },
-  commentTriggerText: { color: colors.inkFaint, fontSize: 12, fontWeight: '500' },
   comments: { marginTop: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet, paddingHorizontal: 12 },
   commentsMargin: { marginTop: 8, marginLeft: 2, borderWidth: 0, borderLeftWidth: 2, borderLeftColor: colors.lifeLine, borderRadius: 0, backgroundColor: 'transparent', paddingHorizontal: 0, paddingLeft: 12 },
   comment: { paddingVertical: 5, paddingHorizontal: 10, marginHorizontal: -10 },
