@@ -1,6 +1,6 @@
 {
-  "versionCode": 37,
-  "versionName": "1.1.28",
-  "apkUrl": "https://github.com/wh131462/StillAlive/releases/latest/download/still-alive-pro-v1.1.28.apk",
-  "releaseNotes": "AI 提问会展示引用的记录并可点开回到原文，支持按昨天、上周、最近几天等时间范围查找，隐私人物的资料不再进入 AI。\n统一各页面头像样式，摘抄解释、记账识别与日记生成更快，提问响应更迅速，长回答不再被误判超时。\n修复重新提问时同一句问话重复出现、旧回答引用角标显示异常、标签汇总内容串行，错误提示补充服务商原始说明。"
+  "versionCode": 38,
+  "versionName": "1.1.29",
+  "apkUrl": "https://github.com/wh131462/StillAlive/releases/latest/download/still-alive-pro-v1.1.29.apk",
+  "releaseNotes": "记录新增“喜欢”标记，首页和详情都可直接切换；评论改为“昵称：正文”纯文字样式。\nAI 提问展示引用记录并可点开原文，支持按昨天、上周等时间范围查找，记录详情问询更聚焦；隐私人物的资料不再进入 AI。统一头像样式，摘抄解释、记账识别与日记生成更快，长回答不再超时。\n修复重复提问、引用角标与标签汇总异常，Android 选图排序更稳，AI 报错附带服务商说明。"
 }
