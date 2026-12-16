@@ -17,7 +17,7 @@ import { PostActionButton } from './post-actions';
 export function PostCommentMenu({ onComment }: { onComment(): void }) {
   return <PostActionButton
     accessibilityLabel="写一句评论"
-    icon={{ android: 'add_comment', ios: 'bubble.and.pencil', web: 'add_comment' }}
+    icon={<SymbolView name={{ android: 'add_comment', ios: 'bubble.and.pencil', web: 'add_comment' }} size={14} tintColor={colors.inkFaint} type="hierarchical" />}
     label="写一句"
     onPress={() => {
       Keyboard.dismiss();
@@ -52,11 +52,11 @@ export function PostComments({ post, onEdit, preview = false }: { post: Post; on
     { text: '取消', style: 'cancel' },
   ]);
 
-  return <View style={[styles.comments, preview && styles.commentsMargin]}>
-    {comments.map((comment, index) => {
+  return <View style={[styles.comments, preview && styles.commentsPreview]}>
+    {comments.map((comment) => {
       const images = (comment.mediaIds ?? []).map((id) => media.find((item) => item.id === id));
       const visibleImages = preview ? images.slice(0, 3) : images;
-      return <Pressable accessibilityHint="长按编辑或删除评论" accessibilityLabel={`${author}的评论${comment.body ? `：${comment.body}` : '，包含图片'}`} key={comment.id} onLongPress={(event) => { event.stopPropagation(); actions(comment); }} onPress={(event) => { event.stopPropagation(); if (preview) router.push(`/post/${post.id}`); }} style={({ pressed }) => [styles.comment, preview && styles.commentMargin, index === 0 && styles.firstComment, index === comments.length - 1 && !hasMoreComments && styles.lastComment, pressed && styles.commentPressed]}>
+      return <Pressable accessibilityHint="长按编辑或删除评论" accessibilityLabel={`${author}的评论${comment.body ? `：${comment.body}` : '，包含图片'}`} key={comment.id} onLongPress={(event) => { event.stopPropagation(); actions(comment); }} onPress={(event) => { event.stopPropagation(); if (preview) router.push(`/post/${post.id}`); }} style={({ pressed }) => [styles.comment, pressed && styles.commentPressed]}>
         <Text numberOfLines={preview ? 3 : undefined} style={styles.body}><Text style={styles.author}>{author}：</Text>{comment.body}</Text>
         {images.length ? <View style={styles.images}>{visibleImages.map((item, index) => <Pressable accessibilityLabel={`查看评论图片 ${index + 1}`} accessibilityRole="button" key={comment.mediaIds![index]} onLongPress={(event) => { event.stopPropagation(); actions(comment); }} onPress={(event) => {
           event.stopPropagation();
@@ -64,12 +64,7 @@ export function PostComments({ post, onEdit, preview = false }: { post: Post; on
           const available = images.filter((image): image is Media => Boolean(image));
           router.push({ pathname: '/file-preview', params: previewRouteParams(available.map(toSelectedPreviewFile), available.findIndex((image) => image.id === item.id)) });
         }}><MediaThumbnail item={item} style={[styles.image, images.length === 1 && styles.singleImage]} />{preview && index === 2 && images.length > 3 ? <View pointerEvents="none" style={styles.imageCount}><Text style={styles.imageCountText}>+{images.length - 3}</Text></View> : null}</Pressable>)}</View> : null}
-        {!preview ? (
-          <View style={styles.timeRow}>
-            <Text style={styles.time}>{formatCommentTime(comment.createdAt)}</Text>
-            {comment.updatedAt !== comment.createdAt ? <View style={styles.editedBadge}><Text style={styles.editedBadgeText}>已编辑</Text></View> : null}
-          </View>
-        ) : null}
+        {!preview && comment.updatedAt !== comment.createdAt ? <View style={styles.editedBadge}><Text style={styles.editedBadgeText}>已编辑</Text></View> : null}
       </Pressable>;
     })}
     {hasMoreComments ? <Pressable accessibilityRole="button" onPress={(event) => { event.stopPropagation(); router.push(`/post/${post.id}`); }} style={styles.allComments}><Text style={styles.allCommentsText}>查看全部 {post.comments.length} 条评论</Text></Pressable> : null}
@@ -149,24 +144,14 @@ function RemoveImage({ disabled, onPress }: { disabled: boolean; onPress(): void
   return <Pressable accessibilityLabel="移除待发送图片" accessibilityRole="button" disabled={disabled} hitSlop={8} onPress={onPress} style={styles.removeImage}><SymbolView name={{ android: 'close', ios: 'xmark', web: 'close' }} size={11} tintColor={colors.onLife} /></Pressable>;
 }
 
-function formatCommentTime(value: string) {
-  const date = new Date(value);
-  return `${date.getMonth() + 1}月${date.getDate()}日 ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
-}
-
 const styles = createThemedStyles(() => StyleSheet.create({
-  comments: { marginTop: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet, paddingHorizontal: 12 },
-  commentsMargin: { marginTop: 8, marginLeft: 2, borderWidth: 0, borderLeftWidth: 2, borderLeftColor: colors.lifeLine, borderRadius: 0, backgroundColor: 'transparent', paddingHorizontal: 0, paddingLeft: 12 },
-  comment: { paddingVertical: 5, paddingHorizontal: 10, marginHorizontal: -10 },
-  commentMargin: { paddingHorizontal: 0, marginHorizontal: 0, paddingVertical: 3 },
-  firstComment: { paddingTop: 9 },
-  lastComment: { paddingBottom: 9 },
+  comments: { marginTop: 12, gap: 4 },
+  commentsPreview: { marginTop: 8, marginLeft: 2, gap: 4 },
+  comment: { paddingVertical: 3 },
   commentPressed: { opacity: 0.68 },
   body: { color: colors.inkSoft, fontSize: 13, lineHeight: 20 },
-  author: { color: colors.lifeDeep, fontWeight: '600' },
-  timeRow: { marginTop: 4, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  time: { color: colors.inkFaint, fontSize: 11, lineHeight: 16, ...TABULAR_NUMS },
-  editedBadge: { paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, backgroundColor: colors.sheetSubtle },
+  author: { color: colors.lifeDeep, fontSize: 13, lineHeight: 20, fontWeight: '600' },
+  editedBadge: { alignSelf: 'flex-start', marginTop: 4, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, backgroundColor: colors.sheetSubtle },
   editedBadgeText: { color: colors.inkFaint, fontSize: 11 },
   images: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 5, marginBottom: 2 },
   image: { width: 64, height: 64, borderRadius: 6 },
