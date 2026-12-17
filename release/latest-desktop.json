@@ -1,12 +1,12 @@
 {
-  "versionName": "1.1.29",
-  "releaseUrl": "https://github.com/wh131462/StillAlive/releases/tag/v1.1.29",
+  "versionName": "1.1.30",
+  "releaseUrl": "https://github.com/wh131462/StillAlive/releases/tag/desktop-v1.1.30",
   "downloads": {
-    "darwin-arm64": "https://github.com/wh131462/StillAlive/releases/download/v1.1.29/StillAlive-1.1.29-mac-arm64.dmg",
-    "darwin-x64": "https://github.com/wh131462/StillAlive/releases/download/v1.1.29/StillAlive-1.1.29-mac-x64.dmg",
-    "win32-x64": "https://github.com/wh131462/StillAlive/releases/download/v1.1.29/StillAlive-1.1.29-win-x64.exe",
-    "linux-x64": "https://github.com/wh131462/StillAlive/releases/download/v1.1.29/StillAlive-1.1.29-linux-x64.AppImage",
-    "linux-x64-deb": "https://github.com/wh131462/StillAlive/releases/download/v1.1.29/StillAlive-1.1.29-linux-x64.deb"
+    "darwin-arm64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.30/StillAlive-1.1.30-mac-arm64.dmg",
+    "darwin-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.30/StillAlive-1.1.30-mac-x64.dmg",
+    "win32-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.30/StillAlive-1.1.30-win-x64.exe",
+    "linux-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.30/StillAlive-1.1.30-linux-x64.AppImage",
+    "linux-x64-deb": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.30/StillAlive-1.1.30-linux-x64.deb"
   },
-  "releaseNotes": "记录新增“喜欢”标记，首页和详情都可直接切换；评论改为“昵称：正文”纯文字样式。\nAI 提问展示引用记录并可点开原文，支持按昨天、上周等时间范围查找，记录详情问询更聚焦；隐私人物的资料不再进入 AI。统一头像样式，摘抄解释、记账识别与日记生成更快，长回答不再超时。\n修复重复提问、引用角标与标签汇总异常，Android 选图排序更稳，AI 报错附带服务商说明。"
+  "releaseNotes": "新增 macOS、Windows、Linux 桌面端，覆盖空间、日历、人物、AI、音乐、书架、账本、密码本、相册与备份；采用侧栏导航与分栏布局，支持菜单栏、快捷键、命令面板、右键菜单、窗口控制、系统通知和自动检查更新；手机与桌面端不做同步，备份可互相导入。"
 }
