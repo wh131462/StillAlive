@@ -1,6 +1,5 @@
 appId: com.eternalheart.stillalive
 productName: 仍在
-executableName: still-alive
 artifactName: "StillAlive-${version}-${os}-${arch}.${ext}"
 
 directories:
@@ -36,6 +35,7 @@ win:
       arch: [x64]
 
 linux:
+  executableName: still-alive
   icon: build/icon.png
   category: Utility
   maintainer: eternalheart

@@ -10,6 +10,7 @@ import { createInterface } from 'node:readline/promises';
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ROOT_PACKAGE_PATH = path.join(ROOT_DIR, 'package.json');
 const MOBILE_PACKAGE_PATH = path.join(ROOT_DIR, 'apps/mobile/package.json');
+const DESKTOP_PACKAGE_PATH = path.join(ROOT_DIR, 'apps/desktop/package.json');
 const APP_CONFIG_PATH = path.join(ROOT_DIR, 'apps/mobile/app.json');
 const MANIFEST_PATH = path.join(ROOT_DIR, 'release/latest.json');
 
@@ -61,10 +62,12 @@ async function prepareInteractiveRelease() {
 
     const rootPackage = await readJson(ROOT_PACKAGE_PATH);
     const mobilePackage = await readJson(MOBILE_PACKAGE_PATH);
+    const desktopPackage = await readJson(DESKTOP_PACKAGE_PATH);
     const repository = resolveGitHubRepository();
 
     rootPackage.version = version;
     mobilePackage.version = version;
+    desktopPackage.version = version;
     appConfig.expo.version = version;
     appConfig.expo.android.versionCode = buildCode;
     appConfig.expo.ios.buildNumber = String(buildCode);
@@ -72,11 +75,12 @@ async function prepareInteractiveRelease() {
     await Promise.all([
       writeJson(ROOT_PACKAGE_PATH, rootPackage),
       writeJson(MOBILE_PACKAGE_PATH, mobilePackage),
+      writeJson(DESKTOP_PACKAGE_PATH, desktopPackage),
       writeJson(APP_CONFIG_PATH, appConfig),
       writeManifest({ buildCode, releaseNotes, repository, version }),
     ]);
 
-    runGit(['add', 'package.json', 'apps/mobile/package.json', 'apps/mobile/app.json', 'release/latest.json']);
+    runGit(['add', 'package.json', 'apps/mobile/package.json', 'apps/desktop/package.json', 'apps/mobile/app.json', 'release/latest.json']);
     runGit(['commit', '-m', `feat: v${version}`]);
     console.log(`\n发布提交已创建。推送后将触发 CI：git push origin ${currentBranch()}`);
   } finally {
@@ -93,6 +97,11 @@ async function prepareForCi() {
   }
 
   const buildCode = validateBuildCode(appConfig.expo.android.versionCode);
+  const desktopPackage = await readJson(DESKTOP_PACKAGE_PATH);
+  if (desktopPackage.version !== requestedVersion) {
+    desktopPackage.version = requestedVersion;
+    await writeJson(DESKTOP_PACKAGE_PATH, desktopPackage);
+  }
   const existingManifest = await readExistingManifest();
   const releaseNotes = normalizeReleaseNotes(process.env.RELEASE_NOTES || '')
     || (existingManifest?.versionName === requestedVersion ? normalizeReleaseNotes(existingManifest.releaseNotes || '') : '')
@@ -128,6 +137,17 @@ async function writeManifest({ buildCode, releaseNotes, repository, version }) {
     versionCode: buildCode,
     versionName: version,
     apkUrl: `https://github.com/${repository}/releases/latest/download/${apkName}`,
+    desktop: {
+      versionName: version,
+      releaseUrl: `https://github.com/${repository}/releases/tag/v${version}`,
+      downloads: {
+        'darwin-arm64': `https://github.com/${repository}/releases/download/v${version}/StillAlive-${version}-mac-arm64.dmg`,
+        'darwin-x64': `https://github.com/${repository}/releases/download/v${version}/StillAlive-${version}-mac-x64.dmg`,
+        'win32-x64': `https://github.com/${repository}/releases/download/v${version}/StillAlive-${version}-win-x64.exe`,
+        'linux-x64': `https://github.com/${repository}/releases/download/v${version}/StillAlive-${version}-linux-x64.AppImage`,
+        'linux-x64-deb': `https://github.com/${repository}/releases/download/v${version}/StillAlive-${version}-linux-x64.deb`,
+      },
+    },
   };
   const normalizedReleaseNotes = normalizeReleaseNotes(releaseNotes);
   if (normalizedReleaseNotes) manifest.releaseNotes = normalizedReleaseNotes;

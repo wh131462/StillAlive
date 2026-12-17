@@ -43,8 +43,5 @@
     "playwright-core": "^1.66.0",
     "typescript": "~6.0.3",
     "vitest": "^4.0.0"
-  },
-  "dependencies": {
-    "electron-updater": "^6.8.11"
   }
 }

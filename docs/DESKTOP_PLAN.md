@@ -40,7 +40,7 @@
 | 进程通信 | preload `contextBridge` + typed IPC | 接口类型放在 `packages/types` |
 | 原生桥 | `napi-rs` 或等价原生绑定 | 只封装现有音乐解锁 crate |
 | 打包 | electron-builder | dmg/zip、NSIS、AppImage/deb |
-| 更新 | electron-updater | 需要 macOS 公证与 Windows 代码签名 |
+| 更新 | GitHub Release `latest.json` 自动检查（与 Android 同源） | 现有未签名 DMG 直接打开下载链接；后续签名后可接 electron-updater |
 | 测试 | Vitest、Playwright Electron E2E、Cargo test、三端 CI smoke | 备份 fixture 互导作为跨端验收 |
 
 ## 4. 架构
@@ -113,7 +113,7 @@ packages/tokens/   共享设计 token
 | 书籍封面缩略图 | pdf.js 渲染 / 主进程生成 |
 | 系统字体 | 主进程枚举并暴露字体列表 |
 | 定位 | 系统定位能力；不可用时保留手动编辑入口 |
-| 自动更新 | electron-updater |
+| 自动更新 | 读取 GitHub Release `latest.json`，打开对应平台安装包下载 |
 | 音乐容器解锁 | 复用 Rust crate（`napi-rs` 绑定） |
 | APK 安装、Play 内更新、Android 常驻通知、截屏保护 | 桌面不提供 |
 
@@ -158,13 +158,13 @@ packages/tokens/   共享设计 token
 - 同一份备份文件在手机与桌面之间双向导入导出，记录、人物、媒体和 manifest 校验均通过。
 - 桌面导航不使用底部 Tab / bottom sheet / safe area；键盘、菜单、窗口缩放和右键可用。
 
-## 12. 更新源、签名与桌面更新流程
+## 12. 桌面发布与更新流程（当前未签名阶段）
 
-- 桌面更新使用 `electron-updater`，帮助菜单提供「检查更新…」。安装包必须处于打包状态才会下载并重启安装。
-- 更新源由启动环境变量 `STILL_ALIVE_DESKTOP_UPDATE_URL` 指向静态目录，目录中放置 electron-builder 生成的 `latest-mac.yml`、`latest.yml` 或 `latest-linux.yml` 以及对应的 zip/dmg、exe、AppImage 安装包。
-- `updater.ts` 的 `probeUpdateFeed()` 可在无 Electron 环境读取本地更新源，单测用本地 HTTP 服务验证版本比较与 `update-available` 分支。完整自动更新还需要公开 HTTPS 更新源。
-- macOS 自动更新要求 Developer ID Application 签名并通过 Apple 公证（hardened runtime、`notarize` 凭据）；Windows 要求给 NSIS 安装包与卸载程序做 Authenticode 签名。Linux AppImage/deb 不依赖系统签名，但发布方仍应提供 SHA-256 校验值。
-- 本机打包配置 `identity: null` 只用于未签名验收构建，不能用于自动更新发布。
+- `.github/workflows/release.yml` 在 `workflow_dispatch` 或 master 上 `feat: v*` 发布提交时触发；一次 Release 会全量重新构建 Android APK、macOS dmg/zip（arm64 + x64）、Windows NSIS（x64）、Linux AppImage/deb（x64），由 `publish` job 统一创建一个 GitHub Release 并上传全部产物、`latest.json` 与 `SHA256SUMS.txt`。
+- `scripts/release.mjs` 同步根/mobile/桌面版本，并在 `release/latest.json` 中写入 `desktop.versionName`、`desktop.releaseUrl` 及各平台下载地址；Android 端继续使用同一份清单里的 APK 字段。`scripts/release-notes.mjs` 生成 GitHub Release 说明，并自动附加未签名 macOS 的安装方法。
+- 桌面端打包后在启动约 2.5 秒后静默请求 GitHub 的 `releases/latest/download/latest.json`（同时尝试 gh-proxy 镜像），比较 `desktop.versionName` 与当前版本；发现新版会弹出更新说明并打开当前平台的安装包/发布页。帮助菜单的「检查更新…」提供手动入口。`STILL_ALIVE_DESKTOP_UPDATE_URL` 可覆盖为另一个 `latest.json` 或包含它的目录，用于测试源。
+- 当前 macOS DMG 不签名、不公证；因此采用下载安装包后手动安装，不在应用内 Squirrel 更新。发布说明中写明允许任何来源的两种做法：`sudo spctl --master-disable` 后在「系统设置 → 隐私与安全性」选择“任何来源”，或仅对应用执行 `xattr -dr com.apple.quarantine "/Applications/仍在.app"`。后续若启用 Developer ID 公证与 Windows Authenticode 签名，可再切回 electron-updater 的静默下载/安装流程。
+- 文档中的“全量构建”要求每次发布都重新导出 Web、编译主进程、构建 Rust 解锁模块和当前平台安装包；不复用旧 release 产物。CI 代码质量门禁 `Desktop CI` 与发布工作流相互独立。
 
 
 ## 13. 实施状态（2026-12-17）
@@ -172,4 +172,4 @@ packages/tokens/   共享设计 token
 - 已完成主进程、安全 preload、SQLite 与文件服务、受控协议、桌面壳、功能页与全部本地 E2E 方案（备份/恢复、密码本、阅读器、音乐与 Rust 解锁、AI、账本、通知、设置、字体与剪贴板）。
 - `pnpm typecheck`、`pnpm test` 与 9 个 Electron E2E 脚本在 macOS 上通过；`pnpm desktop:package:current` 打出并启动了 arm64 的 dmg/zip 包。
 - Electron 构建矩阵在 `.github/workflows/desktop-ci.yml`：macOS、Windows、Ubuntu 各跑类型检查、单测、导出、主进程构建、原生解锁模块构建、启动/媒体/阅读器 smoke 与当前架构打包。
-- 本机已配置并验证 electron-updater 的更新源探测流程；真实自动更新发布仍需要 macOS Developer ID 公证签名和 Windows Authenticode 签名，以及公开 HTTPS 更新源。
+- 本机已验证 `latest.json` 更新清单解析、平台下载选择与本地测试源；发布工作流会在每次发布时重新全量构建三端产物并写入统一的 GitHub Release。当前 macOS 包未签名，GitHub Release 说明自动附带「任何来源」安装方法；后续可接入 Developer ID 公证与 Windows Authenticode 签名。

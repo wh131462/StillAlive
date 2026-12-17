@@ -87,7 +87,9 @@ pnpm --filter @still-alive/desktop native:build
 - [V3 PRD](docs/PRD_V3.md)
 - [V3 交互设计稿](docs/design/v3.html)
 
-桌面更新源通过 `STILL_ALIVE_DESKTOP_UPDATE_URL` 指向包含 `latest-mac.yml` / `latest.yml` / `latest-linux.yml` 与安装包的静态目录；打包后可在「帮助 → 检查更新…」触发。未签名的 macOS/Windows 包只能本地验证，发布自动更新前需要 Developer ID 公证和 Authenticode 签名。
+桌面端启动后会自动读取 GitHub Release 的 `latest.json`（与 Android 共用同一份发布清单）检查新版本；发现更新时弹出说明并打开对应平台安装包下载。帮助菜单也可手动「检查更新…」，`STILL_ALIVE_DESKTOP_UPDATE_URL` 可覆盖为测试清单。发布通过 `.github/workflows/release.yml` 每次全量构建 Android + macOS + Windows + Linux 并统一发布到同一个 GitHub Release；当前 macOS DMG 未签名，发布说明会附「允许任何来源」的安装方法。
+
+发布入口：在 GitHub Actions 手动运行 `Release`，或推送 `feat: v版本号` 提交。一次发布会在三个平台 runner 上全量构建 Android APK、macOS dmg/zip（arm64+x64）、Windows NSIS（x64）和 Linux AppImage/deb（x64），然后统一发布到同一个 GitHub Release，并上传由 `scripts/release.mjs` 生成的 `release/latest.json` 与 SHA-256 校验文件。
 
 
 三端构建与 smoke 矩阵见 `.github/workflows/desktop-ci.yml`；三端冒烟记录见 [桌面端冒烟清单](docs/DESKTOP_SMOKE.md)。

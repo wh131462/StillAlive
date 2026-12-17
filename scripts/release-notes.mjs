@@ -1,0 +1,29 @@
+#!/usr/bin/env node
+import { readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const manifest = JSON.parse(readFileSync(path.join(root, 'release/latest.json'), 'utf8'));
+const output = process.argv[2] || path.join(root, 'release-notes.md');
+const notes = String(manifest.releaseNotes ?? '').trim() || `版本 ${manifest.versionName}`;
+const downloadLines = Object.entries(manifest.desktop?.downloads ?? {}).map(([key, url]) => `- ${key}: ${url}`).join('\n');
+const body = `${notes}
+
+---
+
+## 下载
+
+- Android APK: ${manifest.apkUrl}
+${downloadLines}
+
+## macOS 安装说明（当前构建未签名 / 未公证）
+
+当前 DMG 为未签名构建。首次安装时如果 macOS 提示“无法验证开发者”或“已损坏，无法打开”，可以任选下面的方法：
+
+1. 打开 DMG，把“仍在”拖入「应用程序」。
+2. 在「终端」中执行 \`sudo spctl --master-disable\`，然后打开「系统设置 → 隐私与安全性 → 安全性」，把“允许从以下位置下载的应用程序”设为“任何来源”，再尝试打开应用。此设置会影响整台 Mac，安装完成后可按需要改回“App Store 与已认可的开发者”。
+3. 如果只想对这个应用解除限制，可执行 \`xattr -dr com.apple.quarantine "/Applications/仍在.app"\`，或右键点击应用选择「打开」并确认。
+`;
+writeFileSync(output, body);
+console.log(`已生成发布说明：${output}`);
