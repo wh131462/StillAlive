@@ -10,7 +10,7 @@
 apps/
   mobile/       Expo React Native 主应用
   desktop/      Electron 桌面端
-  portal/       静态产品门户与下载页
+  portal/       静态产品门户与多端下载页
 
 packages/
   types/        共享数据类型
