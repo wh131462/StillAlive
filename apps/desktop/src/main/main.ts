@@ -1,0 +1,204 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { app, BrowserWindow, dialog, shell, type BrowserWindowConstructorOptions } from 'electron';
+import { registerBridgeHandlers } from './bridge';
+import { SqliteService } from './database';
+import { FileService } from './file-service';
+import { installApplicationMenu } from './menu';
+import {
+  APP_ORIGIN,
+  configureUserDataDirectory,
+  getAppDirectories,
+  getDevServerUrl,
+  type AppDirectories
+} from './paths';
+import { registerAppProtocol, registerDataProtocol, registerPrivilegedSchemes } from './protocol';
+import { SecureStoreService } from './secure-store';
+import { NotificationService } from './notifications';
+import { installApplicationTray } from './tray';
+import { installDesktopUpdater } from './updater';
+import { loadWindowState, MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH, trackWindowState } from './window-state';
+
+configureUserDataDirectory();
+registerPrivilegedSchemes();
+
+let mainWindow: BrowserWindow | null = null;
+let directories: AppDirectories | null = null;
+let database: SqliteService | null = null;
+let files: FileService | null = null;
+
+function focusMainWindow(): void {
+  if (!mainWindow) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+function traceRendererExceptions(window: BrowserWindow): void {
+  if (process.env.STILL_ALIVE_DESKTOP_TRACE_ERRORS !== '1') return;
+  const debuggerClient = window.webContents.debugger;
+  debuggerClient.attach('1.3');
+  void debuggerClient.sendCommand('Runtime.enable').catch(() => undefined);
+  debuggerClient.on('message', (_event, method, params) => {
+    if (method !== 'Runtime.exceptionThrown') return;
+    const details = (params as {
+      exceptionDetails?: {
+        text?: string;
+        exception?: { description?: string };
+        stackTrace?: { callFrames?: Array<{ functionName?: string; url?: string; lineNumber?: number; columnNumber?: number }> };
+      };
+    }).exceptionDetails;
+    console.error(`[desktop:exception] ${details?.exception?.description ?? details?.text ?? JSON.stringify(params)}`);
+    for (const frame of details?.stackTrace?.callFrames ?? []) {
+      console.error(`  at ${frame.functionName || '<anonymous>'} (${frame.url ?? ''}:${(frame.lineNumber ?? 0) + 1}:${(frame.columnNumber ?? 0) + 1})`);
+    }
+  });
+}
+
+function createMainWindow(): BrowserWindow {
+  if (!directories) throw new Error('应用目录尚未初始化');
+  const state = loadWindowState(directories.windowStateFile);
+  const options: BrowserWindowConstructorOptions = {
+    width: state.width,
+    height: state.height,
+    minWidth: MIN_WINDOW_WIDTH,
+    minHeight: MIN_WINDOW_HEIGHT,
+    show: false,
+    title: '仍在',
+    backgroundColor: '#F3F2EC',
+    webPreferences: {
+      preload: path.join(__dirname, '../preload/preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false
+    }
+  };
+  if (state.x !== undefined && state.y !== undefined) {
+    options.x = state.x;
+    options.y = state.y;
+  }
+  const window = new BrowserWindow(options);
+  mainWindow = window;
+  traceRendererExceptions(window);
+  trackWindowState(window, directories.windowStateFile);
+  window.once('ready-to-show', () => {
+    if (state.maximized) window.maximize();
+    window.show();
+  });
+  window.on('closed', () => {
+    if (mainWindow === window) mainWindow = null;
+  });
+
+  const allowedPrefixes = [`${APP_ORIGIN}/`];
+  const devServerUrl = getDevServerUrl();
+  if (devServerUrl) allowedPrefixes.push(devServerUrl);
+  window.webContents.on('will-navigate', (event, url) => {
+    if (allowedPrefixes.some((prefix) => url.startsWith(prefix))) return;
+    event.preventDefault();
+    if (/^https?:\/\//.test(url)) void shell.openExternal(url);
+  });
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//.test(url)) void shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  window.webContents.on('did-fail-load', (_event, errorCode, errorDescription) => {
+    if (errorCode === -3) return; // 导航被取消
+    console.error(`[desktop] renderer 加载失败：${errorCode} ${errorDescription}`);
+  });
+  window.webContents.on('console-message', (details) => {
+    const line = `[renderer:${details.level}] ${details.message}`;
+    if (details.level === 'error' || details.level === 'warning') console.error(line);
+    else console.log(line);
+  });
+  window.webContents.on('render-process-gone', (_event, details) => {
+    console.error(`[desktop] renderer 进程退出：${details.reason} (${details.exitCode})`);
+  });
+  window.webContents.on('did-finish-load', () => {
+    console.log('[desktop] renderer 已加载');
+    const smokePath = process.env.STILL_ALIVE_DESKTOP_SMOKE;
+    if (!smokePath) return;
+    const delay = Number(process.env.STILL_ALIVE_DESKTOP_SMOKE_DELAY ?? 6000);
+    setTimeout(() => {
+      void (async () => {
+        try {
+          const text = String(await window.webContents.executeJavaScript('document.body.innerText'));
+          const image = await window.webContents.capturePage();
+          fs.writeFileSync(`${smokePath}.png`, image.toPNG());
+          fs.writeFileSync(`${smokePath}.txt`, text);
+          console.log(`[desktop:smoke] 已保存 ${smokePath}.png / ${smokePath}.txt`);
+        } catch (error) {
+          console.error('[desktop:smoke] 失败', error);
+        } finally {
+          app.quit();
+        }
+      })();
+    }, delay);
+  });
+
+  const entry = path.join(directories.renderer, 'index.html');
+  if (devServerUrl) {
+    void window.loadURL(devServerUrl);
+  } else if (fs.existsSync(entry)) {
+    void window.loadURL(`${APP_ORIGIN}/`);
+  } else {
+    void window.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(
+      '<body style="font-family: sans-serif; padding: 40px"><h1>仍在桌面端</h1><p>尚未找到渲染层构建产物。</p><p>请先运行 pnpm desktop:web，然后重新启动。</p></body>'
+    ));
+  }
+  return window;
+}
+
+async function start(): Promise<void> {
+  directories = getAppDirectories();
+  fs.mkdirSync(directories.data, { recursive: true });
+  fs.mkdirSync(directories.cache, { recursive: true });
+  database = new SqliteService(directories.data);
+  files = new FileService(directories.data, directories.cache);
+  const secureStore = new SecureStoreService(path.join(directories.userData, 'secure-store.json'));
+  const notifications = new NotificationService();
+
+  registerAppProtocol(directories.renderer);
+  registerDataProtocol(files);
+  registerBridgeHandlers({
+    paths: { document: 'stillalive-data://document/', cache: 'stillalive-data://cache/' },
+    database,
+    files,
+    secureStore,
+    notifications
+  });
+
+  const window = createMainWindow();
+  installApplicationMenu(window);
+  installApplicationTray(() => mainWindow);
+  installDesktopUpdater(window);
+}
+
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+if (!hasSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => focusMainWindow());
+  app.whenReady()
+    .then(start)
+    .catch((error: unknown) => {
+      console.error('[desktop] 启动失败', error);
+      dialog.showErrorBox('仍在桌面端启动失败', error instanceof Error ? error.message : String(error));
+      app.quit();
+    });
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0 && directories) {
+      const window = createMainWindow();
+      installApplicationMenu(window);
+    } else {
+      focusMainWindow();
+    }
+  });
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit();
+  });
+  app.on('before-quit', () => {
+    files?.closeAllHandles();
+    database?.close();
+  });
+}

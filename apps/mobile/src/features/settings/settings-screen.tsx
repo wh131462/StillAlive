@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import type { RelativePathString } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
@@ -14,6 +14,7 @@ import { TimePickerField } from '../people/date-time-picker';
 import { StyledName } from '../people/styled-name';
 import { NAME_STYLE_OPTIONS, THEME_OPTIONS, applyColorTheme, createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { ToolPageHeader } from '../../shared/components/tool-page-header';
+import { isDesktopShell, requireDesktopBridge } from '../../infrastructure/platform/desktop/desktop-bridge';
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -123,10 +124,21 @@ export default function SettingsScreen() {
       {preferences.birthdayNotificationError ? <><Pressable disabled={Boolean(retryingNotification)} onPress={() => void retryNotification('birthday')} style={[styles.inlineButton, retryingNotification && styles.disabled]}><Text style={styles.inlineButtonText}>{retryingNotification === 'birthday' ? '重试中…' : '重试通知调度'}</Text></Pressable><Text style={styles.error}>{preferences.birthdayNotificationError}</Text></> : null}
       {preferences.memoryNotificationError ? <><Pressable disabled={Boolean(retryingNotification)} onPress={() => void retryNotification('memory')} style={[styles.inlineButton, retryingNotification && styles.disabled]}><Text style={styles.inlineButtonText}>{retryingNotification === 'memory' ? '重试中…' : '重试回忆通知'}</Text></Pressable><Text style={styles.error}>{preferences.memoryNotificationError}</Text></> : null}
 
-      <Text style={styles.eyebrow}>PERMISSIONS</Text>
-      <View style={styles.group}>
-        <Entry icon="lock.shield" androidIcon="shield" label="系统权限" onPress={() => router.push('/permissions' as RelativePathString)} />
-      </View>
+      {isDesktopShell() ? (
+        <>
+          <Text style={styles.eyebrow}>DESKTOP</Text>
+          <View style={styles.group}>
+            <DesktopLoginItemSetting />
+          </View>
+        </>
+      ) : (
+        <>
+          <Text style={styles.eyebrow}>PERMISSIONS</Text>
+          <View style={styles.group}>
+            <Entry icon="lock.shield" androidIcon="shield" label="系统权限" onPress={() => router.push('/permissions' as RelativePathString)} />
+          </View>
+        </>
+      )}
 
       <Text style={styles.eyebrow}>DATA</Text>
       <View style={styles.group}>
@@ -218,3 +230,18 @@ const styles = createThemedStyles(() => ({
   disabled: { opacity: 0.55 },
   pressed: { opacity: 0.7 },
 }));
+
+function DesktopLoginItemSetting() {
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  useEffect(() => {
+    let active = true;
+    void requireDesktopBridge().system.getLoginItemEnabled().then((value) => {
+      if (active) setEnabled(value);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+  if (enabled === null) return null;
+  return <SwitchRow checked={enabled} label="登录时启动" hint="登录系统后自动打开仍在" onPress={() => {
+    void requireDesktopBridge().system.setLoginItemEnabled(!enabled).then(setEnabled).catch((cause: unknown) => feedback.alert('登录时启动设置失败', errorMessage(cause)));
+  }} />;
+}

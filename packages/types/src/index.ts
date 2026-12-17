@@ -364,3 +364,202 @@ export interface Draft {
   bodyMarkdown: string;
   updatedAt: string;
 }
+
+export type DesktopSqlParam = string | number | boolean | null | Uint8Array;
+
+export interface DesktopSqlRunResult {
+  changes: number;
+  lastInsertRowId: number;
+}
+
+export interface DesktopSqlValueRow {
+  [column: string]: unknown;
+}
+
+export interface DesktopSqliteBridge {
+  open(databaseName: string): Promise<{ path: string; sqliteVersion: string }>;
+  close(): Promise<void>;
+  run(sql: string, params: DesktopSqlParam[]): Promise<DesktopSqlRunResult>;
+  get(sql: string, params: DesktopSqlParam[]): Promise<DesktopSqlValueRow | null>;
+  all(sql: string, params: DesktopSqlParam[]): Promise<DesktopSqlValueRow[]>;
+  exec(sql: string): Promise<void>;
+}
+
+export interface DesktopPaths {
+  document: string;
+  cache: string;
+}
+
+export interface DesktopFileStat {
+  exists: boolean;
+  isDirectory: boolean;
+  size: number;
+  modificationTime: number;
+  creationTime: number;
+}
+
+export interface DesktopDirectoryEntry {
+  uri: string;
+  name: string;
+  isDirectory: boolean;
+}
+
+export interface DesktopFileHandleInfo {
+  id: number;
+  size: number;
+}
+
+export interface DesktopFsBridge {
+  stat(uri: string): DesktopFileStat;
+  list(uri: string): DesktopDirectoryEntry[];
+  mkdir(uri: string, options?: { intermediates?: boolean; idempotent?: boolean }): void;
+  remove(uri: string, options?: { recursive?: boolean; idempotent?: boolean }): void;
+  copy(fromUri: string, toUri: string, options?: { overwrite?: boolean }): void;
+  move(fromUri: string, toUri: string, options?: { overwrite?: boolean }): void;
+  rename(uri: string, newName: string): string;
+  createFile(uri: string, options?: { intermediates?: boolean; overwrite?: boolean }): void;
+  write(uri: string, data: string | Uint8Array, options?: { append?: boolean; encoding?: 'utf8' | 'base64' }): void;
+  readText(uri: string): Promise<string>;
+  readTextSync(uri: string): string;
+  readBase64(uri: string): Promise<string>;
+  readBase64Sync(uri: string): string;
+  readBytes(uri: string): Promise<Uint8Array>;
+  readBytesSync(uri: string): Uint8Array;
+  md5(uri: string): string;
+  openHandle(uri: string, mode: 'r' | 'rw' | 'w' | 'wa' | 'wt'): DesktopFileHandleInfo;
+  handleRead(handleId: number, length: number): { bytes: Uint8Array; offset: number };
+  handleWrite(handleId: number, bytes: Uint8Array): { offset: number };
+  handleSeek(handleId: number, offset: number): void;
+  handleClose(handleId: number): void;
+}
+
+export interface DesktopAppInfo {
+  version: string;
+  electronVersion: string;
+  chromeVersion: string;
+  nodeVersion: string;
+  platform: 'darwin' | 'win32' | 'linux' | string;
+}
+
+export interface DesktopDialogFileFilter {
+  name: string;
+  extensions: string[];
+}
+
+export interface DesktopPickFilesOptions {
+  title?: string;
+  filters?: DesktopDialogFileFilter[];
+  multiple?: boolean;
+}
+
+export interface DesktopPickedFile {
+  name: string;
+  uri: string;
+  size: number;
+}
+
+export interface DesktopPickFilesResult {
+  canceled: boolean;
+  files: DesktopPickedFile[];
+}
+
+export interface DesktopSaveFileOptions {
+  title?: string;
+  defaultName?: string;
+  filters?: DesktopDialogFileFilter[];
+  sourceUri: string;
+}
+
+export interface DesktopSaveFileResult {
+  canceled: boolean;
+  filePath?: string;
+}
+
+export interface DesktopDialogBridge {
+  pickFiles(options?: DesktopPickFilesOptions): Promise<DesktopPickFilesResult>;
+  saveFile(options: DesktopSaveFileOptions): Promise<DesktopSaveFileResult>;
+}
+
+export interface DesktopSecureStoreBridge {
+  get(key: string): Promise<string | null>;
+  set(key: string, value: string): Promise<void>;
+  delete(key: string): Promise<void>;
+  isAvailable(): Promise<boolean>;
+  canUseBiometricAuthentication(): boolean;
+}
+
+export type DesktopNotificationPermission = 'granted' | 'denied' | 'undetermined';
+
+export interface DesktopNotificationInput {
+  title: string;
+  body: string;
+  data?: Record<string, unknown>;
+  triggerAt: number;
+}
+
+export interface DesktopScheduledNotification {
+  identifier: string;
+  title: string;
+  body: string;
+  data?: Record<string, unknown>;
+  triggerAt: number;
+}
+
+export interface DesktopNotificationBridge {
+  getPermission(): Promise<DesktopNotificationPermission>;
+  requestPermission(): Promise<DesktopNotificationPermission>;
+  schedule(input: DesktopNotificationInput): Promise<string>;
+  cancel(identifier: string): Promise<void>;
+  list(): Promise<DesktopScheduledNotification[]>;
+  getLastResponse(): { data: Record<string, unknown> } | null;
+  onResponse(listener: (data: Record<string, unknown>) => void): () => void;
+}
+
+/**
+ * preload 通过 contextBridge 暴露到 window.stillAliveDesktop 的唯一接口。
+ * 主进程侧必须对每个方法再次校验来源与参数。
+ */
+export interface DesktopMusicUnlockResult {
+  extension: string;
+  mimeType: string;
+  sizeBytes: number;
+  title: string | null;
+  artist: string | null;
+  album: string | null;
+  coverMimeType: string | null;
+  coverPath: string | null;
+}
+
+export interface DesktopMusicBridge {
+  unlock(inputUri: string, outputUri: string): Promise<DesktopMusicUnlockResult>;
+}
+
+export interface DesktopClipboardBridge {
+  writeText(text: string): Promise<void>;
+  readText(): Promise<string>;
+}
+
+export interface DesktopSystemBridge {
+  getLoginItemEnabled(): Promise<boolean>;
+  setLoginItemEnabled(enabled: boolean): Promise<boolean>;
+}
+
+export interface DesktopFontBridge {
+  list(): Promise<string[]>;
+}
+
+export interface DesktopBridge {
+  apiVersion: 1;
+  paths: DesktopPaths;
+  app: DesktopAppInfo;
+  db: DesktopSqliteBridge;
+  fs: DesktopFsBridge;
+  dialog: DesktopDialogBridge;
+  secure: DesktopSecureStoreBridge;
+  notifications: DesktopNotificationBridge;
+  music: DesktopMusicBridge;
+  clipboard: DesktopClipboardBridge;
+  system: DesktopSystemBridge;
+  fonts: DesktopFontBridge;
+  onMenuAction(listener: (action: string) => void): () => void;
+}

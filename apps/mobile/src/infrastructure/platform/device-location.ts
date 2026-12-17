@@ -2,6 +2,7 @@ import { requireOptionalNativeModule } from 'expo';
 import * as Location from 'expo-location';
 import { Platform } from 'react-native';
 import { writePersistentError, writePersistentLog } from './persistent-log';
+import { isDesktopShell } from './desktop/desktop-bridge';
 
 export interface ResolvedDeviceLocation {
   address: string;
@@ -24,10 +25,11 @@ let resolvedLocationCache: { timestamp: number; value: ResolvedDeviceLocation } 
 let nextRequestId = 0;
 
 export function warmDeviceLocation(detail: DeviceLocationDetail = 'city'): void {
-  if (Platform.OS !== 'web') void resolveDeviceLocation(detail).catch(() => undefined);
+  if (Platform.OS !== 'web' && !isDesktopShell()) void resolveDeviceLocation(detail).catch(() => undefined);
 }
 
 export async function resolveDeviceLocation(detail: DeviceLocationDetail = 'address'): Promise<ResolvedDeviceLocation> {
+  if (isDesktopShell()) throw new Error('桌面端暂不能自动定位，请手动填写城市或地点');
   if (Platform.OS === 'web') throw new Error('网页端暂不支持记录实际地址');
   const existing = resolveLocationTasks.get(detail);
   if (existing) return existing;

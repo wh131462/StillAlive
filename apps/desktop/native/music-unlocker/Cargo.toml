@@ -1,0 +1,22 @@
+[package]
+name = "stillalive-desktop-music-unlocker"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "stillalive_desktop_music_unlocker"
+crate-type = ["cdylib"]
+
+[dependencies]
+napi = { version = "2", default-features = false, features = ["napi4"] }
+napi-derive = "2"
+serde_json = "1"
+stillalive_music_unlocker_core = { path = "../../../mobile/modules/stillalive-music-unlocker/native" }
+
+[build-dependencies]
+napi-build = "2"
+
+[profile.release]
+lto = true
+strip = "symbols"

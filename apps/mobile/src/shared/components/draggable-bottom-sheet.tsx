@@ -1,10 +1,11 @@
-import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Animated, Dimensions, Easing, Modal, PanResponder, Pressable, View } from 'react-native';
 import type { ComponentProps, ReactNode } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
-import { colors, radius } from '@still-alive/tokens';
+import { colors, radius, spacing } from '@still-alive/tokens';
 import { AppKeyboardAvoidingView } from './app-keyboard-avoiding-view';
 import { createThemedStyles, floatingShadow } from '../theme/app-theme';
+import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
 
 const DISMISS_THRESHOLD = 110;
 const DISMISS_VELOCITY = 0.85;
@@ -26,7 +27,12 @@ interface DraggableBottomSheetProps {
 }
 
 /** Bottom-sheet shell with a consistent grabber and pull-down-to-dismiss gesture. */
-export function DraggableBottomSheet({ accessibilityLabel, accessibilityRole, backdropStyle, children, dismissDisabled = false, handleStyle, keyboardAvoiding = false, onClose, onRequestClose, open, sheetStyle, statusBarTranslucent = false }: DraggableBottomSheetProps) {
+export function DraggableBottomSheet(props: DraggableBottomSheetProps) {
+  if (isDesktopShell()) return <DesktopDialog {...props} />;
+  return <MobileBottomSheet {...props} />;
+}
+
+function MobileBottomSheet({ accessibilityLabel, accessibilityRole, backdropStyle, children, dismissDisabled = false, handleStyle, keyboardAvoiding = false, onClose, onRequestClose, open, sheetStyle, statusBarTranslucent = false }: DraggableBottomSheetProps) {
   const entryOffset = useRef(Math.max(Dimensions.get('screen').height, 640)).current;
   const translateY = useRef(new Animated.Value(entryOffset)).current;
   const dismissing = useRef(false);
@@ -90,6 +96,31 @@ export function DraggableBottomSheet({ accessibilityLabel, accessibilityRole, ba
   return <Modal animationType="none" onRequestClose={onRequestClose ?? dismiss} statusBarTranslucent={statusBarTranslucent} transparent visible={open}>{keyboardAvoiding ? <AppKeyboardAvoidingView style={styles.flex}>{body}</AppKeyboardAvoidingView> : body}</Modal>;
 }
 
+function DesktopDialog({ accessibilityLabel, accessibilityRole, backdropStyle, children, dismissDisabled = false, onClose, onRequestClose, open, sheetStyle }: DraggableBottomSheetProps) {
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      if (dismissDisabled) return;
+      (onRequestClose ?? onClose)();
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [dismissDisabled, onClose, onRequestClose, open]);
+
+  return (
+    <Modal animationType="fade" onRequestClose={dismissDisabled ? () => undefined : (onRequestClose ?? onClose)} transparent visible={open}>
+      <View style={[styles.dialogBackdrop, backdropStyle]}>
+        <Pressable accessible={false} onPress={dismissDisabled ? undefined : onClose} style={styles.dialogDismiss} />
+        <View accessibilityLabel={accessibilityLabel} accessibilityRole={accessibilityRole} accessibilityViewIsModal style={[sheetStyle, styles.dialogSheet]}>
+          {children}
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
 const styles = createThemedStyles(() => ({
   flex: { flex: 1 },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.backdrop },
@@ -103,6 +134,23 @@ const styles = createThemedStyles(() => ({
     backgroundColor: colors.sheet,
     ...floatingShadow(),
     elevation: 6,
+  },
+  dialogBackdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg, backgroundColor: colors.backdrop },
+  dialogDismiss: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
+  dialogSheet: {
+    width: '100%',
+    maxWidth: 620,
+    maxHeight: '88%',
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.lg,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    borderBottomLeftRadius: radius.lg,
+    borderBottomRightRadius: radius.lg,
+    backgroundColor: colors.sheet,
+    ...floatingShadow()
   },
   sheetTopAligned: { paddingTop: 0 },
   grabber: { width: 64, height: 20, alignSelf: 'center', alignItems: 'center', justifyContent: 'center' },

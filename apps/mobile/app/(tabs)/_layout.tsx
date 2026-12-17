@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Tabs, usePathname, useRouter } from 'expo-router';
+import { Slot, Tabs, usePathname, useRouter } from 'expo-router';
 import type { RelativePathString } from 'expo-router';
 import { MaterialSymbols_400Regular } from '@expo-google-fonts/material-symbols/400Regular';
 import { useFonts } from 'expo-font';
@@ -11,6 +11,7 @@ import { useAppState } from '../../src/application/state/app-state';
 import { useAi } from '../../src/application/ai/ai-provider';
 import { applyColorTheme, createThemedStyles } from '../../src/shared/theme/app-theme';
 import { haptic } from '../../src/shared/haptics';
+import { isDesktopShell } from '../../src/infrastructure/platform/desktop/desktop-bridge';
 
 const BAR_HEIGHT = 62;
 const TAB_ROW_TOP = 6;
@@ -66,6 +67,10 @@ const TAB_ITEMS = [
 ] as const;
 
 export default function TabsLayout() {
+  return isDesktopShell() ? <Slot /> : <MobileTabsLayout />;
+}
+
+function MobileTabsLayout() {
   const [fontsLoaded] = useFonts({ MaterialSymbols_400Regular });
   const { preferences } = useAppState();
   applyColorTheme(preferences.appearanceTheme);

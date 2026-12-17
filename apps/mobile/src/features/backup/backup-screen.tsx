@@ -19,6 +19,9 @@ import { BackupExportDialog } from './backup-export-dialog';
 import { beginExportSession, endExportSession } from './native-backup-archive';
 import { deleteBackupFile, listBackupFiles } from './backup-files';
 import type { BackupFileInfo } from './backup-files';
+import { isDesktopShell, requireDesktopBridge } from '../../infrastructure/platform/desktop/desktop-bridge';
+
+const BACKUP_FILE_FILTERS = [{ name: '仍在备份', extensions: ['zip'] }];
 
 export default function BackupScreen() {
   const router = useRouter();
@@ -64,6 +67,21 @@ export default function BackupScreen() {
       setBackupFiles(listBackupFiles());
       const vaultNote = archive.includesVault ? '' : '，密码本无法读取，本次未包含密码本';
       feedback.notice(`备份已生成（${formatBytes(archive.size)}，${snapshot.posts.length} 条记录）：${archiveFileName(archive.uri)}${vaultNote}`);
+      if (isDesktopShell()) {
+        const result = await requireDesktopBridge().dialog.saveFile({
+          title: '保存仍在备份',
+          defaultName: archiveFileName(archive.uri),
+          filters: BACKUP_FILE_FILTERS,
+          sourceUri: archive.uri
+        });
+        if (result.canceled) {
+          feedback.notice('已取消保存，备份仍保留在应用内');
+          return;
+        }
+        feedback.notice(`备份已保存：${result.filePath ?? archiveFileName(archive.uri)}`);
+        await recordBackupExport().catch(() => undefined);
+        return;
+      }
       if (!await Sharing.isAvailableAsync()) { feedback.alert('备份已经生成', `文件大小 ${formatBytes(archive.size)}，但当前设备不支持系统分享。文件仍保存在应用私有目录${vaultNote}。`); return; }
       try {
         await Sharing.shareAsync(archive.uri, { dialogTitle: '导出“仍在”备份', mimeType: 'application/zip', UTI: 'public.zip-archive' });
@@ -87,6 +105,18 @@ export default function BackupScreen() {
   const cancelExport = () => { exportControllerRef.current?.abort(); };
 
   const shareBackupFile = async (uri: string) => {
+    if (isDesktopShell()) {
+      try {
+        const result = await requireDesktopBridge().dialog.saveFile({
+          title: '保存仍在备份',
+          defaultName: archiveFileName(uri),
+          filters: BACKUP_FILE_FILTERS,
+          sourceUri: uri
+        });
+        if (!result.canceled) feedback.notice(`备份已保存：${result.filePath ?? archiveFileName(uri)}`);
+      } catch (cause: unknown) { feedback.alert('保存失败', errorMessage(cause)); }
+      return;
+    }
     try {
       if (!await Sharing.isAvailableAsync()) { feedback.alert('无法分享备份', '当前设备不支持系统分享。备份仍保留在应用内。'); return; }
       await Sharing.shareAsync(uri, { dialogTitle: '导出“仍在”备份', mimeType: 'application/zip', UTI: 'public.zip-archive' });
@@ -105,12 +135,25 @@ export default function BackupScreen() {
   const chooseBackup = async () => {
     try {
       setBusy('restore');
-      const result = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: false, type: ['application/zip', 'application/x-zip-compressed'] });
-      if (result.canceled) return;
+      let pickedUri: string | null = null;
+      if (isDesktopShell()) {
+        const result = await requireDesktopBridge().dialog.pickFiles({
+          title: '选择仍在备份',
+          filters: BACKUP_FILE_FILTERS,
+          multiple: false
+        });
+        if (result.canceled || result.files.length === 0) return;
+        pickedUri = result.files[0].uri;
+      } else {
+        const result = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: false, type: ['application/zip', 'application/x-zip-compressed'] });
+        if (result.canceled) return;
+        pickedUri = result.assets[0].uri;
+      }
       setBackupMasterPassword('');
       setCurrentMasterPassword('');
       setVaultRestoreExpanded(false);
-      const parsed = await parseBackupArchive(result.assets[0].uri);
+      if (!pickedUri) return;
+      const parsed = await parseBackupArchive(pickedUri);
       if (!mountedRef.current) { releaseParsedBackup(parsed); return; }
       replaceSelectedBackup(parsed);
       setImportSheetVisible(true);
@@ -202,7 +245,7 @@ export default function BackupScreen() {
         <Text style={styles.backupListTitle}>已保留的备份</Text>
         {backupFiles.map((file) => <View key={file.uri} style={styles.backupRow}>
           <View style={styles.backupCopy}><Text style={styles.backupName}>{backupFileName(file)}</Text><Text style={styles.backupMeta}>{formatBytes(file.size)}</Text></View>
-          <Pressable accessibilityRole="button" disabled={disabled} onPress={() => void shareBackupFile(file.uri)} style={({ pressed }) => [styles.backupAction, pressed && styles.pressed]}><Text style={styles.backupActionText}>分享</Text></Pressable>
+          <Pressable accessibilityRole="button" disabled={disabled} onPress={() => void shareBackupFile(file.uri)} style={({ pressed }) => [styles.backupAction, pressed && styles.pressed]}><Text style={styles.backupActionText}>{isDesktopShell() ? '保存…' : '分享'}</Text></Pressable>
           <Pressable accessibilityRole="button" disabled={disabled} onPress={() => confirmDeleteBackup(file)} style={({ pressed }) => [styles.backupAction, pressed && styles.pressed]}><Text style={[styles.backupActionText, styles.backupDeleteText]}>删除</Text></Pressable>
         </View>)}
       </View> : null}

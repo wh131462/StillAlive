@@ -1,6 +1,6 @@
 # 仍在 / Still Alive
 
-本地优先的个人生命记录应用，仅支持 iOS 和 Android。
+本地优先的个人生命记录应用。当前发布 iOS 和 Android，并提供 macOS / Windows / Linux 桌面端（Electron）。
 
 核心闭环：每日打卡、Markdown 日记、图片与人物关联、时间回看、完整导出。
 
@@ -9,6 +9,7 @@
 ```text
 apps/
   mobile/       Expo React Native 主应用
+  desktop/      Electron 桌面端
   portal/       静态产品门户与下载页
 
 packages/
@@ -21,13 +22,13 @@ openspec/       产品变更规格
 
 移动端内部按业务功能组织在 `apps/mobile/src/features/`，共享 UI 与基础能力位于 `apps/mobile/src/shared/`，数据库、文件、通知和平台适配位于 `apps/mobile/src/infrastructure/`。`apps/mobile/app/` 仅保留 Expo Router 路由入口。
 
-MVP 不包含服务端、Web 客户端、微信小程序和 Docker 部署。门户仅用于产品介绍与应用下载，产品功能与验收以 iOS/Android 为准。
+MVP 不包含服务端、Web 客户端、微信小程序和 Docker 部署。门户仅用于产品介绍与应用下载，产品功能以 iOS/Android 为基线；桌面端按同一功能范围实现，不做同步，导入导出沿用同一备份格式。
 
 ## 开发
 
 环境要求：
 
-- Node.js 20+
+- Node.js 22.13+（桌面端构建与 CI 使用 Node 24）
 - pnpm 9+
 
 安装依赖并锁定版本后：
@@ -39,7 +40,53 @@ pnpm dev
 
 当前依赖已按 Expo 57 的兼容结果锁定，并由 `pnpm-lock.yaml` 固化。
 
+### 桌面端（Electron）
+
+```bash
+pnpm install
+pnpm desktop:web    # 导出 Expo Web 渲染层到 apps/mobile/dist/web
+pnpm desktop:build  # 编译 Electron 主进程与 preload
+pnpm desktop:start  # 启动桌面端
+```
+
+`pnpm desktop:dev` 会依次完成 web 导出、主进程编译和启动。桌面端使用 Electron + Expo Web，共享移动端业务状态与数据库，不提供同步；方案见 [桌面端设计与实施计划](docs/DESKTOP_PLAN.md)。
+
+桌面端冒烟测试（先执行一次 `pnpm desktop:web` 与 `pnpm desktop:build`）：
+
+```bash
+pnpm desktop:test:e2e          # 侧栏、菜单新建/搜索、人物并排列表、关系树缩放
+pnpm desktop:test:e2e:backup   # 导出备份、校验 manifest/data、导入并恢复
+pnpm desktop:test:e2e:media    # 本地图片选择、媒体协议加载、保存到记录
+pnpm desktop:test:e2e:routes   # 25 个桌面路由、安全存储、密码本创建/锁定/解锁
+pnpm desktop:test:e2e:vault-backup  # 含 vault.enc 的备份导出与恢复
+pnpm desktop:test:e2e:reader   # EPUB/TXT 导入、epub.js 阅读、翻页进度、选区摘抄
+pnpm desktop:test:e2e:music    # 音乐导入、播放/暂停、队列与跨页面迷你播放器
+pnpm desktop:test:e2e:ai       # AI 设置、会话侧栏、模拟请求与回复
+pnpm desktop:test:e2e:ledger   # 桌面账本表格、键盘输入、筛选与编辑
+pnpm desktop:test:e2e:ci       # CI 冒烟子集：壳、媒体协议、EPUB/TXT/PDF 阅读
+```
+
+桌面端打包（产物输出到根目录 `output/desktop/`，当前为未签名本地构建）：
+
+```bash
+pnpm desktop:package:current    # 构建当前平台原生解锁模块并打出当前架构安装包
+pnpm --filter @still-alive/desktop package:mac    # 当前架构 dmg + zip
+pnpm --filter @still-alive/desktop package:win    # NSIS（x64）
+pnpm --filter @still-alive/desktop package:linux  # AppImage + deb（当前主机架构）
+```
+
+音乐解锁使用桌面端 Rust N-API 绑定，打包前需先在当前平台构建（`desktop:package:current` 会自动执行）：
+
+```bash
+pnpm --filter @still-alive/desktop native:build
+```
+
 ## 文档
 
 - [V3 PRD](docs/PRD_V3.md)
 - [V3 交互设计稿](docs/design/v3.html)
+
+桌面更新源通过 `STILL_ALIVE_DESKTOP_UPDATE_URL` 指向包含 `latest-mac.yml` / `latest.yml` / `latest-linux.yml` 与安装包的静态目录；打包后可在「帮助 → 检查更新…」触发。未签名的 macOS/Windows 包只能本地验证，发布自动更新前需要 Developer ID 公证和 Authenticode 签名。
+
+
+三端构建与 smoke 矩阵见 `.github/workflows/desktop-ci.yml`；三端冒烟记录见 [桌面端冒烟清单](docs/DESKTOP_SMOKE.md)。

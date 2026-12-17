@@ -1,0 +1,49 @@
+{
+  "name": "@still-alive/desktop",
+  "productName": "仍在",
+  "version": "1.1.29",
+  "private": true,
+  "author": "eternalheart",
+  "description": "「仍在」 macOS / Windows / Linux 桌面端（Electron）",
+  "homepage": "https://github.com/wh131462/StillAlive",
+  "desktopName": "still-alive.desktop",
+  "main": "dist/main/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json && pnpm run build:preload",
+    "build:preload": "esbuild src/preload/preload.ts --bundle --platform=node --format=cjs --external:electron --outfile=dist/preload/preload.js --sourcemap",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "electron .",
+    "dev": "pnpm run build && electron .",
+    "test": "vitest run",
+    "test:e2e": "node scripts/e2e-smoke.mjs",
+    "test:e2e:backup": "node scripts/e2e-backup.mjs",
+    "test:e2e:media": "node scripts/e2e-media.mjs",
+    "test:e2e:routes": "node scripts/e2e-routes.mjs",
+    "test:e2e:vault-backup": "node scripts/e2e-vault-backup.mjs",
+    "test:e2e:reader": "node scripts/e2e-reader.mjs",
+    "test:e2e:music": "node scripts/e2e-music.mjs",
+    "test:e2e:ai": "node scripts/e2e-ai.mjs",
+    "test:e2e:ledger": "node scripts/e2e-ledger.mjs",
+    "test:e2e:ci": "node scripts/e2e-smoke.mjs && node scripts/e2e-media.mjs && node scripts/e2e-reader.mjs",
+    "package:dir": "electron-builder --dir --config electron-builder.yml",
+    "package:mac": "electron-builder --mac --config electron-builder.yml",
+    "package:win": "electron-builder --win --config electron-builder.yml",
+    "package:linux": "electron-builder --linux --config electron-builder.yml",
+    "package:current": "node scripts/package-current.mjs",
+    "native:build": "node scripts/build-native.mjs"
+  },
+  "devDependencies": {
+    "@still-alive/types": "workspace:*",
+    "@types/node": "^26.1.1",
+    "electron": "45.8.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.3",
+    "playwright-core": "^1.66.0",
+    "typescript": "~6.0.3",
+    "vitest": "^4.0.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  }
+}

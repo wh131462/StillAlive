@@ -4,7 +4,7 @@ import { AppKeyboardAvoidingView } from '../../shared/components/app-keyboard-av
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LayoutAnimation, Pressable, ScrollView, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
+import { LayoutAnimation, Pressable, ScrollView, SectionList, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 import { feedback } from '../../shared/feedback';
 import { toDayKey } from '../../shared/core/day-key';
@@ -35,6 +35,8 @@ import { readingSourceTitle, withoutReadingSourceQuote } from '../../application
 import { MediaThumbnail } from '../../shared/components/media-thumbnail';
 import { consumeNewPost } from '../../shared/new-post-signal';
 import { haptic } from '../../shared/haptics';
+import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
+import { CalendarView, shiftMonth } from '../timeline/timeline-screen';
 
 type TimelineItem =
   | { kind: 'check-in'; checkIn: CheckIn }
@@ -56,6 +58,8 @@ const POST_PREVIEW_MAX_HEIGHT = 124;
 
 export default function SpaceScreen() {
   const router = useRouter();
+  const { width: windowWidth } = useWindowDimensions();
+  const showDesktopCalendar = isDesktopShell() && windowWidth >= 1180;
   const { checkInToday, checkIns, dismissBackupReminder, error, homeMemory, media, people, posts, preferences, readingNoteSources, ready, refreshHomeMemory, shouldShowBackupReminder, today, todayCheckIn, updateCheckInCity, updatePreferences } = useAppState();
   const [commentTarget, setCommentTarget] = useState<{ postId: string; commentId?: string } | null>(null);
   const commentPost = posts.find((post) => post.id === commentTarget?.postId);
@@ -123,6 +127,7 @@ export default function SpaceScreen() {
   }, [preferences.birthDate, preferences.birthDateCalendar, preferences.birthDateIsLeapMonth, preferences.nickname, preferences.profileName]);
 
   const resolveCheckInCity = useCallback(async (checkInId: string, requestPermission = true) => {
+    if (isDesktopShell()) return;
     if (checkInLocationTasksRef.current.has(checkInId)) return;
     checkInLocationTasksRef.current.add(checkInId);
     try {
@@ -347,12 +352,13 @@ export default function SpaceScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={styles.safeArea}>
+      <View style={[styles.feed, showDesktopCalendar && styles.desktopRow]}>
       <AppKeyboardAvoidingView style={styles.feed}>
       <SectionList<TimelineItem, TimelineSection>
         ref={listRef}
         keyboardShouldPersistTaps="handled"
         style={styles.feed}
-        contentContainerStyle={styles.container}
+        contentContainerStyle={[styles.container, showDesktopCalendar && styles.desktopFeedContainer]}
         keyExtractor={(item) => item.kind === 'post' ? item.post.id : item.checkIn.id}
         ListEmptyComponent={<Text style={styles.empty}>还没有记录。今天，可以从一个小小的坐标开始。</Text>}
         ListHeaderComponent={listHeader}
@@ -383,6 +389,8 @@ export default function SpaceScreen() {
       />
       {commentPost && commentTarget ? <PostCommentComposer key={`${commentPost.id}:${commentTarget.commentId ?? 'new'}`} post={commentPost} comment={commentPost.comments.find((comment) => comment.id === commentTarget.commentId)} onClose={() => setCommentTarget(null)} /> : null}
       </AppKeyboardAvoidingView>
+      {showDesktopCalendar ? <DesktopCalendarPanel /> : null}
+      </View>
 
       <DraggableBottomSheet accessibilityLabel="首次设置" backdropStyle={styles.onboardingBackdrop} dismissDisabled keyboardAvoiding onClose={() => undefined} open={ready && !preferences.onboardingCompleted} sheetStyle={styles.onboardingSheet}>
             <ScrollView contentContainerStyle={styles.onboardingContent} keyboardShouldPersistTaps="handled" nestedScrollEnabled showsVerticalScrollIndicator={false} style={styles.onboardingScroll}>
@@ -401,6 +409,63 @@ export default function SpaceScreen() {
             </ScrollView>
       </DraggableBottomSheet>
     </SafeAreaView>
+  );
+}
+
+function DesktopCalendarPanel() {
+  const router = useRouter();
+  const { checkIns, ledgerTransactions, people, posts, preferences, readingNoteSources, today, todayCheckIn } = useAppState();
+  const [activeMonth, setActiveMonth] = useState(today.slice(0, 7));
+  const [selectedDay, setSelectedDay] = useState<DayKey>(today);
+  const checkInDays = useMemo(() => new Set(checkIns.map((item) => item.dayKey)), [checkIns]);
+  const selfBirthday = useMemo(
+    () => birthdayFromDateString(preferences.birthDate, preferences.birthDateCalendar, preferences.birthDateIsLeapMonth),
+    [preferences.birthDate, preferences.birthDateCalendar, preferences.birthDateIsLeapMonth]
+  );
+  const selectedCheckIn = checkIns.find((item) => item.dayKey === selectedDay);
+  const selectedPosts = posts
+    .filter((post) => post.dayKey === selectedDay)
+    .sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt) || right.id.localeCompare(left.id));
+
+  const selectDay = (dayKey: DayKey) => {
+    setActiveMonth(dayKey.slice(0, 7));
+    setSelectedDay(dayKey);
+  };
+  const changeMonth = (offset: number) => {
+    const next = shiftMonth(activeMonth, offset);
+    setActiveMonth(next);
+    setSelectedDay(`${next}-01` as DayKey);
+  };
+  const openEditorForDay = (dayKey: DayKey) => {
+    if (dayKey === today && !todayCheckIn) {
+      router.push('/');
+      return;
+    }
+    router.push({ pathname: '/editor', params: { dayKey } });
+  };
+
+  return (
+    <View style={styles.desktopCalendarPane}>
+      <ScrollView contentContainerStyle={styles.desktopCalendarContent} showsVerticalScrollIndicator={false}>
+        <CalendarView
+          activeMonth={activeMonth}
+          checkInDays={checkInDays}
+          ledgerTransactions={ledgerTransactions}
+          onChangeMonth={changeMonth}
+          onOpenPost={(postId) => router.push(`/post/${postId}`)}
+          onSelectDay={selectDay}
+          onWrite={openEditorForDay}
+          people={people}
+          posts={posts}
+          readingNoteSources={readingNoteSources}
+          selectedCheckIn={selectedCheckIn}
+          selectedDay={selectedDay}
+          selectedPosts={selectedPosts}
+          selfBirthday={selfBirthday}
+          today={today}
+        />
+      </ScrollView>
+    </View>
   );
 }
 
@@ -757,6 +822,10 @@ function memoryLabel(memory: NonNullable<ReturnType<typeof useAppState>['homeMem
 const styles = createThemedStyles(() => ({
   safeArea: { flex: 1, backgroundColor: colors.paper },
   container: { padding: spacing.lg, paddingBottom: spacing.xxl + 96 },
+  desktopRow: { flexDirection: 'row', minHeight: 0 },
+  desktopFeedContainer: { width: '100%', maxWidth: 920, alignSelf: 'center' },
+  desktopCalendarPane: { width: 380, flexShrink: 0, minHeight: 0, borderLeftWidth: 1, borderLeftColor: colors.line, backgroundColor: colors.sheet },
+  desktopCalendarContent: { padding: spacing.md, paddingBottom: spacing.xxl },
   dateWrap: { alignItems: 'flex-end' },
   date: { color: colors.inkSoft, fontFamily: typography.mono, fontSize: 13, lineHeight: 18, textAlign: 'right', ...TABULAR_NUMS },
   weekday: { color: colors.inkFaint, fontSize: 12, lineHeight: 16, textAlign: 'right' },

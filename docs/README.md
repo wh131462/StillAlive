@@ -8,6 +8,7 @@
 - [移动端交互设计稿](design/v3.html)
 - [V4 交互示例（待评审，不属于当前实现基线）](design/v4.html)
 - [V4 改造计划与勾选清单](V4_CHANGE_PLAN.md)
+- [桌面端设计与实施计划（已实施）](DESKTOP_PLAN.md)
 - [AI 能力接入设计方案（待评审，未进入实现）](AI_INTEGRATION_PLAN.md)
 - [本地知识库与记忆系统设计方案（待评审，未进入实现）](AI_KNOWLEDGE_MEMORY_PLAN.md)
 

@@ -1,0 +1,52 @@
+appId: com.eternalheart.stillalive
+productName: 仍在
+executableName: still-alive
+artifactName: "StillAlive-${version}-${os}-${arch}.${ext}"
+
+directories:
+  output: ../../output/desktop
+  buildResources: build
+
+files:
+  - dist/**/*
+  - package.json
+
+extraResources:
+  - from: ../mobile/dist/web
+    to: renderer
+  - from: native/music-unlocker/bin
+    to: native/music-unlocker
+    filter:
+      - stillalive_music_unlocker.node
+  - from: build/icon.png
+    to: app-icon.png
+
+mac:
+  category: public.app-category.productivity
+  icon: build/icon.png
+  identity: null
+  target:
+    - dmg
+    - zip
+
+win:
+  icon: build/icon.png
+  target:
+    - target: nsis
+      arch: [x64]
+
+linux:
+  icon: build/icon.png
+  category: Utility
+  maintainer: eternalheart
+  syncDesktopName: true
+  target:
+    - AppImage
+    - deb
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true

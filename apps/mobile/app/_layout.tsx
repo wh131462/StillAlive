@@ -23,6 +23,8 @@ import { installGlobalErrorLogging, writePersistentError, writePersistentLog } f
 import { MusicPlayerProvider } from '../src/features/music/music-player-state';
 import { FeedbackProvider } from '../src/application/feedback-provider';
 import { MediaLibraryPickerProvider } from '../src/application/components/media-library-picker';
+import { DesktopShell } from '../src/application/components/desktop-shell';
+import { isDesktopShell } from '../src/infrastructure/platform/desktop/desktop-bridge';
 
 export default function RootLayout() {
   const router = useRouter();
@@ -100,18 +102,21 @@ function ThemedNavigator() {
   const finishLaunch = useCallback(() => setLaunchScreenVisible(false), []);
   applyColorTheme(preferences.appearanceTheme);
   setHapticsEnabled(preferences.hapticsEnabled);
+  const navigator = (
+    <Stack screenOptions={{ contentStyle: { backgroundColor: colors.paper }, headerShown: false }}>
+      <Stack.Screen name="ai" options={{ animation: 'slide_from_bottom', animationDuration: 280, gestureEnabled: false }} />
+      <Stack.Screen
+        name="music-player"
+        options={{ animation: 'slide_from_bottom', animationDuration: 280, gestureDirection: 'vertical', gestureEnabled: true }}
+      />
+    </Stack>
+  );
   return (
     <>
       <StatusBar
         style={launchScreenVisible || preferences.appearanceTheme === 'midnight' ? 'light' : 'dark'}
       />
-      <Stack screenOptions={{ contentStyle: { backgroundColor: colors.paper }, headerShown: false }}>
-        <Stack.Screen name="ai" options={{ animation: 'slide_from_bottom', animationDuration: 280, gestureEnabled: false }} />
-        <Stack.Screen
-          name="music-player"
-          options={{ animation: 'slide_from_bottom', animationDuration: 280, gestureDirection: 'vertical', gestureEnabled: true }}
-        />
-      </Stack>
+      {isDesktopShell() ? <DesktopShell>{navigator}</DesktopShell> : navigator}
       {!launchScreenVisible ? <AutomaticUpdateChecker /> : null}
       {!launchScreenVisible ? <NotificationReminderPrompt /> : null}
       {launchScreenVisible ? <LaunchScreen onFinish={finishLaunch} ready={ready} /> : null}

@@ -52,11 +52,14 @@ import { withReadingSourceQuote, withoutReadingSourceQuote } from '../../applica
 import { ToolPageHeader, ToolPageHeaderTextAction } from '../../shared/components/tool-page-header';
 import { DatePickerField, TimePickerField } from '../people/date-time-picker';
 import type { DateParts } from '../people/date-time-picker';
+import { isDesktopShell, requireDesktopBridge } from '../../infrastructure/platform/desktop/desktop-bridge';
+import { DesktopEditorSidebar } from './desktop-editor-sidebar';
 
 export default function EditorScreen() {
   const router = useRouter();
   const navigation = useNavigation();
   const { height: windowHeight } = useWindowDimensions();
+  const desktop = isDesktopShell();
   const insets = useSafeAreaInsets();
   const aiPreviewPaddingBottom = Math.max(spacing.lg, insets.bottom + spacing.md);
   const aiPreviewSheetMaxHeight = Math.max(360, Math.round(windowHeight * 0.86));
@@ -139,6 +142,7 @@ export default function EditorScreen() {
   const readingSourceBook = sourceBook ?? (readingSource?.bookId ? books.find((book) => book.id === readingSource.bookId) ?? null : null);
   const headerSubtitle = draftStatus || (readingSource ? '写下这段阅读留给你的感受' : musicShare ? '写下这首歌留给你的感受' : postId ? '修改并完善这条记录' : isPastEntry ? '补写那天想留下的内容' : '写下此刻想留下的内容');
   const editorBusy = saving || saved || audioSaving || mediaSaving || relationsLoading;
+  const selectedPeople = useMemo(() => people.filter((person) => selectedPersonIds.includes(person.id)), [people, selectedPersonIds]);
 
   useEffect(() => () => { locationRequestRef.current += 1; }, []);
 
@@ -413,6 +417,17 @@ export default function EditorScreen() {
       feedback.alert('保存失败', cause instanceof Error ? cause.message : '请稍后重试。');
     }
   };
+  useEffect(() => {
+    if (!desktop) return;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+        event.preventDefault();
+        if (!editorBusy) void handleSave();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [desktop, editorBusy, handleSave]);
 
   const saveDraftAfterShareChange = (nextMusicShare: MusicShare | null, nextReadingSource: ReadingNoteSource | null) => {
     if (postId) return;
@@ -760,9 +775,55 @@ export default function EditorScreen() {
     setAiPreview(null);
   };
 
+  useEffect(() => {
+    if (!desktop) return;
+    const onDragOver = (event: DragEvent): void => {
+      if (Array.from(event.dataTransfer?.types ?? []).includes('Files')) event.preventDefault();
+    };
+    const onDrop = (event: DragEvent): void => {
+      const files = Array.from(event.dataTransfer?.files ?? []).filter((file) => file.type.startsWith('image/') || file.type.startsWith('video/'));
+      if (!files.length) return;
+      event.preventDefault();
+      if (editorBusy) return;
+      const remaining = remainingMediaSlots();
+      if (!remaining) return;
+      void (async () => {
+        try {
+          const bridge = requireDesktopBridge();
+          const assets: ImagePickerAsset[] = [];
+          for (const [index, file] of files.slice(0, remaining).entries()) {
+            const extension = file.name.split('.').pop()?.toLowerCase() || (file.type.startsWith('video/') ? 'mp4' : 'png');
+            const uri = `${bridge.paths.cache}dropped-${Date.now()}-${index}.${extension}`;
+            await bridge.fs.write(uri, new Uint8Array(await file.arrayBuffer()));
+            assets.push({
+              uri,
+              width: 0,
+              height: 0,
+              type: file.type.startsWith('video/') ? 'video' : 'image',
+              fileName: file.name,
+              fileSize: file.size,
+              mimeType: file.type || 'application/octet-stream'
+            });
+          }
+          await importPickedMedia(assets, remaining);
+        } catch (cause) {
+          feedback.alert('拖入媒体失败', cause instanceof Error ? cause.message : '请稍后重试。');
+        }
+      })();
+    };
+    window.addEventListener('dragover', onDragOver);
+    window.addEventListener('drop', onDrop);
+    return () => {
+      window.removeEventListener('dragover', onDragOver);
+      window.removeEventListener('drop', onDrop);
+    };
+  }, [desktop, editorBusy, media]);
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.flex}>
+        <View style={[styles.flex, desktop && styles.desktopWorkspace]}>
+          <View style={[styles.flex, desktop && styles.desktopMain]}>
         <ToolPageHeader
           backDisabled={editorBusy}
           onBack={() => router.back()}
@@ -775,6 +836,7 @@ export default function EditorScreen() {
         {initialized && musicShare ? <View style={styles.musicShare}><MusicShareCard onRemove={removeMusicShare} share={musicShare} variant="composer" /></View> : null}
 
         {initialized ? (
+          <View style={styles.editorArea}>
           <RichTextEditor
             audioSaving={audioSaving}
             command={command}
@@ -792,7 +854,8 @@ export default function EditorScreen() {
             recordingDurationMs={recorderState.isRecording ? recorderState.durationMillis : null}
             theme={editorTheme()}
           />
-        ) : <View style={styles.domEditor} />}
+          </View>
+        ) : <View style={styles.editorArea} />}
 
         <View collapsable={false} pointerEvents={editorBusy ? 'none' : 'auto'} style={[styles.meta, editorBusy && styles.disabledControl]}>
           <Pressable accessibilityLabel={locationName ? `地点：${locationName}` : '添加地点'} accessibilityRole="button" onPress={openLocationPicker} style={({ pressed }) => [styles.locationButton, pressed && styles.locationButtonPressed]}>
@@ -857,17 +920,45 @@ export default function EditorScreen() {
           </ScrollView>
         </View>
 
+          </View>
+          {desktop ? (
+            <DesktopEditorSidebar
+              bodyLength={markdownTextLength(body)}
+              disabled={editorBusy}
+              headerSubtitle={headerSubtitle}
+              locationName={locationName}
+              onOpenLocationPicker={openLocationPicker}
+              onOpenPersonPicker={openPersonPicker}
+              onSave={() => void handleSave()}
+              selectedPeople={selectedPeople}
+              targetDay={targetDay}
+            />
+          ) : null}
+        </View>
+
         <DraggableBottomSheet accessibilityLabel="选择媒体来源，向下拖动关闭" accessibilityRole="menu" onClose={() => setImageSourcePickerOpen(false)} open={imageSourcePickerOpen} sheetStyle={styles.imageSourceSheet}>
-              <ImageSourceOption label="拍摄照片" onPress={() => void handleTakeMedia('images')} />
-              <ImageSourceOption label="拍摄视频" onPress={() => void handleTakeMedia('videos')} />
-              <ImageSourceOption label="从手机相册选择" onPress={() => void handlePickImages()} />
+              {desktop ? (
+                <ImageSourceOption label="从电脑选择图片或视频" onPress={() => void handlePickImages()} />
+              ) : (
+                <>
+                  <ImageSourceOption label="拍摄照片" onPress={() => void handleTakeMedia('images')} />
+                  <ImageSourceOption label="拍摄视频" onPress={() => void handleTakeMedia('videos')} />
+                  <ImageSourceOption label="从手机相册选择" onPress={() => void handlePickImages()} />
+                </>
+              )}
               <Pressable accessibilityRole="button" onPress={() => setImageSourcePickerOpen(false)} style={({ pressed }) => [styles.imageSourceCancel, pressed && styles.imageSourceOptionPressed]}><Text style={styles.imageSourceCancelText}>取消</Text></Pressable>
         </DraggableBottomSheet>
 
         <DraggableBottomSheet accessibilityLabel="选择替换媒体来源，向下拖动关闭" accessibilityRole="menu" onClose={() => { setReplaceImageSourcePickerOpen(false); setReplaceImageId(null); }} open={replaceImageSourcePickerOpen} sheetStyle={styles.imageSourceSheet}>
-              <ImageSourceOption label="拍摄照片" onPress={() => void replaceImageFromSource('camera', 'images')} />
-              <ImageSourceOption label="拍摄视频" onPress={() => void replaceImageFromSource('camera', 'videos')} />
-              <ImageSourceOption label="从手机相册选择" onPress={() => void replaceImageFromSource('photos')} />
+              {desktop ? (
+                <ImageSourceOption label="从电脑选择新文件" onPress={() => void replaceImageFromSource('photos')} />
+              ) : (
+                <>
+                  <ImageSourceOption label="拍摄照片" onPress={() => void replaceImageFromSource('camera', 'images')} />
+                  <ImageSourceOption label="拍摄视频" onPress={() => void replaceImageFromSource('camera', 'videos')} />
+                  <ImageSourceOption label="从手机相册选择" onPress={() => void replaceImageFromSource('photos')} />
+                </>
+              )}
               <Pressable accessibilityRole="button" onPress={() => { setReplaceImageSourcePickerOpen(false); setReplaceImageId(null); }} style={({ pressed }) => [styles.imageSourceCancel, pressed && styles.imageSourceOptionPressed]}><Text style={styles.imageSourceCancelText}>取消</Text></Pressable>
         </DraggableBottomSheet>
 
@@ -897,10 +988,10 @@ export default function EditorScreen() {
 
         <DraggableBottomSheet keyboardAvoiding onClose={closeLocationPicker} open={locationPickerOpen} sheetStyle={styles.locationSheet}>
               <Text style={styles.locationSheetTitle}>所在位置</Text>
-              <Text style={styles.locationSheetHint}>默认只记录城市。</Text>
+              <Text style={styles.locationSheetHint}>{desktop ? '输入城市或地点名称。' : '默认只记录城市。'}</Text>
               <LocationOption androidIcon="location_off" icon="location.slash" label="不记录位置" onPress={() => { setLocationName(null); closeLocationPicker(); }} />
-              <LocationOption androidIcon="location_city" disabled={Boolean(locating)} icon="building.2.fill" label={locating === 'city' ? '正在获取当前城市…' : '使用当前城市'} onPress={() => void useCurrentLocation('city')} />
-              <LocationOption androidIcon="my_location" disabled={Boolean(locating)} icon="location.fill" label={locating === 'address' ? '正在获取详细地址…' : '使用详细地址'} onPress={() => void useCurrentLocation('address')} />
+              {!desktop ? <><LocationOption androidIcon="location_city" disabled={Boolean(locating)} icon="building.2.fill" label={locating === 'city' ? '正在获取当前城市…' : '使用当前城市'} onPress={() => void useCurrentLocation('city')} />
+              <LocationOption androidIcon="my_location" disabled={Boolean(locating)} icon="location.fill" label={locating === 'address' ? '正在获取详细地址…' : '使用详细地址'} onPress={() => void useCurrentLocation('address')} /></> : null}
               <View style={styles.customLocationBlock}>
                 <Text style={styles.customLocationLabel}>自定义位置</Text>
                 <View style={styles.customLocationRow}>
@@ -1111,11 +1202,14 @@ function formatClockTime(): string {
 const styles = createThemedStyles(() => ({
   flex: { flex: 1 },
   safeArea: { flex: 1, backgroundColor: colors.sheet },
+  desktopWorkspace: { flexDirection: 'row', minHeight: 0 },
+  desktopMain: { minWidth: 0, minHeight: 0 },
   disabledControl: { opacity: 0.55 },
   saveButtonDisabled: { opacity: 0.6 },
   musicShare: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
   readingShare: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
   domEditor: { flex: 1, width: '100%', backgroundColor: 'transparent' },
+  editorArea: { flex: 1, minHeight: 0, width: '100%' },
   meta: { minHeight: 34, paddingHorizontal: spacing.lg, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   metaText: { color: colors.inkFaint, fontSize: typography.size.meta, ...TABULAR_NUMS },
   metaRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

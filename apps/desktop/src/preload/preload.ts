@@ -1,0 +1,113 @@
+import { contextBridge, ipcRenderer } from 'electron';
+import type { DesktopAppInfo, DesktopBridge, DesktopPaths } from '@still-alive/types';
+import { CHANNELS } from '../shared/channels';
+
+interface SyncResult<T> {
+  ok: boolean;
+  value?: T;
+  error?: string;
+}
+
+function sync<T>(channel: string, ...args: unknown[]): T {
+  const result = ipcRenderer.sendSync(channel, ...args) as SyncResult<T>;
+  if (!result?.ok) throw new Error(result?.error ?? `桌面桥调用失败：${channel}`);
+  return result.value as T;
+}
+
+const paths = sync<DesktopPaths>(CHANNELS.appPaths);
+const appInfo = sync<DesktopAppInfo>(CHANNELS.appInfo);
+
+let lastNotificationResponse: { data: Record<string, unknown> } | null = null;
+const notificationResponseListeners = new Set<(data: Record<string, unknown>) => void>();
+ipcRenderer.on(CHANNELS.notificationResponse, (_event, payload: unknown) => {
+  if (!payload || typeof payload !== 'object' || !('data' in payload)) return;
+  const data = (payload as { data?: unknown }).data;
+  if (!data || typeof data !== 'object') return;
+  lastNotificationResponse = { data: data as Record<string, unknown> };
+  for (const listener of notificationResponseListeners) listener(lastNotificationResponse.data);
+});
+
+const api: DesktopBridge = {
+  apiVersion: 1,
+  paths,
+  app: appInfo,
+  db: {
+    open: (databaseName) => ipcRenderer.invoke(CHANNELS.dbOpen, databaseName),
+    close: () => ipcRenderer.invoke(CHANNELS.dbClose),
+    run: (sql, params) => ipcRenderer.invoke(CHANNELS.dbRun, sql, params),
+    get: (sql, params) => ipcRenderer.invoke(CHANNELS.dbGet, sql, params),
+    all: (sql, params) => ipcRenderer.invoke(CHANNELS.dbAll, sql, params),
+    exec: (sql) => ipcRenderer.invoke(CHANNELS.dbExec, sql)
+  },
+  fs: {
+    stat: (uri) => sync(CHANNELS.fsStat, uri),
+    list: (uri) => sync(CHANNELS.fsList, uri),
+    mkdir: (uri, options) => sync(CHANNELS.fsMkdir, uri, options),
+    remove: (uri, options) => sync(CHANNELS.fsRemove, uri, options),
+    copy: (fromUri, toUri, options) => sync(CHANNELS.fsCopy, fromUri, toUri, options),
+    move: (fromUri, toUri, options) => sync(CHANNELS.fsMove, fromUri, toUri, options),
+    rename: (uri, newName) => sync(CHANNELS.fsRename, uri, newName),
+    createFile: (uri, options) => sync(CHANNELS.fsCreateFile, uri, options),
+    write: (uri, data, options) => sync(CHANNELS.fsWrite, uri, data, options),
+    readText: (uri) => ipcRenderer.invoke(CHANNELS.fsReadText, uri),
+    readTextSync: (uri) => sync(CHANNELS.fsReadTextSync, uri),
+    readBase64: (uri) => ipcRenderer.invoke(CHANNELS.fsReadBase64, uri),
+    readBase64Sync: (uri) => sync(CHANNELS.fsReadBase64Sync, uri),
+    readBytes: (uri) => ipcRenderer.invoke(CHANNELS.fsReadBytes, uri),
+    readBytesSync: (uri) => sync(CHANNELS.fsReadBytesSync, uri),
+    md5: (uri) => sync(CHANNELS.fsMd5, uri),
+    openHandle: (uri, mode) => sync(CHANNELS.fsOpenHandle, uri, mode),
+    handleRead: (handleId, length) => sync(CHANNELS.fsHandleRead, handleId, length),
+    handleWrite: (handleId, bytes) => sync(CHANNELS.fsHandleWrite, handleId, bytes),
+    handleSeek: (handleId, offset) => sync(CHANNELS.fsHandleSeek, handleId, offset),
+    handleClose: (handleId) => sync(CHANNELS.fsHandleClose, handleId)
+  },
+  dialog: {
+    pickFiles: (options) => ipcRenderer.invoke(CHANNELS.dialogPickFiles, options),
+    saveFile: (options) => ipcRenderer.invoke(CHANNELS.dialogSaveFile, options)
+  },
+  secure: {
+    get: (key) => ipcRenderer.invoke(CHANNELS.secureGet, key),
+    set: (key, value) => ipcRenderer.invoke(CHANNELS.secureSet, key, value),
+    delete: (key) => ipcRenderer.invoke(CHANNELS.secureDelete, key),
+    isAvailable: () => ipcRenderer.invoke(CHANNELS.secureAvailable),
+    canUseBiometricAuthentication: () => false
+  },
+  notifications: {
+    getPermission: () => ipcRenderer.invoke(CHANNELS.notificationsPermission),
+    requestPermission: () => ipcRenderer.invoke(CHANNELS.notificationsRequestPermission),
+    schedule: (input) => ipcRenderer.invoke(CHANNELS.notificationsSchedule, input),
+    cancel: (identifier) => ipcRenderer.invoke(CHANNELS.notificationsCancel, identifier),
+    list: () => ipcRenderer.invoke(CHANNELS.notificationsList),
+    getLastResponse: () => lastNotificationResponse,
+    onResponse: (listener) => {
+      notificationResponseListeners.add(listener);
+      return () => {
+        notificationResponseListeners.delete(listener);
+      };
+    }
+  },
+  music: {
+    unlock: (inputUri, outputUri) => ipcRenderer.invoke(CHANNELS.musicUnlock, inputUri, outputUri)
+  },
+  clipboard: {
+    writeText: (text) => ipcRenderer.invoke(CHANNELS.clipboardWrite, text),
+    readText: () => ipcRenderer.invoke(CHANNELS.clipboardRead)
+  },
+  system: {
+    getLoginItemEnabled: () => ipcRenderer.invoke(CHANNELS.systemGetLoginItem),
+    setLoginItemEnabled: (enabled) => ipcRenderer.invoke(CHANNELS.systemSetLoginItem, enabled)
+  },
+  fonts: {
+    list: () => ipcRenderer.invoke(CHANNELS.fontsList)
+  },
+  onMenuAction(listener) {
+    const handler = (_event: unknown, action: unknown): void => {
+      if (typeof action === 'string') listener(action);
+    };
+    ipcRenderer.on(CHANNELS.menuAction, handler);
+    return () => ipcRenderer.removeListener(CHANNELS.menuAction, handler);
+  }
+};
+
+contextBridge.exposeInMainWorld('stillAliveDesktop', api);

@@ -1,3 +1,4 @@
+import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
@@ -484,8 +485,14 @@ export default function EditPersonScreen() {
           </> : null}
         </DraggableBottomSheet>
         <DraggableBottomSheet accessibilityLabel="选择头像来源，向下拖动关闭" accessibilityRole="menu" onClose={() => setAvatarSourcePickerOpen(false)} open={avatarSourcePickerOpen} sheetStyle={styles.sourceSheet}>
-              <AvatarSourceOption label="拍摄" onPress={() => void takeAvatarPhoto()} />
-              <AvatarSourceOption label="从手机相册选择" onPress={() => void pickAvatarPhoto()} />
+              {isDesktopShell() ? (
+                <AvatarSourceOption label="从电脑选择照片" onPress={() => void pickAvatarPhoto()} />
+              ) : (
+                <>
+                  <AvatarSourceOption label="拍摄" onPress={() => void takeAvatarPhoto()} />
+                  <AvatarSourceOption label="从手机相册选择" onPress={() => void pickAvatarPhoto()} />
+                </>
+              )}
               <Pressable accessibilityRole="button" onPress={() => setAvatarSourcePickerOpen(false)} style={styles.sourceCancel}><Text style={styles.sourceCancelText}>取消</Text></Pressable>
         </DraggableBottomSheet>
       </AppKeyboardAvoidingView>

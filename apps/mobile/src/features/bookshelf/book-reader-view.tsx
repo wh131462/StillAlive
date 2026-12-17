@@ -12,8 +12,10 @@ import { createEpubLocator, createPdfLocator, createReflowLocator } from './book
 import { isReflowBookFormat, prepareReflowBook } from './book-reflow-cache';
 import { useEpubFileSystem } from './epub-file-system';
 import { readPdfBookMetadata } from '../../infrastructure/files/book-cover-thumbnail';
+import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
+import { DesktopBookReader } from './desktop-book-reader';
 
-interface BookReaderProps {
+export interface BookReaderProps {
   book: Book;
   uri: string;
   initialLocator: BookLocator | null;
@@ -32,6 +34,7 @@ interface BookReaderProps {
 }
 
 export const BookReader = forwardRef<ReaderSurfaceHandle, BookReaderProps>(function BookReader(props, ref) {
+  if (isDesktopShell()) return <DesktopBookReader {...props} ref={ref} />;
   if (props.book.format === 'epub') return <EpubBookReader {...props} key={props.book.id} ref={ref} />;
   if (props.book.format === 'pdf') return <PdfBookReader {...props} ref={ref} />;
   if (isReflowBookFormat(props.book.format)) return <ReflowBookReader {...props} ref={ref} />;

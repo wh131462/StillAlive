@@ -18,6 +18,7 @@ import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
 import { ToolPageHeader, ToolPageHeaderAction } from '../../shared/components/tool-page-header';
 import { BookListCover } from './book-list-cover';
+import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
 
 type SortMode = 'reading' | 'imported' | 'title';
 
@@ -426,6 +427,9 @@ export default function BookshelfScreen() {
       title="我的书架"
     />
     <FlatList
+      key={isDesktopShell() ? 'books-grid' : 'books-list'}
+      numColumns={isDesktopShell() ? 2 : 1}
+      columnWrapperStyle={isDesktopShell() ? styles.bookGridRow : undefined}
       contentContainerStyle={styles.content}
       data={visible}
       initialNumToRender={12}
@@ -434,7 +438,7 @@ export default function BookshelfScreen() {
       keyExtractor={(book) => book.id}
       ListEmptyComponent={<EmptyState hasBooks={books.length > 0} onImport={() => setImportOptionsVisible(true)} />}
       ListHeaderComponent={listHeader}
-      renderItem={({ item }) => <BookRow book={item} media={media} onMore={() => setActionBook(item)} onPress={() => openBook(item)} />}
+      renderItem={({ item }) => <View style={isDesktopShell() ? styles.bookGridCell : undefined}><BookRow book={item} media={media} onMore={() => setActionBook(item)} onPress={() => openBook(item)} /></View>}
       showsVerticalScrollIndicator={false}
       windowSize={7}
     />
@@ -584,6 +588,8 @@ const styles = createThemedStyles(() => ({
   excerptEntryCount: { color: colors.life, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS },
   safe: { flex: 1, backgroundColor: colors.paper },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl + 96 },
+  bookGridRow: { gap: spacing.xl },
+  bookGridCell: { flex: 1, minWidth: 0 },
   importProgress: { minHeight: 64, marginTop: spacing.md, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet },
   importProgressCopy: { flex: 1, marginLeft: spacing.md },
   importProgressTitle: { color: colors.inkSoft, fontSize: 12, fontWeight: '600', ...TABULAR_NUMS },

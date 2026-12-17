@@ -1,4 +1,5 @@
 import { requireNativeModule } from 'expo-modules-core';
+import { isDesktopShell, requireDesktopBridge } from '../platform/desktop/desktop-bridge';
 
 export interface MusicUnlockResult {
   extension: string;
@@ -37,7 +38,8 @@ function getNativeModule(): StillAliveMusicUnlockerModule {
   return getNativeModule();
 }
 
-export function unlockMusicFile(inputPath: string, outputPath: string): Promise<MusicUnlockResult> {
+export async function unlockMusicFile(inputPath: string, outputPath: string): Promise<MusicUnlockResult> {
+  if (isDesktopShell()) return requireDesktopBridge().music.unlock(inputPath, outputPath);
   return getNativeModule().unlock(inputPath, outputPath);
 }
 

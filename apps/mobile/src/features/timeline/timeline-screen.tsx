@@ -14,6 +14,7 @@ import { TabPageHeader } from '../../shared/components/tab-page-header';
 import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { extractMusicShares } from '../../application/music-share';
 import { readingSourceTitle, withoutReadingSourceQuote } from '../../application/reading-share';
+import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
 
 type CalendarMarkerKind = 'check-in' | 'text' | 'image' | 'audio' | 'ledger';
 
@@ -47,6 +48,7 @@ export default function CalendarScreen() {
     setActiveMonth(next);
     setSelectedDay(`${next}-01` as DayKey);
   };
+  const desktop = isDesktopShell();
 
   const selectDay = (dayKey: DayKey) => {
     setActiveMonth(dayKey.slice(0, 7));
@@ -55,7 +57,7 @@ export default function CalendarScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.container, desktop && styles.desktopContainer]} showsVerticalScrollIndicator={false}>
         <TabPageHeader eyebrow="CALENDAR" title="日历" />
         <CalendarView
           activeMonth={activeMonth}
@@ -79,7 +81,7 @@ export default function CalendarScreen() {
   );
 }
 
-interface CalendarViewProps {
+export interface CalendarViewProps {
   activeMonth: string;
   checkInDays: Set<DayKey>;
   ledgerTransactions: LedgerTransaction[];
@@ -101,7 +103,7 @@ function BirthdayCakeIcon({ size }: { size: number }) {
   return <Image accessibilityIgnoresInvertColors accessible={false} resizeMode="contain" source={birthdayCakeSource} style={{ width: size, height: size, tintColor: colors.sunInk }} />;
 }
 
-function CalendarView({ activeMonth, checkInDays, ledgerTransactions, onChangeMonth, onOpenPost, onSelectDay, onWrite, people, posts, readingNoteSources, selectedCheckIn, selectedDay, selectedPosts, selfBirthday, today }: CalendarViewProps) {
+export function CalendarView({ activeMonth, checkInDays, ledgerTransactions, onChangeMonth, onOpenPost, onSelectDay, onWrite, people, posts, readingNoteSources, selectedCheckIn, selectedDay, selectedPosts, selfBirthday, today }: CalendarViewProps) {
   const [almanacExpanded, setAlmanacExpanded] = useState(false);
   const weeks = useMemo(() => {
     const cells = calendarCells(activeMonth);
@@ -376,7 +378,7 @@ function calendarCells(month: string): DayKey[] {
   return Array.from({ length: cellCount }, (_, index) => toDayKey(new Date(year, value - 1, index - offset + 1)));
 }
 
-function shiftMonth(month: string, offset: number): string {
+export function shiftMonth(month: string, offset: number): string {
   const [year, value] = month.split('-').map(Number);
   const date = new Date(year, value - 1 + offset, 1);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
@@ -480,6 +482,7 @@ function findEchoPost(posts: Post[], selectedDay: DayKey): Post | null {
 const styles = createThemedStyles(() => ({
   safeArea: { flex: 1, backgroundColor: colors.paper },
   container: { padding: spacing.lg, paddingBottom: spacing.xxl + 96 },
+  desktopContainer: { width: '100%', maxWidth: 1120, alignSelf: 'center' },
   calendarSection: { marginTop: 0 },
   calendarHeader: { minHeight: 60, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   monthJump: { borderRadius: 8 },

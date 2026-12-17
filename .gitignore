@@ -70,3 +70,10 @@ web-build/
 *.pem
 *.crt
 /output
+
+# Desktop app build resources (icon is required by electron-builder)
+!apps/desktop/build/
+!apps/desktop/build/icon.png
+
+# Desktop native unlocker build output
+apps/desktop/native/music-unlocker/bin/
