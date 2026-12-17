@@ -153,13 +153,13 @@ export function DesktopShell({ children }: PropsWithChildren) {
   }, []);
   const closeCommand = useCallback(() => {
     setCommandOpen(false);
+  }, []);
+  useEffect(() => {
+    if (commandOpen) return;
     const previous = previousFocusRef.current;
     previousFocusRef.current = null;
-    if (!previous) return;
-    requestAnimationFrame(() => {
-      if (previous.isConnected) previous.focus?.();
-    });
-  }, []);
+    if (previous?.isConnected) previous.focus?.();
+  }, [commandOpen]);
   const openNewRecord = () => {
     if (!todayCheckIn) {
       feedback.notice('先打卡留下今日坐标，再开始记录');
