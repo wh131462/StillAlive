@@ -14,7 +14,6 @@ on:
   push:
     branches:
       - master
-      - desktop-ci-verify
     paths:
       - 'apps/desktop/**'
       - 'apps/mobile/**'
