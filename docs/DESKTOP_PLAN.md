@@ -170,6 +170,6 @@ packages/tokens/   共享设计 token
 ## 13. 实施状态（2026-12-17）
 
 - 已完成主进程、安全 preload、SQLite 与文件服务、受控协议、桌面壳、功能页与全部本地 E2E 方案（备份/恢复、密码本、阅读器、音乐与 Rust 解锁、AI、账本、通知、设置、字体与剪贴板）。
-- `pnpm typecheck`、`pnpm test` 与 9 个 Electron E2E 脚本在 macOS 上通过；`pnpm desktop:package:current` 打出并启动了 arm64 的 dmg/zip 包。
+- `pnpm typecheck`、`pnpm test` 与 10 个 Electron E2E 脚本在 macOS 上通过；`pnpm desktop:package:current` 打出并启动了 arm64 的 dmg/zip 包。
 - Electron 构建矩阵在 `.github/workflows/desktop-ci.yml`：macOS、Windows、Ubuntu 各跑类型检查、单测、导出、主进程构建、原生解锁模块构建、启动/媒体/阅读器 smoke 与当前架构打包。
 - 本机已验证 `latest.json` 更新清单解析、平台下载选择与本地测试源；发布工作流会在每次发布时重新全量构建三端产物并写入统一的 GitHub Release。当前 macOS 包未签名，GitHub Release 说明自动附带「任何来源」安装方法；后续可接入 Developer ID 公证与 Windows Authenticode 签名。
