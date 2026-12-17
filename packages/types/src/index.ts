@@ -548,6 +548,25 @@ export interface DesktopFontBridge {
   list(): Promise<string[]>;
 }
 
+export interface DesktopWindowBridge {
+  minimize(): Promise<void>;
+  toggleMaximize(): Promise<void>;
+  close(): Promise<void>;
+  isMaximized(): Promise<boolean>;
+  onMaximizedChange(listener: (maximized: boolean) => void): () => void;
+}
+
+export interface DesktopLocationResult {
+  city: string;
+  region: string;
+  country: string;
+  countryCode: string;
+}
+
+export interface DesktopLocationBridge {
+  locate(): Promise<DesktopLocationResult>;
+}
+
 export interface DesktopBridge {
   apiVersion: 1;
   paths: DesktopPaths;
@@ -561,5 +580,7 @@ export interface DesktopBridge {
   clipboard: DesktopClipboardBridge;
   system: DesktopSystemBridge;
   fonts: DesktopFontBridge;
+  window: DesktopWindowBridge;
+  location: DesktopLocationBridge;
   onMenuAction(listener: (action: string) => void): () => void;
 }
