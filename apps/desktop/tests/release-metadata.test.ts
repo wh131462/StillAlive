@@ -28,6 +28,8 @@ describe('desktop release metadata', () => {
       expect(notes).toContain('sudo spctl --master-disable');
       expect(notes).toContain('任何来源');
       expect(notes).toContain('xattr -dr com.apple.quarantine');
+      expect(notes).toContain('| 平台 | 下载 |');
+      expect(notes).toContain('| macOS（Apple 芯片） | [DMG](');
       expect(notes).toMatch(/StillAlive-.*-mac-arm64\.dmg/u);
     } finally {
       rmSync(directory, { recursive: true, force: true });

@@ -7,15 +7,27 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const manifest = JSON.parse(readFileSync(path.join(root, 'release/latest.json'), 'utf8'));
 const output = process.argv[2] || path.join(root, 'release-notes.md');
 const notes = String(manifest.releaseNotes ?? '').trim() || `版本 ${manifest.versionName}`;
-const downloadLines = Object.entries(manifest.desktop?.downloads ?? {}).map(([key, url]) => `- ${key}: ${url}`).join('\n');
+const downloads = manifest.desktop?.downloads ?? {};
+const link = (label, url) => (url ? `[${label}](${url})` : '');
+const downloadRows = [
+  ['Android', link('APK', manifest.apkUrl)],
+  ['macOS（Apple 芯片）', link('DMG', downloads['darwin-arm64'])],
+  ['macOS（Intel）', link('DMG', downloads['darwin-x64'])],
+  ['Windows（x64）', link('安装包', downloads['win32-x64'])],
+  ['Linux（x64）', [link('AppImage', downloads['linux-x64']), link('deb', downloads['linux-x64-deb'])].filter(Boolean).join(' / ')]
+].filter(([, links]) => links);
+const downloadTable = [
+  '| 平台 | 下载 |',
+  '| --- | --- |',
+  ...downloadRows.map(([platform, links]) => `| ${platform} | ${links} |`)
+].join('\n');
 const body = `${notes}
 
 ---
 
 ## 下载
 
-- Android APK: ${manifest.apkUrl}
-${downloadLines}
+${downloadTable}
 
 ## macOS 安装说明（当前构建未签名 / 未公证）
 
