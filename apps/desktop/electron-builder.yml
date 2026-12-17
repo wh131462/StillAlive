@@ -24,6 +24,8 @@ mac:
   category: public.app-category.productivity
   icon: build/icon.png
   identity: null
+  extendInfo:
+    NSMicrophoneUsageDescription: 仍在需要使用麦克风来录制语音记录。
   target:
     - dmg
     - zip
