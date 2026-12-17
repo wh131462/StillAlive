@@ -1,6 +1,7 @@
 import { useRouter, type RelativePathString } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SymbolView } from 'expo-symbols';
 import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import { useAppState } from '../state/app-state';
 import { personDisplayName } from '../../features/people/person-profile';
@@ -28,6 +29,8 @@ const PAGE_ITEMS: Array<{ title: string; subtitle: string; href: string }> = [
   { title: '我的', subtitle: '个人资料、偏好与功能入口', href: '/data' },
   { title: '设置', subtitle: '外观、提醒与数据设置', href: '/settings' },
   { title: '数据与备份', subtitle: '导入备份、导出完整备份', href: '/backup' },
+  { title: '相册', subtitle: '个人相册与媒体', href: '/person/albums' },
+  { title: '密码本', subtitle: '本机加密的密码', href: '/vault' },
   { title: '书架', subtitle: '电子书与阅读进度', href: '/bookshelf' },
   { title: '音乐盒', subtitle: '本地音乐与播放队列', href: '/music-box' },
   { title: '账本', subtitle: '收入与支出记录', href: '/ledger' },
@@ -134,7 +137,7 @@ export function DesktopCommandMenu({ onClose, onNewPost, onToggleSidebar }: Desk
       <Pressable accessibilityLabel="关闭搜索" accessibilityRole="button" onPress={onClose} style={StyleSheet.absoluteFill} />
       <View accessibilityLabel="搜索面板" style={styles.panel}>
         <View style={styles.inputRow}>
-          <Text style={styles.inputGlyph}>⌕</Text>
+          <SymbolView name={{ android: 'search', ios: 'magnifyingglass', web: 'search' }} pointerEvents="none" size={18} tintColor={colors.inkFaint} type="hierarchical" />
           <TextInput
             accessibilityLabel="搜索记录、人物或功能"
             autoFocus
@@ -206,7 +209,6 @@ const styles = createThemedStyles(() => StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.lineSoft
   },
-  inputGlyph: { color: colors.inkFaint, fontSize: 22, lineHeight: 24 },
   input: {
     flex: 1,
     height: 48,

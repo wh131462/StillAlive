@@ -1,8 +1,7 @@
-import { useFonts } from 'expo-font';
-import { MaterialSymbols_400Regular } from '@expo-google-fonts/material-symbols/400Regular';
 import { usePathname, useRouter, type RelativePathString } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { SymbolView } from 'expo-symbols';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type PropsWithChildren } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import { getDesktopBridge } from '../../infrastructure/platform/desktop/desktop-bridge';
 import { createThemedStyles } from '../../shared/theme/app-theme';
@@ -15,20 +14,30 @@ import { DesktopSplitPane } from './desktop-split-pane';
 import { DesktopPeoplePane } from '../../features/people/desktop-people-pane';
 import { personDisplayName } from '../../features/people/person-profile';
 
+type DesktopNavIcon = ComponentProps<typeof SymbolView>['name'];
+
 interface DesktopNavItem {
-  key: 'space' | 'time' | 'people' | 'data' | 'ai';
+  key: string;
   label: string;
   href: string;
-  glyph: string;
-  glyphSize?: number;
+  icon: DesktopNavIcon;
+  activePrefixes?: string[];
 }
 
 const NAV_ITEMS: DesktopNavItem[] = [
-  { key: 'space', label: '空间', href: '/', glyph: '\uf426' },
-  { key: 'time', label: '日历', href: '/time', glyph: '\uebcc' },
-  { key: 'people', label: '人物', href: '/people', glyph: '\ue7ef' },
-  { key: 'data', label: '我的', href: '/data', glyph: '\ue853' },
-  { key: 'ai', label: 'AI', href: '/ai', glyph: 'AI', glyphSize: 11 }
+  { key: 'space', label: '空间', href: '/', icon: { android: 'orbit', ios: 'circle.hexagongrid', web: 'orbit' } },
+  { key: 'time', label: '日历', href: '/time', icon: { android: 'calendar_month', ios: 'calendar', web: 'calendar_month' } },
+  { key: 'people', label: '人物', href: '/people', icon: { android: 'group', ios: 'person.2', web: 'group' } },
+  { key: 'data', label: '我的', href: '/data', icon: { android: 'account_circle', ios: 'person.crop.circle', web: 'account_circle' } },
+  { key: 'ai', label: 'AI', href: '/ai', icon: { android: 'auto_awesome', ios: 'sparkles', web: 'auto_awesome' } }
+];
+
+const LIBRARY_ITEMS: DesktopNavItem[] = [
+  { key: 'albums', label: '相册', href: '/person/albums', icon: { android: 'photo_library', ios: 'photo.on.rectangle', web: 'photo_library' }, activePrefixes: ['/person/album'] },
+  { key: 'music', label: '音乐盒', href: '/music-box', icon: { android: 'music_note', ios: 'music.note', web: 'music_note' }, activePrefixes: ['/music-playlist', '/music-player'] },
+  { key: 'bookshelf', label: '书架', href: '/bookshelf', icon: { android: 'menu_book', ios: 'book.closed.fill', web: 'menu_book' }, activePrefixes: ['/book-list', '/reader', '/excerpts'] },
+  { key: 'ledger', label: '账本', href: '/ledger', icon: { android: 'account_balance_wallet', ios: 'wallet.pass', web: 'account_balance_wallet' }, activePrefixes: ['/ledger-summary'] },
+  { key: 'vault', label: '密码本', href: '/vault', icon: { android: 'key', ios: 'key.fill', web: 'key' } }
 ];
 
 const SECTION_TITLES: Array<{ prefix: string; title: string }> = [
@@ -50,8 +59,54 @@ const SECTION_TITLES: Array<{ prefix: string; title: string }> = [
   { prefix: '/excerpts', title: '摘抄' },
   { prefix: '/vault', title: '密码本' },
   { prefix: '/relationship-tree', title: '关系图' },
-  { prefix: '/tag-management', title: '标签' }
+  { prefix: '/tag-management', title: '标签' },
+  { prefix: '/person', title: '人物' },
+  { prefix: '/profile-collection', title: '资料收集' },
+  { prefix: '/profile', title: '个人资料' },
+  { prefix: '/ai-settings', title: 'AI 设置' },
+  { prefix: '/ai-memory', title: 'AI 记忆' },
+  { prefix: '/ai-usage', title: 'AI 用量' },
+  { prefix: '/ledger-summary', title: '账本汇总' },
+  { prefix: '/file-preview', title: '文件预览' },
+  { prefix: '/privacy-policy', title: '隐私政策' },
+  { prefix: '/about', title: '关于仍在' }
 ];
+
+// Web 导出并没有使用 app/+html.tsx，桌面交互样式在壳挂载时注入，
+// 这样鼠标指针、悬停/键盘焦点和输入框聚焦才能覆盖整个桌面窗口。
+const DESKTOP_INTERACTION_CSS = `
+[role="button"], [role="link"], [role="switch"], [role="menuitem"], [role="tab"] { cursor: pointer; }
+[aria-disabled="true"] { cursor: default; }
+@media (hover: hover) {
+  [role="button"]:not([aria-disabled="true"]):hover,
+  [role="link"]:hover,
+  [role="switch"]:hover,
+  [role="menuitem"]:hover { filter: brightness(0.97); }
+}
+[role="button"]:focus-visible,
+[role="link"]:focus-visible,
+[role="switch"]:focus-visible,
+[role="menuitem"]:focus-visible {
+  outline: 2px solid var(--still-focus, #1E5C45);
+  outline-offset: 2px;
+}
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--still-focus, #1E5C45);
+  outline-offset: 1px;
+}
+[role="search"]:focus-within { border-color: var(--still-focus, #1E5C45); }
+[role="search"] input:focus-visible { outline: none; }
+* { scrollbar-width: thin; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: rgba(128, 128, 128, 0.28);
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover { background: rgba(128, 128, 128, 0.48); background-clip: content-box; }
+`;
 
 function sectionTitleFor(pathname: string): string {
   if (pathname === '/') return '空间';
@@ -59,9 +114,10 @@ function sectionTitleFor(pathname: string): string {
   return matched?.title ?? '仍在';
 }
 
-function isSectionActive(pathname: string, href: string): boolean {
-  if (href === '/') return pathname === '/';
-  return pathname === href || pathname.startsWith(`${href}/`);
+function isNavItemActive(pathname: string, item: DesktopNavItem): boolean {
+  return [item.href, ...(item.activePrefixes ?? [])].some((href) => (
+    href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`)
+  ));
 }
 
 /**
@@ -72,8 +128,7 @@ export function DesktopShell({ children }: PropsWithChildren) {
   const router = useRouter();
   const pathname = usePathname();
   const { configLoaded, enabled: aiEnabled } = useAi();
-  const { people, todayCheckIn } = useAppState();
-  const [fontsLoaded] = useFonts({ MaterialSymbols_400Regular });
+  const { people, todayCheckIn, preferences } = useAppState();
   const [collapsed, setCollapsed] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ personId: string; x: number; y: number } | null>(null);
@@ -112,6 +167,20 @@ export function DesktopShell({ children }: PropsWithChildren) {
     });
   }, [openCommand, router, todayCheckIn]);
 
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.style.setProperty('--still-focus', colors.life);
+  }, [preferences.appearanceTheme]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const style = document.createElement('style');
+    style.setAttribute('data-desktop-interaction', 'true');
+    style.textContent = DESKTOP_INTERACTION_CSS;
+    document.head.appendChild(style);
+    return () => style.remove();
+  }, []);
+
   const title = sectionTitleFor(pathname);
   const activePersonId = useMemo(() => {
     const match = /^\/person\/([^/]+)\/?$/.exec(pathname);
@@ -120,6 +189,26 @@ export function DesktopShell({ children }: PropsWithChildren) {
     return people.some((person) => person.id === candidate) ? candidate : null;
   }, [pathname, people]);
   const items = NAV_ITEMS.filter((item) => item.key !== 'ai' || (configLoaded && aiEnabled));
+  const searchShortcut = getDesktopBridge()?.app.platform === 'darwin' ? '⌘ K' : 'Ctrl K';
+
+  const renderNavItem = (item: DesktopNavItem) => {
+    const active = isNavItemActive(pathname, item);
+    return (
+      <Pressable
+        accessibilityLabel={item.label}
+        accessibilityRole="link"
+        accessibilityState={{ selected: active }}
+        key={item.key}
+        onPress={() => router.navigate(item.href as RelativePathString)}
+        style={({ pressed }) => [styles.navItem, active && styles.navItemActive, collapsed && styles.navItemCollapsed, pressed && styles.pressed]}
+      >
+        <View style={styles.navIconSlot}>
+          <SymbolView name={item.icon} pointerEvents="none" size={18} tintColor={active ? colors.life : colors.inkFaint} type="hierarchical" />
+        </View>
+        {collapsed ? null : <Text style={[styles.navLabel, active && styles.navLabelActive]}>{item.label}</Text>}
+      </Pressable>
+    );
+  };
 
   useEffect(() => {
     const onContextMenu = (event: MouseEvent): void => {
@@ -153,30 +242,17 @@ export function DesktopShell({ children }: PropsWithChildren) {
           onPress={openNewRecord}
           style={({ pressed }) => [styles.newButton, collapsed && styles.newButtonCollapsed, pressed && styles.pressed]}
         >
-          <Text style={[styles.newButtonGlyph, fontsLoaded && styles.iconFont]}>+</Text>
+          <SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} pointerEvents="none" size={16} tintColor={colors.onLife} type="hierarchical" />
           {collapsed ? null : <Text style={styles.newButtonLabel}>新建记录</Text>}
         </Pressable>
 
-        <View style={styles.nav}>
-          {items.map((item) => {
-            const active = isSectionActive(pathname, item.href);
-            return (
-              <Pressable
-                accessibilityLabel={item.label}
-                accessibilityRole="link"
-                accessibilityState={{ selected: active }}
-                key={item.key}
-                onPress={() => router.navigate(item.href as RelativePathString)}
-                style={({ pressed }) => [styles.navItem, active && styles.navItemActive, collapsed && styles.navItemCollapsed, pressed && styles.pressed]}
-              >
-                <Text style={[styles.navGlyph, item.glyphSize ? { fontSize: item.glyphSize, lineHeight: 20 } : null, fontsLoaded && item.key !== 'ai' && styles.iconFont, active && styles.navGlyphActive]}>
-                  {item.glyph}
-                </Text>
-                {collapsed ? null : <Text style={[styles.navLabel, active && styles.navLabelActive]}>{item.label}</Text>}
-              </Pressable>
-            );
-          })}
-        </View>
+        <ScrollView contentContainerStyle={styles.navScrollContent} showsVerticalScrollIndicator={false} style={styles.navScroll}>
+          <View style={styles.nav}>{items.map(renderNavItem)}</View>
+          <View style={[styles.navGroup, collapsed && styles.navGroupCollapsed]}>
+            {collapsed ? null : <Text style={styles.navGroupLabel}>我的空间</Text>}
+            <View style={styles.nav}>{LIBRARY_ITEMS.map(renderNavItem)}</View>
+          </View>
+        </ScrollView>
 
         <View style={styles.sidebarFooter}>
           <Pressable
@@ -185,7 +261,9 @@ export function DesktopShell({ children }: PropsWithChildren) {
             onPress={() => router.push('/settings' as RelativePathString)}
             style={({ pressed }) => [styles.navItem, pathname.startsWith('/settings') && styles.navItemActive, collapsed && styles.navItemCollapsed, pressed && styles.pressed]}
           >
-            <Text style={[styles.navGlyph, fontsLoaded && styles.iconFont, pathname.startsWith('/settings') && styles.navGlyphActive]}>⚙</Text>
+            <View style={styles.navIconSlot}>
+              <SymbolView name={{ android: 'settings', ios: 'gearshape', web: 'settings' }} pointerEvents="none" size={18} tintColor={pathname.startsWith('/settings') ? colors.life : colors.inkFaint} type="hierarchical" />
+            </View>
             {collapsed ? null : <Text style={[styles.navLabel, pathname.startsWith('/settings') && styles.navLabelActive]}>设置</Text>}
           </Pressable>
         </View>
@@ -193,31 +271,27 @@ export function DesktopShell({ children }: PropsWithChildren) {
 
       <View style={styles.main}>
         <View style={styles.topbar}>
-          <Text style={styles.breadcrumb}>STILL ALIVE / {title}</Text>
+          <View style={styles.topbarLead}><Text numberOfLines={1} style={styles.breadcrumb}>STILL ALIVE / {title}</Text></View>
+          <Pressable
+            accessibilityHint={`打开命令面板（${searchShortcut}）`}
+            accessibilityLabel="搜索"
+            accessibilityRole="button"
+            onPress={openCommand}
+            style={({ pressed }) => [styles.searchTrigger, pressed && styles.searchTriggerPressed]}
+          >
+            <SymbolView name={{ android: 'search', ios: 'magnifyingglass', web: 'search' }} pointerEvents="none" size={16} tintColor={colors.inkFaint} type="hierarchical" />
+            <Text numberOfLines={1} style={styles.searchPlaceholder}>搜索记录、人物或功能</Text>
+            <View style={styles.searchShortcut}><Text style={styles.searchShortcutText}>{searchShortcut}</Text></View>
+          </Pressable>
           <View style={styles.topbarActions}>
             <Pressable
-              accessibilityLabel="搜索"
+              accessibilityLabel={collapsed ? '显示侧栏' : '收起侧栏'}
               accessibilityRole="button"
-              onPress={openCommand}
-              style={({ pressed }) => [styles.ghostButton, pressed && styles.pressed]}
-            >
-              <Text style={styles.ghostButtonText}>搜索…</Text>
-            </Pressable>
-            <Pressable
-              accessibilityLabel="切换侧栏"
-              accessibilityRole="button"
+              accessibilityState={{ expanded: !collapsed }}
               onPress={() => setCollapsed((current) => !current)}
-              style={({ pressed }) => [styles.ghostButton, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
             >
-              <Text style={styles.ghostButtonText}>{collapsed ? '显示侧栏' : '收起侧栏'}</Text>
-            </Pressable>
-            <Pressable
-              accessibilityLabel="新建记录"
-              accessibilityRole="button"
-              onPress={openNewRecord}
-              style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
-            >
-              <Text style={styles.primaryButtonText}>新建记录</Text>
+              <SymbolView name={{ android: 'view_sidebar', ios: 'sidebar.left', web: 'view_sidebar' }} pointerEvents="none" size={18} tintColor={colors.inkSoft} type="hierarchical" />
             </Pressable>
           </View>
         </View>
@@ -289,9 +363,7 @@ const styles = createThemedStyles(() => StyleSheet.create({
     marginBottom: spacing.lg
   },
   newButtonCollapsed: { width: 38, paddingHorizontal: 0 },
-  newButtonGlyph: { color: colors.onLife, fontSize: 19, lineHeight: 20, fontWeight: '600' },
   newButtonLabel: { color: colors.onLife, fontSize: typography.size.label, fontWeight: '700' },
-  iconFont: { fontFamily: 'MaterialSymbols_400Regular' },
   nav: { gap: 4 },
   navItem: {
     height: 38,
@@ -303,28 +375,35 @@ const styles = createThemedStyles(() => StyleSheet.create({
   },
   navItemCollapsed: { width: 40, paddingHorizontal: 0, justifyContent: 'center' },
   navItemActive: { backgroundColor: colors.lifeLight },
-  navGlyph: { color: colors.inkFaint, width: 22, textAlign: 'center', fontSize: 18, lineHeight: 22 },
-  navGlyphActive: { color: colors.life },
+  navIconSlot: { width: 22, alignItems: 'center', justifyContent: 'center' },
   navLabel: { color: colors.inkSoft, fontSize: typography.size.body, fontWeight: '600' },
   navLabelActive: { color: colors.lifeDeep },
+  navScroll: { flex: 1, minHeight: 0 },
+  navScrollContent: { paddingBottom: spacing.sm },
+  navGroup: { marginTop: spacing.lg, paddingTop: spacing.sm, gap: spacing.xs, borderTopWidth: 1, borderTopColor: colors.lineSoft },
+  navGroupCollapsed: { marginTop: spacing.sm, paddingTop: spacing.sm },
+  navGroupLabel: { paddingHorizontal: spacing.md, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 10, letterSpacing: 1.2, fontWeight: '600' },
   sidebarFooter: { marginTop: 'auto', paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.lineSoft },
   main: { flex: 1, minWidth: 0 },
   topbar: {
     height: 52,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: spacing.lg,
     paddingHorizontal: spacing.lg,
     borderBottomWidth: 1,
     borderBottomColor: colors.lineSoft,
     backgroundColor: colors.sheet
   },
+  topbarLead: { flex: 1, minWidth: 0 },
   breadcrumb: { color: colors.inkFaint, fontSize: typography.size.meta, letterSpacing: 1.1, fontWeight: '600' },
-  topbarActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  ghostButton: { paddingHorizontal: spacing.sm, paddingVertical: 6, borderRadius: radius.sm },
-  ghostButtonText: { color: colors.inkSoft, fontSize: typography.size.caption, fontWeight: '600' },
-  primaryButton: { paddingHorizontal: spacing.md, paddingVertical: 7, borderRadius: radius.sm, backgroundColor: colors.life },
-  primaryButtonText: { color: colors.onLife, fontSize: typography.size.caption, fontWeight: '700' },
+  searchTrigger: { width: 360, maxWidth: '46%', height: 32, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderColor: colors.line, borderRadius: 8, backgroundColor: colors.paper },
+  searchTriggerPressed: { opacity: 0.72 },
+  searchPlaceholder: { flex: 1, color: colors.inkFaint, fontSize: typography.size.caption },
+  searchShortcut: { minWidth: 28, height: 20, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 4, backgroundColor: colors.sheet },
+  searchShortcutText: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 10 },
+  topbarActions: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: spacing.xs },
+  iconButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 6 },
   content: { flex: 1, minHeight: 0 },
   pressed: { opacity: 0.72 }
 }));
