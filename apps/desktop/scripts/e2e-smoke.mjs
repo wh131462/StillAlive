@@ -26,10 +26,20 @@ let electronApp;
 try {
   electronApp = await electron.launch({ args: process.platform === 'linux' ? ['.', '--no-sandbox'] : ['.'], cwd: desktopRoot, env });
   const page = await electronApp.firstWindow();
+  page.on('pageerror', (error) => console.error('[e2e:pageerror]', error.stack ?? error.message));
+  page.on('console', (message) => { if (message.type() === 'error') console.error('[e2e:console]', message.text()); });
+  electronApp.process().stderr?.on('data', (chunk) => console.error('[e2e:main:stderr]', String(chunk)));
+  electronApp.process().stdout?.on('data', (chunk) => console.error('[e2e:main:stdout]', String(chunk)));
   await page.waitForLoadState('domcontentloaded');
   await electronApp.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0]?.setSize(1440, 900); });
   await page.waitForTimeout(400);
-  await page.getByRole('button', { name: '新建记录' }).first().waitFor({ timeout: 20_000 });
+  try {
+    await page.getByRole('button', { name: '新建记录' }).first().waitFor({ timeout: 20_000 });
+  } catch (error) {
+    console.error('[e2e:diagnostic:url]', page.url());
+    console.error('[e2e:diagnostic:body]', await page.locator('body').innerText().catch(() => '<body read failed>'));
+    throw error;
+  }
 
   const bodyText = await page.locator('body').innerText();
   if (!bodyText.includes('空间')) throw new Error('桌面首页未渲染');
