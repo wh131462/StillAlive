@@ -65,8 +65,9 @@ try {
   await page.getByRole('button', { name: '新建记录' }).first().click();
   await page.waitForURL('**/editor', { timeout: 10_000 });
   await page.getByLabel('添加地点').click();
-  await page.getByText('输入城市或地点名称。', { exact: true }).waitFor({ timeout: 5_000 });
-  if (await page.getByText('使用当前城市', { exact: true }).count()) throw new Error('桌面编辑器仍显示自动定位入口');
+  await page.getByText('当前城市由网络 IP 估算，也可以手动填写。', { exact: true }).waitFor({ timeout: 5_000 });
+  await page.getByText('使用当前城市（网络估算）', { exact: true }).waitFor({ timeout: 5_000 });
+  if (await page.getByText('使用详细地址', { exact: true }).count()) throw new Error('桌面编辑器仍显示自动详细地址入口');
   await page.keyboard.press('Escape');
 
   await electronApp.evaluate(({ dialog }, source) => {
