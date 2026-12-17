@@ -63,6 +63,7 @@ pnpm desktop:test:e2e:reader   # EPUB/TXT 导入、epub.js 阅读、翻页进度
 pnpm desktop:test:e2e:music    # 音乐导入、播放/暂停、队列与跨页面迷你播放器
 pnpm desktop:test:e2e:ai       # AI 设置、会话侧栏、模拟请求与回复
 pnpm desktop:test:e2e:ledger   # 桌面账本表格、键盘输入、筛选与编辑
+pnpm desktop:test:e2e:backup-fixture  # v17 共享样本导入/再导出与校验和
 pnpm desktop:test:e2e:ci       # CI 冒烟子集：壳、媒体协议、EPUB/TXT/PDF 阅读
 ```
 

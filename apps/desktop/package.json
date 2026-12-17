@@ -24,6 +24,7 @@
     "test:e2e:music": "node scripts/e2e-music.mjs",
     "test:e2e:ai": "node scripts/e2e-ai.mjs",
     "test:e2e:ledger": "node scripts/e2e-ledger.mjs",
+    "test:e2e:backup-fixture": "node scripts/e2e-backup-fixture.mjs",
     "test:e2e:ci": "node scripts/e2e-smoke.mjs && node scripts/e2e-media.mjs && node scripts/e2e-reader.mjs",
     "package:dir": "electron-builder --dir --config electron-builder.yml",
     "package:mac": "electron-builder --mac --config electron-builder.yml",

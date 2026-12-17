@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -109,6 +109,9 @@ try {
   if (manifest.schemaVersion !== 17) throw new Error(`备份 schemaVersion 不是 17：${manifest.schemaVersion}`);
   if (!data.posts.some((post) => post.bodyMarkdown.includes(recordText))) throw new Error('导出的 data.json 缺少测试记录');
   if (!Array.isArray(data.checkIns) || data.checkIns.length === 0) throw new Error('导出的 data.json 缺少打卡记录');
+  if (process.env.STILL_ALIVE_DESKTOP_BACKUP_FIXTURE) {
+    copyFileSync(exportedPath, path.resolve(process.env.STILL_ALIVE_DESKTOP_BACKUP_FIXTURE));
+  }
   await appA.close();
   appA = undefined;
 
