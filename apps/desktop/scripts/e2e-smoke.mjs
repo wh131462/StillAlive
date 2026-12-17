@@ -27,6 +27,8 @@ try {
   electronApp = await electron.launch({ args: process.platform === 'linux' ? ['.', '--no-sandbox'] : ['.'], cwd: desktopRoot, env });
   const page = await electronApp.firstWindow();
   await page.waitForLoadState('domcontentloaded');
+  await electronApp.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0]?.setSize(1440, 900); });
+  await page.waitForTimeout(400);
   await page.getByRole('button', { name: '新建记录' }).first().waitFor({ timeout: 20_000 });
 
   const bodyText = await page.locator('body').innerText();
