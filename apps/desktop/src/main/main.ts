@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, dialog, shell, type BrowserWindowConstructorOptions } from 'electron';
+import { app, BrowserWindow, dialog, shell, systemPreferences, type BrowserWindowConstructorOptions } from 'electron';
 import { registerBridgeHandlers } from './bridge';
 import { SqliteService } from './database';
 import { FileService } from './file-service';
@@ -18,6 +18,7 @@ import { NotificationService } from './notifications';
 import { installApplicationTray } from './tray';
 import { installDesktopUpdater } from './updater';
 import { loadWindowState, MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH, trackWindowState } from './window-state';
+import { CHANNELS } from '../shared/channels';
 
 configureUserDataDirectory();
 registerPrivilegedSchemes();
@@ -58,6 +59,7 @@ function traceRendererExceptions(window: BrowserWindow): void {
 function createMainWindow(): BrowserWindow {
   if (!directories) throw new Error('应用目录尚未初始化');
   const state = loadWindowState(directories.windowStateFile);
+  const isMac = process.platform === 'darwin';
   const options: BrowserWindowConstructorOptions = {
     width: state.width,
     height: state.height,
@@ -65,7 +67,13 @@ function createMainWindow(): BrowserWindow {
     minHeight: MIN_WINDOW_HEIGHT,
     show: false,
     title: '仍在',
+    autoHideMenuBar: !isMac,
     backgroundColor: '#F3F2EC',
+    // macOS 保留原生红绿灯并把内容延伸到标题栏下；Windows/Linux 使用
+    // 无边框窗口，窗口中部的顶栏承载拖拽区域与自绘窗口控制。
+    ...(isMac
+      ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 16, y: 18 } }
+      : { frame: false }),
     webPreferences: {
       preload: path.join(__dirname, '../preload/preload.js'),
       contextIsolation: true,
@@ -82,6 +90,12 @@ function createMainWindow(): BrowserWindow {
   mainWindow = window;
   traceRendererExceptions(window);
   trackWindowState(window, directories.windowStateFile);
+  window.on('maximize', () => {
+    if (!window.isDestroyed()) window.webContents.send(CHANNELS.windowMaximized, true);
+  });
+  window.on('unmaximize', () => {
+    if (!window.isDestroyed()) window.webContents.send(CHANNELS.windowMaximized, false);
+  });
   window.once('ready-to-show', () => {
     if (state.maximized) window.maximize();
     window.show();
@@ -93,6 +107,35 @@ function createMainWindow(): BrowserWindow {
   const allowedPrefixes = [`${APP_ORIGIN}/`];
   const devServerUrl = getDevServerUrl();
   if (devServerUrl) allowedPrefixes.push(devServerUrl);
+  const trustedRenderer = (url: string): boolean => allowedPrefixes.some((prefix) => url === prefix.replace(/\/$/, '') || url.startsWith(prefix));
+
+  // 桌面端录音只需要麦克风。媒体权限回调调用 macOS 系统授权，
+  // 其它权限保持 Electron 默认的放行行为，避免影响现有的剪贴板等功能。
+  window.webContents.session.setPermissionCheckHandler((_webContents, permission, requestingOrigin, details) => {
+    if (permission !== 'media') return true;
+    if (details.mediaType !== 'audio') return false;
+    const target = details.requestingUrl ?? details.securityOrigin ?? requestingOrigin;
+    if (!trustedRenderer(target)) return false;
+    return process.platform !== 'darwin' || systemPreferences.getMediaAccessStatus('microphone') === 'granted';
+  });
+  window.webContents.session.setPermissionRequestHandler((webContents, permission, callback, details) => {
+    if (permission !== 'media') {
+      callback(true);
+      return;
+    }
+    const media = details as { mediaTypes?: Array<'audio' | 'video'>; requestingUrl?: string };
+    const mediaTypes = media.mediaTypes ?? [];
+    if (!mediaTypes.includes('audio') || mediaTypes.includes('video') || !trustedRenderer(media.requestingUrl ?? webContents.getURL())) {
+      callback(false);
+      return;
+    }
+    if (process.platform === 'darwin') {
+      void systemPreferences.askForMediaAccess('microphone').then((granted) => callback(granted)).catch(() => callback(false));
+    } else {
+      callback(true);
+    }
+  });
+
   window.webContents.on('will-navigate', (event, url) => {
     if (allowedPrefixes.some((prefix) => url.startsWith(prefix))) return;
     event.preventDefault();

@@ -101,6 +101,24 @@ const api: DesktopBridge = {
   fonts: {
     list: () => ipcRenderer.invoke(CHANNELS.fontsList)
   },
+  window: {
+    minimize: () => ipcRenderer.invoke(CHANNELS.windowMinimize),
+    toggleMaximize: () => ipcRenderer.invoke(CHANNELS.windowToggleMaximize),
+    close: () => ipcRenderer.invoke(CHANNELS.windowClose),
+    isMaximized: () => ipcRenderer.invoke(CHANNELS.windowIsMaximized),
+    onMaximizedChange: (listener) => {
+      const handler = (_event: unknown, maximized: unknown): void => {
+        if (typeof maximized === 'boolean') listener(maximized);
+      };
+      ipcRenderer.on(CHANNELS.windowMaximized, handler);
+      return () => {
+        ipcRenderer.removeListener(CHANNELS.windowMaximized, handler);
+      };
+    }
+  },
+  location: {
+    locate: () => ipcRenderer.invoke(CHANNELS.locationLocate)
+  },
   onMenuAction(listener) {
     const handler = (_event: unknown, action: unknown): void => {
       if (typeof action === 'string') listener(action);

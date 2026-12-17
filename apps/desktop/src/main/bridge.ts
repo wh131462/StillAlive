@@ -9,6 +9,7 @@ import { SecureStoreService } from './secure-store';
 import { NotificationService } from './notifications';
 import { unlockDesktopMusic } from './music-unlocker';
 import { listSystemFonts } from './fonts';
+import { locateByIp } from './location';
 import { buildTrustedPrefixes, isTrustedRendererUrl } from './trust';
 
 type SenderGuard = (event: IpcMainEvent | IpcMainInvokeEvent) => void;
@@ -170,6 +171,32 @@ export function registerBridgeHandlers({ paths, database, files, secureStore, no
   };
   handleInvoke(CHANNELS.systemGetLoginItem, guard, () => loginItemEnabled());
   handleInvoke(CHANNELS.fontsList, guard, () => listSystemFonts());
+  handleInvoke(CHANNELS.locationLocate, guard, () => locateByIp());
+
+  const windowFor = (event: IpcMainInvokeEvent): BrowserWindow => {
+    const window = BrowserWindow.fromWebContents(event.sender);
+    if (!window) throw new Error('找不到当前窗口');
+    return window;
+  };
+  ipcMain.handle(CHANNELS.windowMinimize, (event) => {
+    guard(event);
+    windowFor(event).minimize();
+  });
+  ipcMain.handle(CHANNELS.windowToggleMaximize, (event) => {
+    guard(event);
+    const window = windowFor(event);
+    if (window.isMaximized()) window.unmaximize();
+    else window.maximize();
+  });
+  ipcMain.handle(CHANNELS.windowClose, (event) => {
+    guard(event);
+    windowFor(event).close();
+  });
+  ipcMain.handle(CHANNELS.windowIsMaximized, (event) => {
+    guard(event);
+    return windowFor(event).isMaximized();
+  });
+
   handleInvoke(CHANNELS.systemSetLoginItem, guard, (...args) => {
     if (typeof args[0] !== 'boolean') throw new Error('登录时启动参数无效');
     try {

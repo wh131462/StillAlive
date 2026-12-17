@@ -46,5 +46,11 @@ export const CHANNELS = {
   clipboardRead: 'stillalive:clipboard:read',
   systemGetLoginItem: 'stillalive:system:get-login-item',
   systemSetLoginItem: 'stillalive:system:set-login-item',
-  fontsList: 'stillalive:fonts:list'
+  fontsList: 'stillalive:fonts:list',
+  windowMinimize: 'stillalive:window:minimize',
+  windowToggleMaximize: 'stillalive:window:toggle-maximize',
+  windowClose: 'stillalive:window:close',
+  windowIsMaximized: 'stillalive:window:is-maximized',
+  windowMaximized: 'stillalive:window:maximized',
+  locationLocate: 'stillalive:location:locate'
 } as const;
