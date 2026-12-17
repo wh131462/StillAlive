@@ -101,7 +101,7 @@ function ThemedNavigator() {
   const [launchScreenVisible, setLaunchScreenVisible] = useState(true);
   const finishLaunch = useCallback(() => setLaunchScreenVisible(false), []);
   applyColorTheme(preferences.appearanceTheme);
-  setHapticsEnabled(preferences.hapticsEnabled);
+  setHapticsEnabled(!isDesktopShell() && preferences.hapticsEnabled);
   const navigator = (
     <Stack screenOptions={{ contentStyle: { backgroundColor: colors.paper }, headerShown: false }}>
       <Stack.Screen name="ai" options={{ animation: 'slide_from_bottom', animationDuration: 280, gestureEnabled: false }} />
