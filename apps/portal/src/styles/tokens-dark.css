@@ -12,6 +12,7 @@
     /* 深底下 --ink-faint 对比度 6.4:1，可以直接承担小字号。 */
     --meta: #b9c3b9;
     --line: #2e3931;
+    --line-strong: #3b4b3f;
 
     --life: #78c99a;
     --life-deep: #5eb081;
@@ -19,6 +20,7 @@
     --life-line: #355442;
     --sun: #e0b95e;
     --sun-ink: #102019;
+    --focus: #e0b95e;
     --on-life: #102019;
     --on-life-muted: rgba(16, 32, 25, .72);
     --on-life-line: rgba(16, 32, 25, .22);
@@ -29,6 +31,9 @@
     --band-ink-muted: rgba(240, 242, 235, .72);
     --band-line: rgba(240, 242, 235, .16);
 
-    --shadow: 0 18px 48px rgba(0, 0, 0, .38);
+    --glass: rgba(17, 23, 19, .82);
+    --glass-hi: rgba(255, 255, 255, .07);
+    --shadow: 0 30px 80px rgba(0, 0, 0, .5);
+    --shadow-small: 0 12px 30px rgba(0, 0, 0, .3);
   }
 }

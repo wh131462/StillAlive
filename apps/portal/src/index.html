@@ -5,55 +5,179 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#F3F2EC" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#111713" media="(prefers-color-scheme: dark)" />
-    <meta name="description" content="仍在是一款本地优先的个人生活记录应用。打卡、写下片段、关联重要的人；AI 可选，默认关闭，内容留在你的设备上。" />
+    <meta name="description" content="仍在是一款本地优先的个人生活记录应用。Android、macOS、Windows 与 Linux 客户端已就绪；打卡、日记、回看与 AI 助手，记录只保存在你的设备。" />
     <meta property="og:title" content="仍在 - 给生活留一个位置" />
-    <meta property="og:description" content="每天留下一点，慢慢得到一份属于自己的生命档案。" />
+    <meta property="og:description" content="每天留下一点，慢慢得到一份属于自己的生命档案。手机与桌面端都已就位。" />
     <title>仍在 - 给生活留一个位置</title>
     <link rel="icon" type="image/svg+xml" href="__BASE__assets/favicon.svg" />
+    <script>document.documentElement.classList.add('js');</script>
     <link rel="stylesheet" href="__BASE__styles.css" />
   </head>
   <body>
     <a class="skip-link" href="#main">跳到主要内容</a>
 
-    <header class="site-header">
-      <a class="brand" href="#top" aria-label="仍在 Still Alive 首页">
-        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="17" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-dasharray="89 18" transform="rotate(-35 32 32)"/><circle cx="32" cy="32" r="3.5" fill="currentColor"/><circle cx="46" cy="22" r="4" class="brand-sun"/></svg></span>
-        <span class="brand-name"><b>仍在</b><small>Still Alive</small></span>
-      </a>
-      <nav aria-label="主导航">
-        <a href="#record">如何记录</a>
-        <a href="#review">如何回看</a>
-        <a href="#spaces">我的空间</a>
-        <a href="#ai">AI 助手</a>
-        <a href="#care" class="nav-secondary">产品原则</a>
-      </nav>
+    <header class="site-header" data-site-header>
+      <div class="header-shell">
+        <a class="brand" href="#top" aria-label="仍在 Still Alive 首页">
+          <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="17" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-dasharray="89 18" transform="rotate(-35 32 32)"/><circle cx="32" cy="32" r="3.5" fill="currentColor"/><circle cx="46" cy="22" r="4" class="brand-sun"/></svg></span>
+          <span class="brand-name"><b>仍在</b><small>Still Alive</small></span>
+        </a>
+        <nav class="site-nav" id="site-nav" aria-label="主导航">
+          <a href="#desktop">桌面端</a>
+          <a href="#record">如何记录</a>
+          <a href="#review">如何回看</a>
+          <a href="#spaces">我的空间</a>
+          <a href="#ai">AI 助手</a>
+          <a href="#care">产品原则</a>
+          <a class="nav-cta" href="#download">下载客户端</a>
+        </nav>
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" data-menu-toggle>
+          <span class="menu-toggle-label">菜单</span>
+          <span class="menu-toggle-icon" aria-hidden="true"><span></span><span></span></span>
+        </button>
+      </div>
     </header>
 
     <main id="main">
       <section class="hero" id="top">
-        <p class="eyebrow">给生活一个安静的存放处</p>
-        <h1>不必每天写日记。<em>只是别让生活悄悄经过。</em></h1>
-        <p class="hero-lead">点一下，确认今天也在。想写的时候，再留下一句话、一张照片或一段声音。</p>
-        <div class="hero-actions">
-          <a class="button button-primary" href="__APK_URL__">下载 Android 版 <span aria-hidden="true">&darr;</span></a>
-          <a class="button button-ghost" href="#record">看看它如何工作</a>
+        <div class="hero-head">
+          <p class="eyebrow">本地优先的个人生活记录</p>
+          <h1>
+            <span class="hero-line"><span>不必每天写日记。</span></span>
+            <span class="hero-line hero-line-em"><span>只是别让生活悄悄经过。</span></span>
+          </h1>
+        </div>
+        <div class="hero-lower">
+          <div class="hero-copy">
+            <p class="hero-lead">Android、macOS、Windows 与 Linux 客户端已就绪。无需注册，记录只保存在你的设备上。</p>
+            <div class="hero-actions">
+              <a class="button button-primary has-icon" href="#download"><span>下载客户端</span><span class="button-icon" aria-hidden="true">&darr;</span></a>
+              <a class="button button-ghost" href="#desktop">看看桌面端</a>
+            </div>
+          </div>
+          <figure class="hero-visual">
+            <div class="window-shell">
+              <img src="__BASE__assets/desktop/desktop-space.webp" width="1440" height="891" alt="仍在桌面端的空间页面：左侧导航、今日打卡、记录时间线与月历" fetchpriority="high" decoding="async" />
+            </div>
+            <figcaption><span>仍在 · 桌面端</span><span>空间 / 时间线与月历</span></figcaption>
+          </figure>
         </div>
       </section>
 
-      <dl class="fragments">
-        <div>
-          <dt>2026.12.11 &middot; 今天</dt>
-          <dd>今天，已经在北京留下坐标。就这样也很好。</dd>
+      <section class="fragments" aria-label="几段记录">
+        <ul class="fragments-list" data-reveal>
+          <li class="fragment">
+            <p class="fragment-meta">2026.12.17 · 今天</p>
+            <p class="fragment-text">今天，已经在北京留下坐标。就这样也很好。</p>
+          </li>
+          <li class="fragment">
+            <p class="fragment-meta">2025.12.17 · 一年前的今天</p>
+            <p class="fragment-text">河面结了薄冰，走到桥下时刚好有阳光。</p>
+          </li>
+          <li class="fragment">
+            <p class="fragment-meta">12.20 · 生日</p>
+            <p class="fragment-text">还有 3 天。今年想早点准备。</p>
+          </li>
+        </ul>
+      </section>
+
+      <section class="download" id="download" aria-labelledby="download-title">
+        <div class="download-shell">
+          <div class="download-head" data-reveal>
+            <h2 id="download-title">选择你的客户端。</h2>
+            <p class="section-lead">用哪个设备，就在哪里开始。桌面端与 Android 版已就绪。</p>
+          </div>
+
+          <ul class="client-list" data-reveal>
+            <li class="client" data-platform="macos">
+              <div class="client-head">
+                <h3>macOS</h3>
+                <p class="client-meta">v__DESKTOP_VERSION__ <span class="client-here" data-platform-match hidden>当前设备</span></p>
+              </div>
+              <div class="client-links">
+                <a href="__MAC_ARM64_URL__">Apple 芯片 <span>.dmg</span> <i aria-hidden="true">&darr;</i></a>
+                <a href="__MAC_X64_URL__">Intel 芯片 <span>.dmg</span> <i aria-hidden="true">&darr;</i></a>
+              </div>
+            </li>
+            <li class="client" data-platform="windows">
+              <div class="client-head">
+                <h3>Windows</h3>
+                <p class="client-meta">v__DESKTOP_VERSION__ <span class="client-here" data-platform-match hidden>当前设备</span></p>
+              </div>
+              <div class="client-links">
+                <a href="__WIN_X64_URL__">Windows x64 <span>.exe</span> <i aria-hidden="true">&darr;</i></a>
+              </div>
+            </li>
+            <li class="client" data-platform="linux">
+              <div class="client-head">
+                <h3>Linux</h3>
+                <p class="client-meta">v__DESKTOP_VERSION__ <span class="client-here" data-platform-match hidden>当前设备</span></p>
+              </div>
+              <div class="client-links">
+                <a href="__LINUX_APPIMAGE_URL__">AppImage <span>x64</span> <i aria-hidden="true">&darr;</i></a>
+                <a href="__LINUX_DEB_URL__">Debian 包 <span>.deb</span> <i aria-hidden="true">&darr;</i></a>
+              </div>
+            </li>
+            <li class="client" data-platform="android">
+              <div class="client-head">
+                <h3>Android</h3>
+                <p class="client-meta">v__VERSION__ <span class="client-here" data-platform-match hidden>当前设备</span></p>
+              </div>
+              <div class="client-links">
+                <a href="__APK_URL__">下载 APK <span>.apk</span> <i aria-hidden="true">&darr;</i></a>
+              </div>
+            </li>
+            <li class="client client-unavailable" data-platform="ios">
+              <div class="client-head">
+                <h3>iPhone</h3>
+                <p class="client-meta">暂未提供下载</p>
+              </div>
+            </li>
+          </ul>
+
+          <div class="download-foot" data-reveal>
+            <details class="download-notes">
+              <summary>查看本次更新</summary>
+              <div class="download-release-notes">
+                <div><h4>桌面端</h4><p>__DESKTOP_NOTES__</p></div>
+                <div><h4>Android</h4><p>__RELEASE_NOTES__</p></div>
+              </div>
+            </details>
+            <p class="download-hint">macOS 安装包尚未签名，首次打开如被系统拦截，请在访达中右键选择&ldquo;打开&rdquo;。</p>
+          </div>
         </div>
-        <div>
-          <dt>2025.12.11 &middot; 一年前的今天</dt>
-          <dd>河面结了薄冰，走到桥下时刚好有阳光。</dd>
+      </section>
+
+      <section class="section desktop" id="desktop">
+        <div class="section-head desktop-head" data-reveal>
+          <h2>桌面端，<br />不只是把手机界面拉宽。</h2>
+          <p class="section-lead">侧栏导航、并排的列表与详情、键盘快捷键和右键菜单。为鼠标与窗口重新排过，数据与备份格式保持不变。</p>
         </div>
-        <div>
-          <dt>12.11 &middot; 生日</dt>
-          <dd>还有 3 天。今年想早点准备。</dd>
+        <figure class="desktop-visual" data-reveal>
+          <div class="window-shell">
+            <img src="__BASE__assets/desktop/desktop-command.webp" width="1240" height="284" loading="lazy" decoding="async" alt="仍在桌面端按下 ⌘K 打开的命令面板，搜索“河”返回一条记录" />
+          </div>
+          <figcaption><span>搜索 · ⌘K</span><span>记录、人物与功能</span></figcaption>
+        </figure>
+        <div class="desktop-notes" data-reveal style="--reveal-delay: 100ms">
+          <article>
+            <h3>并排</h3>
+            <p>列表与详情、日历与时间线、目录与正文，可以在同一屏里打开。</p>
+          </article>
+          <article>
+            <h3>键盘和菜单</h3>
+            <p><kbd>&#x2318;K</kbd> 搜索，<kbd>&#x2318;N</kbd> 新建记录；Windows 与 Linux 上换成 Ctrl。常用操作也在右键菜单里。</p>
+          </article>
+          <article>
+            <h3>搬得走的备份</h3>
+            <p>手机与桌面端不做同步，但共用同一种 ZIP 备份，可以互相导入恢复。</p>
+          </article>
+          <article>
+            <h3>窗口里的收藏</h3>
+            <p>相册、音乐盒、书架、账本和密码本，在侧栏里都留着入口。</p>
+          </article>
         </div>
-      </dl>
+      </section>
 
       <section class="section record" id="record">
         <div class="record-head" data-reveal>
@@ -76,14 +200,37 @@
         </ul>
       </section>
 
-      <section class="section" id="review">
+      <section class="section review" id="review">
         <div class="section-head" data-reveal>
           <h2>零散的片段，会慢慢长出脉络。</h2>
           <p class="section-lead">不需要先想好分类。回看的路径会随着记录一起形成。</p>
         </div>
-        <div class="review-bento" data-reveal>
+        <div class="review-gallery" data-shot-gallery data-reveal>
+          <div class="shot-tabs" role="group" aria-label="选择回看画面" hidden>
+            <button class="shot-tab is-active" type="button" aria-pressed="true" aria-controls="shot-space" data-shot="space">空间</button>
+            <button class="shot-tab" type="button" aria-pressed="false" aria-controls="shot-calendar" data-shot="calendar">日历</button>
+            <button class="shot-tab" type="button" aria-pressed="false" aria-controls="shot-people" data-shot="people">人物</button>
+          </div>
+          <div class="shot-stage">
+            <figure class="shot-panel is-active" id="shot-space" data-shot-panel="space">
+              <div class="window-shell">
+                <img src="__BASE__assets/desktop/desktop-space.webp" width="1440" height="891" loading="lazy" decoding="async" alt="仍在桌面端空间页面：时间线中按日期排列着打卡与日记，右侧是月历" />
+              </div>
+            </figure>
+            <figure class="shot-panel" id="shot-calendar" data-shot-panel="calendar">
+              <div class="window-shell">
+                <img src="__BASE__assets/desktop/desktop-calendar.webp" width="1440" height="891" loading="lazy" decoding="async" alt="仍在桌面端日历页面：按月查看记录活跃度、生日与选中日期的记录" />
+              </div>
+            </figure>
+            <figure class="shot-panel" id="shot-people" data-shot-panel="people">
+              <div class="window-shell">
+                <img src="__BASE__assets/desktop/desktop-people.webp" width="1440" height="891" loading="lazy" decoding="async" alt="仍在桌面端人物页面：关系树入口、人物列表与共同记录" />
+              </div>
+            </figure>
+          </div>
+        </div>
+        <div class="review-notes" data-reveal>
           <article>
-            <span class="bento-tag">空间</span>
             <h3>今天与过去，在同一条时间里</h3>
             <p>打卡、日记、照片和回忆按日期排在一起，久远的片段随时可以回去。</p>
           </article>
@@ -98,36 +245,51 @@
         </div>
       </section>
 
-      <section class="section" id="spaces">
+      <section class="section spaces" id="spaces">
         <div class="section-head" data-reveal>
           <h2>喜欢过什么，也值得被记住。</h2>
           <p class="section-lead">有些回忆写在日记里，有些藏在一首歌或一本书中。它们都留在同一个属于你的空间。</p>
         </div>
-        <div class="space-grid" data-reveal>
-          <article>
-            <span class="icon-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="8.5" cy="10" r="1.5"/><path d="m21 16-5-5-9 8"/></svg></span>
-            <h3>相册</h3>
-            <p>创建相册，把照片与视频放回它们真正属于的人和时刻。</p>
+        <div class="spaces-list" data-reveal>
+          <article class="space-row">
+            <div class="space-copy">
+              <h3>相册</h3>
+              <p>创建相册，把照片与视频放回它们真正属于的人和时刻。</p>
+            </div>
+            <span class="space-glyph" aria-hidden="true">相</span>
           </article>
-          <article>
-            <span class="icon-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3v3.5M12 17.5V21"/></svg></span>
-            <h3>音乐盒</h3>
-            <p>导入自己的音乐、整理歌单，也为重要的人留下一份喜欢的歌。</p>
+          <article class="space-row">
+            <div class="space-copy">
+              <h3>音乐盒</h3>
+              <p>导入自己的音乐、整理歌单，也为重要的人留下一份喜欢的歌。</p>
+            </div>
+            <span class="space-glyph" aria-hidden="true">乐</span>
           </article>
-          <article>
-            <span class="icon-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5v13Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg></span>
-            <h3>书架</h3>
-            <p>收藏 EPUB 与 PDF，保留阅读进度，把摘抄与感受写进记录。</p>
+          <article class="space-row">
+            <div class="space-copy">
+              <h3>书架</h3>
+              <p>收藏 EPUB 与 PDF，保留阅读进度，把摘抄与感受写进记录。</p>
+            </div>
+            <span class="space-glyph" aria-hidden="true">书</span>
           </article>
-          <article>
-            <span class="icon-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
-            <h3>密码本</h3>
-            <p>账号与密码单独收好；离开应用后重新锁定。</p>
+          <article class="space-row">
+            <div class="space-copy">
+              <h3>账本</h3>
+              <p>记下每天的收支，按月查看支出、收入与结余。</p>
+            </div>
+            <span class="space-glyph" aria-hidden="true">账</span>
+          </article>
+          <article class="space-row">
+            <div class="space-copy">
+              <h3>密码本</h3>
+              <p>账号与密码单独收好；离开应用后重新锁定。</p>
+            </div>
+            <span class="space-glyph" aria-hidden="true">密</span>
           </article>
         </div>
       </section>
 
-      <section class="section" id="ai">
+      <section class="section ai" id="ai">
         <div class="section-head" data-reveal>
           <h2>它是一个选择，不是自动运行的程序。</h2>
           <p class="section-lead">默认关闭。打开后也只有你主动点，它才检索并发送完成这次任务所需的片段。</p>
@@ -154,9 +316,9 @@
         </div>
       </section>
 
-      <section class="section" id="care">
+      <section class="section care" id="care">
         <div class="section-head" data-reveal>
-          <h2>你的生活，不需要被评价。</h2>
+          <h2>你的生活，<br />不需要被评价。</h2>
           <p class="section-lead">没有连续天数，也没有公开主页。它只负责安静地接住，然后在你需要的时候还给你。</p>
         </div>
         <div class="rules" data-reveal>
@@ -167,31 +329,13 @@
         </div>
       </section>
 
-      <section class="download" id="download">
-        <div class="download-grid">
-          <div data-reveal>
-            <p class="eyebrow">获取应用</p>
-            <h2>给生活留一个以后还能回来看的位置。</h2>
-            <p class="section-lead">当前提供 Android 版本。安装后无需注册，可以从今天的第一个坐标开始。</p>
-            <ol class="download-steps">
-              <li>下载安装包并安装。</li>
-              <li>首次打开时按需授予相册、麦克风或通知权限。</li>
-              <li>需要时在设置里打开 AI 助手。</li>
-            </ol>
-          </div>
-          <div class="download-panel" data-reveal>
-            <div class="download-primary">
-              <p class="eyebrow">现已提供</p>
-              <h3>Android &middot; v__VERSION__</h3>
-              <p>下载后即可安装使用</p>
-              <a class="button download-button" href="__APK_URL__">下载 Android 版 <span aria-hidden="true">&darr;</span></a>
-              <details class="download-notes"><summary>查看本次更新</summary><p>__RELEASE_NOTES__</p></details>
-            </div>
-            <div class="download-other">
-              <div><h3>iPhone</h3><p>当前暂未提供下载。</p></div>
-              <button type="button" data-ios-download>查看当前状态</button>
-            </div>
-          </div>
+      <section class="closing">
+        <div class="closing-orbit" aria-hidden="true"></div>
+        <div class="closing-inner" data-reveal>
+          <span class="closing-mark" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="17" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-dasharray="89 18" transform="rotate(-35 32 32)"/><circle cx="32" cy="32" r="3.5" fill="currentColor"/><circle cx="46" cy="22" r="4" class="brand-sun"/></svg></span>
+          <h2>给生活留一个<br />以后还能回来看的位置。</h2>
+          <p>每天留下一点，慢慢得到一份属于自己的生命档案。</p>
+          <a class="button button-primary has-icon" href="#download"><span>下载客户端</span><span class="button-icon" aria-hidden="true">&uarr;</span></a>
         </div>
       </section>
     </main>
@@ -201,8 +345,8 @@
         <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="17" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-dasharray="89 18" transform="rotate(-35 32 32)"/><circle cx="32" cy="32" r="3.5" fill="currentColor"/><circle cx="46" cy="22" r="4" class="brand-sun"/></svg></span>
         <span class="brand-name"><b>仍在</b><small>Still Alive</small></span>
       </a>
-      <p>每天留下一点，慢慢得到一份属于自己的生命档案。</p>
       <div class="footer-links">
+        <a href="#desktop">桌面端</a>
         <a href="#record">如何记录</a>
         <a href="#ai">AI 助手</a>
         <a href="#care">产品原则</a>
@@ -211,9 +355,6 @@
       <div class="footer-meta"><span>&copy; 2026 Still Alive</span></div>
     </footer>
 
-    <div class="toast" role="status" aria-live="polite" data-toast hidden>
-      <span>iOS</span><p><strong>当前暂未提供 iOS 版本</strong>可以先使用 Android 版。</p>
-    </div>
     <script src="__BASE__app.js" defer></script>
   </body>
 </html>
