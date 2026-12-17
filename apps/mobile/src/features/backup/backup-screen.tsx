@@ -20,6 +20,7 @@ import { beginExportSession, endExportSession } from './native-backup-archive';
 import { deleteBackupFile, listBackupFiles } from './backup-files';
 import type { BackupFileInfo } from './backup-files';
 import { isDesktopShell, requireDesktopBridge } from '../../infrastructure/platform/desktop/desktop-bridge';
+import { desktopContentStyle } from '../../shared/theme/desktop-layout';
 
 const BACKUP_FILE_FILTERS = [{ name: '仍在备份', extensions: ['zip'] }];
 
@@ -232,7 +233,7 @@ export default function BackupScreen() {
   return <SafeAreaView style={styles.safeArea}>
     <ToolPageHeader onBack={() => router.back()} title="数据管理" />
     <AppKeyboardAvoidingView style={styles.flex}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.content, isDesktopShell() && desktopContentStyle]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       <View style={styles.summary}><View style={styles.summaryIcon}><SymbolView name={{ android: 'inventory_2', ios: 'archivebox', web: 'inventory_2' }} size={25} tintColor={colors.life} type="hierarchical" /></View><View style={styles.summaryCopy}><Text style={styles.summaryTitle}>当前本地数据</Text><Text style={styles.summaryMeta}>{posts.length} 条记录 / {people.length} 个人物 / {media.length} 个媒体文件</Text><Text style={styles.summaryMeta}>预计 {formatBytes(estimatedBytes)}</Text></View></View>
 
       <Text style={styles.sectionTitle}>导入备份</Text>

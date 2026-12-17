@@ -13,11 +13,14 @@ import { toDayKey } from '../../shared/core/day-key';
 import { StyledName } from '../people/styled-name';
 import { TabPageHeader } from '../../shared/components/tab-page-header';
 import { createThemedStyles, HERO_BOOK_RADIUS, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { DESKTOP_CONTENT_MAX_WIDTH, desktopContentStyle } from '../../shared/theme/desktop-layout';
 import { InitialAvatar } from '../../shared/components/initial-avatar';
+import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
 
 export default function DataScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
+  const desktop = isDesktopShell();
   const { albumMedia, albums, books, checkIns, ledgerTransactions, media, musicCollectionEntries, musicPlaylists, posts, preferences, today } = useAppState();
   const avatar = preferences.profileAvatarMediaId ? media.find((item) => item.id === preferences.profileAvatarMediaId) : null;
   const selfAlbums = albums.filter((album) => album.personId === null);
@@ -25,14 +28,15 @@ export default function DataScreen() {
   const selfPhotos = albumMedia.filter((item) => selfAlbumIds.has(item.albumId));
   const selfMusicCount = musicCollectionEntries.filter((entry) => entry.targetType === 'self').length;
   const recordedDays = new Set([...posts.map((post) => post.dayKey), ...checkIns.map((item) => item.dayKey)]).size;
-  const visibleHeatmapWeeks = Math.max(1, Math.floor((width - spacing.lg * 2 - spacing.md * 2 - HEATMAP_WEEKDAY_WIDTH) / HEATMAP_WEEK_STEP));
+  const contentWidth = Math.min(width, DESKTOP_CONTENT_MAX_WIDTH);
+  const visibleHeatmapWeeks = Math.max(1, Math.floor((contentWidth - spacing.lg * 2 - spacing.md * 2 - HEATMAP_WEEKDAY_WIDTH) / HEATMAP_WEEK_STEP));
   const activityHeatmap = useMemo(() => buildActivityHeatmap(today, posts, checkIns, visibleHeatmapWeeks), [checkIns, posts, today, visibleHeatmapWeeks]);
 
 
   return <SafeAreaView edges={['top']} style={styles.safeArea}>
-    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <ScrollView contentContainerStyle={[styles.content, desktop && desktopContentStyle]} showsVerticalScrollIndicator={false}>
       <TabPageHeader
-        action={<Pressable accessibilityLabel="设置" onPress={() => router.push('/settings')} style={styles.settingsButton}><SymbolView name={{ android: 'settings', ios: 'gearshape', web: 'settings' }} size={22} tintColor={colors.inkSoft} type="hierarchical" /></Pressable>}
+        action={<Pressable accessibilityLabel="设置" onPress={() => router.push('/settings')} style={styles.settingsButton}><SymbolView name={{ android: 'settings', ios: 'gearshape', web: 'settings' }} size={20} tintColor={colors.inkSoft} type="hierarchical" /></Pressable>}
         eyebrow="PROFILE"
         title="我的"
       />
@@ -59,6 +63,7 @@ export default function DataScreen() {
         <ActivityHeatmap activeDays={activityHeatmap.activeDays} monthLabels={activityHeatmap.monthLabels} weeks={activityHeatmap.weeks} />
       </View>
 
+      {!desktop ? <>
       <Text style={styles.sectionLabel}>我的空间</Text>
       <View style={styles.spacePanel}>
         <SpaceEntry
@@ -105,6 +110,7 @@ export default function DataScreen() {
           warm
         />
       </View>
+      </> : null}
 
     </ScrollView>
   </SafeAreaView>;

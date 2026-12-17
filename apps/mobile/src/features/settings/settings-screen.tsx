@@ -13,11 +13,13 @@ import { useAi } from '../../application/ai/ai-provider';
 import { TimePickerField } from '../people/date-time-picker';
 import { StyledName } from '../people/styled-name';
 import { NAME_STYLE_OPTIONS, THEME_OPTIONS, applyColorTheme, createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { desktopFormStyle } from '../../shared/theme/desktop-layout';
 import { ToolPageHeader } from '../../shared/components/tool-page-header';
 import { isDesktopShell, requireDesktopBridge } from '../../infrastructure/platform/desktop/desktop-bridge';
 
 export default function SettingsScreen() {
   const router = useRouter();
+  const desktop = isDesktopShell();
   const { notificationPermission, openNotificationSettings, persistentNotificationSupported, preferences, retryBirthdayNotifications, retryMemoryNotifications, setBirthdayNotificationsEnabled, setMemoryNotificationsEnabled, setPersistentNotificationsEnabled, updatePreferences } = useAppState();
   const { enabled: aiEnabled, defaultProvider } = useAi();
   const [retryingNotification, setRetryingNotification] = useState<'birthday' | 'memory' | null>(null);
@@ -63,7 +65,7 @@ export default function SettingsScreen() {
 
   return <SafeAreaView style={styles.safeArea}>
     <ToolPageHeader onBack={() => router.back()} title="设置" />
-    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <ScrollView contentContainerStyle={[styles.content, desktop && desktopFormStyle]} showsVerticalScrollIndicator={false}>
       <Text style={styles.eyebrow}>APPEARANCE</Text>
       <View style={styles.appearanceGroup}>
         <View style={styles.appearanceSection}>
@@ -82,8 +84,10 @@ export default function SettingsScreen() {
         <NameStylePreview label="个人名字" onPress={() => setNameStyleTarget('self')} sample={preferences.nickname || preferences.profileName || '我的名字'} value={preferences.selfNameStyle} />
         <View style={styles.separator} />
         <NameStylePreview label="朋友名字" onPress={() => setNameStyleTarget('friend')} sample="朋友名字" value={preferences.friendNameStyle} />
-        <View style={styles.separator} />
-        <SwitchRow checked={preferences.hapticsEnabled} label="轻触觉" onPress={() => savePreference({ hapticsEnabled: !preferences.hapticsEnabled })} />
+        {desktop ? null : <>
+          <View style={styles.separator} />
+          <SwitchRow checked={preferences.hapticsEnabled} label="轻触觉" onPress={() => savePreference({ hapticsEnabled: !preferences.hapticsEnabled })} />
+        </>}
       </View>
 
       <Text style={styles.eyebrow}>CONTENT</Text>
@@ -124,7 +128,7 @@ export default function SettingsScreen() {
       {preferences.birthdayNotificationError ? <><Pressable disabled={Boolean(retryingNotification)} onPress={() => void retryNotification('birthday')} style={[styles.inlineButton, retryingNotification && styles.disabled]}><Text style={styles.inlineButtonText}>{retryingNotification === 'birthday' ? '重试中…' : '重试通知调度'}</Text></Pressable><Text style={styles.error}>{preferences.birthdayNotificationError}</Text></> : null}
       {preferences.memoryNotificationError ? <><Pressable disabled={Boolean(retryingNotification)} onPress={() => void retryNotification('memory')} style={[styles.inlineButton, retryingNotification && styles.disabled]}><Text style={styles.inlineButtonText}>{retryingNotification === 'memory' ? '重试中…' : '重试回忆通知'}</Text></Pressable><Text style={styles.error}>{preferences.memoryNotificationError}</Text></> : null}
 
-      {isDesktopShell() ? (
+      {desktop ? (
         <>
           <Text style={styles.eyebrow}>DESKTOP</Text>
           <View style={styles.group}>
@@ -150,7 +154,7 @@ export default function SettingsScreen() {
         <Entry icon="info.circle" androidIcon="info" label="关于仍在" onPress={() => router.push('/about' as RelativePathString)} />
       </View>
     </ScrollView>
-    {nameStyleSelection ? <NameStyleCarouselModal name={nameStyleSelection.label} onChange={saveNameStyle} onClose={() => setNameStyleTarget(null)} sample={nameStyleSelection.sample} value={nameStyleSelection.value} /> : null}
+    {nameStyleSelection ? <NameStyleCarouselModal desktop={desktop} name={nameStyleSelection.label} onChange={saveNameStyle} onClose={() => setNameStyleTarget(null)} sample={nameStyleSelection.sample} value={nameStyleSelection.value} /> : null}
     <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.paper, opacity: themeWash }]} />
   </SafeAreaView>;
 }
@@ -171,26 +175,46 @@ function NameStylePreview({ label, onPress, sample, value }: { label: string; on
   </View>;
 }
 
-function NameStyleCarouselModal({ name, onChange, onClose, sample, value }: { name: string; onChange(value: NameStyleId): void; onClose(): void; sample: string; value: NameStyleId }) {
+function NameStyleCarouselModal({ desktop, name, onChange, onClose, sample, value }: { desktop: boolean; name: string; onChange(value: NameStyleId): void; onClose(): void; sample: string; value: NameStyleId }) {
   return <Modal animationType="fade" onRequestClose={onClose} transparent visible>
     <View style={styles.nameStyleModalBackdrop}>
       <Pressable accessibilityLabel="关闭主题设置" onPress={onClose} style={StyleSheet.absoluteFill} />
-      <View accessibilityViewIsModal style={styles.nameStyleModalCard}>
+      <View accessibilityViewIsModal style={[styles.nameStyleModalCard, desktop && styles.nameStyleModalCardDesktop]}>
         <View style={styles.nameStyleModalHeader}>
           <View style={styles.nameStyleModalCopy}><Text style={styles.sheetEyebrow}>NAME STYLE</Text><Text style={styles.sheetTitle}>{name}</Text></View>
           <Pressable accessibilityLabel="关闭主题设置" accessibilityRole="button" onPress={onClose} style={({ pressed }) => [styles.nameStyleClose, pressed && styles.pressed]}><SymbolView name={{ android: 'close', ios: 'xmark', web: 'close' }} size={18} tintColor={colors.inkSoft} type="hierarchical" /></Pressable>
         </View>
         <View style={styles.nameStyleSample}><Text style={styles.nameStyleSampleLabel}>当前预览</Text><StyledName style={styles.nameStyleSampleValue} value={sample} variant={value} /></View>
-        <NameStyleCarousel onChange={onChange} sample={sample} value={value} />
-        <Pressable accessibilityRole="button" onPress={onClose} style={({ pressed }) => [styles.nameStyleDone, pressed && styles.pressed]}><Text style={styles.nameStyleDoneText}>完成</Text></Pressable>
+        {desktop ? <NameStyleGrid onChange={onChange} sample={sample} value={value} /> : <NameStyleCarousel onChange={onChange} sample={sample} value={value} />}
+        <Pressable accessibilityRole="button" onPress={onClose} style={({ pressed }) => [styles.nameStyleDone, desktop && styles.nameStyleDoneDesktop, pressed && styles.pressed]}><Text style={styles.nameStyleDoneText}>完成</Text></Pressable>
       </View>
     </View>
   </Modal>;
 }
 
+function NameStyleGrid({ onChange, sample, value }: { onChange(value: NameStyleId): void; sample: string; value: NameStyleId }) {
+  return <View style={styles.nameStyleGrid}>
+    {NAME_STYLE_OPTIONS.map((option) => {
+      const selected = option.id === value;
+      return <Pressable
+        accessibilityLabel={`${option.label}名字样式`}
+        accessibilityRole="button"
+        accessibilityState={{ selected }}
+        key={option.id}
+        onPress={() => onChange(option.id)}
+        style={({ pressed }) => [styles.nameStyleGridItem, selected && styles.nameStyleGridItemSelected, pressed && styles.pressed]}
+      >
+        <StyledName numberOfLines={1} style={styles.nameStyleGridValue} value={sample} variant={option.id} />
+        <Text style={[styles.nameStyleGridLabel, selected && styles.nameStyleGridLabelSelected]}>{option.label}</Text>
+      </Pressable>;
+    })}
+  </View>;
+}
+
 function NameStyleCarousel({ onChange, sample, value }: { onChange(value: NameStyleId): void; sample: string; value: NameStyleId }) {
   const { width } = useWindowDimensions();
-  const pageWidth = Math.max(240, width - spacing.lg * 2);
+  // 与弹窗卡片宽度保持一致：卡片最大 420，两侧是 backdrop 的 spacing.lg。
+  const pageWidth = Math.max(240, Math.min(width - spacing.lg * 2, 420));
   const initialIndex = Math.max(0, NAME_STYLE_OPTIONS.findIndex((option) => option.id === value));
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
 
@@ -227,6 +251,14 @@ const styles = createThemedStyles(() => ({
   switchRow: { minHeight: 72, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center' }, switchRowCompact: { minHeight: 58 }, switchTrack: { width: 44, height: 26, marginLeft: spacing.md, padding: 2, borderRadius: 13, backgroundColor: colors.line }, switchTrackOn: { backgroundColor: colors.life }, switchThumb: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.sheet }, switchThumbOn: { alignSelf: 'flex-end' },
   inlineButton: { minHeight: 44, marginTop: spacing.sm, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet }, inlineButtonText: { color: colors.life, fontSize: typography.size.caption, fontWeight: '700' }, error: { marginTop: spacing.sm, color: colors.danger, fontSize: typography.size.meta, lineHeight: 17 },
   notificationPermission: { minHeight: 46, marginTop: spacing.sm, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet }, notificationPermissionLabel: { color: colors.inkSoft, fontSize: 12, fontWeight: '600' }, notificationPermissionValue: { color: colors.inkFaint, fontSize: typography.size.meta, fontWeight: '700' }, notificationPermissionGranted: { color: colors.life }, notificationPermissionDenied: { color: colors.danger },
+  nameStyleModalCardDesktop: { maxWidth: 560 },
+  nameStyleGrid: { marginTop: spacing.md, padding: spacing.md, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, backgroundColor: colors.paper },
+  nameStyleGridItem: { width: '31.5%', minHeight: 86, paddingHorizontal: spacing.xs, paddingVertical: spacing.sm, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 10, backgroundColor: colors.sheet },
+  nameStyleGridItemSelected: { borderColor: colors.life, backgroundColor: colors.lifeLight },
+  nameStyleGridValue: { maxWidth: '100%', fontSize: 18, lineHeight: 26, textAlign: 'center' },
+  nameStyleGridLabel: { marginTop: 5, color: colors.inkSoft, fontSize: typography.size.meta, fontWeight: '700' },
+  nameStyleGridLabelSelected: { color: colors.life },
+  nameStyleDoneDesktop: { alignSelf: 'flex-end', minHeight: 32, paddingHorizontal: 22, borderRadius: 8 },
   disabled: { opacity: 0.55 },
   pressed: { opacity: 0.7 },
 }));

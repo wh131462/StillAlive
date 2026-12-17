@@ -62,6 +62,7 @@ export default function CalendarScreen() {
         <CalendarView
           activeMonth={activeMonth}
           checkInDays={checkInDays}
+          layout={desktop ? 'desktop' : 'mobile'}
           ledgerTransactions={ledgerTransactions}
           onChangeMonth={changeMonth}
           onOpenPost={(postId) => router.push(`/post/${postId}`)}
@@ -84,6 +85,7 @@ export default function CalendarScreen() {
 export interface CalendarViewProps {
   activeMonth: string;
   checkInDays: Set<DayKey>;
+  layout?: 'mobile' | 'desktop';
   ledgerTransactions: LedgerTransaction[];
   onChangeMonth(offset: number): void;
   onOpenPost(postId: string): void;
@@ -103,8 +105,9 @@ function BirthdayCakeIcon({ size }: { size: number }) {
   return <Image accessibilityIgnoresInvertColors accessible={false} resizeMode="contain" source={birthdayCakeSource} style={{ width: size, height: size, tintColor: colors.sunInk }} />;
 }
 
-export function CalendarView({ activeMonth, checkInDays, ledgerTransactions, onChangeMonth, onOpenPost, onSelectDay, onWrite, people, posts, readingNoteSources, selectedCheckIn, selectedDay, selectedPosts, selfBirthday, today }: CalendarViewProps) {
+export function CalendarView({ activeMonth, checkInDays, layout = 'mobile', ledgerTransactions, onChangeMonth, onOpenPost, onSelectDay, onWrite, people, posts, readingNoteSources, selectedCheckIn, selectedDay, selectedPosts, selfBirthday, today }: CalendarViewProps) {
   const [almanacExpanded, setAlmanacExpanded] = useState(false);
+  const desktop = layout === 'desktop';
   const weeks = useMemo(() => {
     const cells = calendarCells(activeMonth);
     return Array.from({ length: cells.length / 7 }, (_, index) => cells.slice(index * 7, index * 7 + 7));
@@ -139,6 +142,8 @@ export function CalendarView({ activeMonth, checkInDays, ledgerTransactions, onC
 
   return (
     <View style={styles.calendarSection}>
+      <View style={desktop ? styles.desktopCalendarRow : undefined}>
+      <View style={desktop ? styles.desktopCalendarMain : undefined}>
       <View style={styles.calendarHeader}>
         <Pressable accessibilityLabel="回到当前月份" accessibilityRole="button" hitSlop={8} onPress={() => onSelectDay(today)} style={({ pressed }) => [styles.monthJump, pressed && styles.monthJumpPressed]}>
           <Text style={styles.calendarYear}>{year} MONTH {month}</Text>
@@ -170,7 +175,7 @@ export function CalendarView({ activeMonth, checkInDays, ledgerTransactions, onC
                   accessibilityLabel={`${dayKey}${lunarDate ? `，农历${lunarDate.fullLabel}` : ''}${dayBirthdays.length ? `，有 ${dayBirthdays.length} 个生日` : ''}${itemCount ? `，有 ${itemCount} 条内容` : ''}${ledgerDays.has(dayKey) ? '，有账本记录' : ''}`}
                   accessibilityRole="button"
                   onPress={() => onSelectDay(dayKey)}
-                  style={[styles.calendarCell, ...dividers, outsideMonth && styles.calendarCellOutsideMonth, selected && styles.calendarCellSelected]}
+                  style={[desktop ? styles.calendarCellDesktop : styles.calendarCell, ...dividers, outsideMonth && styles.calendarCellOutsideMonth, selected && styles.calendarCellSelected]}
                 >
                   <View style={styles.calendarDayRow}>
                     <Text style={[styles.calendarDay, outsideMonth && styles.calendarDayOutsideMonth, isToday && styles.calendarDayToday, selected && styles.calendarDaySelected]}>{Number(dayKey.slice(8))}</Text>
@@ -200,6 +205,8 @@ export function CalendarView({ activeMonth, checkInDays, ledgerTransactions, onC
         <View style={styles.legendItem}><BirthdayCakeIcon size={11} /><Text style={styles.legendText}>生日</Text></View>
       </View>
 
+      </View>
+      <View style={desktop ? styles.desktopCalendarSide : undefined}>
       <View style={styles.selectedPanel}>
         <View style={styles.selectedHeader}>
           <View style={styles.selectedDateBlock}>
@@ -253,7 +260,7 @@ export function CalendarView({ activeMonth, checkInDays, ledgerTransactions, onC
                   </View>
                   <Text ellipsizeMode="tail" numberOfLines={1} style={styles.selectedEntryTitle}>{previewText || '那天留下了一段记录'}</Text>
                 </View>
-                <Text accessibilityElementsHidden style={styles.selectedEntryArrow}>›</Text>
+                <SymbolView accessibilityElementsHidden name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} pointerEvents="none" size={18} tintColor={colors.life} type="hierarchical" />
               </Pressable>;
             })() : null}
             {selectedPosts.map((post) => {
@@ -268,7 +275,7 @@ export function CalendarView({ activeMonth, checkInDays, ledgerTransactions, onC
                     <Text style={styles.selectedEntryMeta}>{markerLabel(markerKind)} / {post.locationName ? `${post.locationName} / ` : ''}{formatTime(post.createdAt)}{attachmentLabel ? ` / ${attachmentLabel}` : ''}</Text>
                     <Text ellipsizeMode="tail" numberOfLines={1} style={styles.selectedEntryTitle}>{previewText || attachmentLabel || '记录了一些内容'}</Text>
                   </View>
-                  <Text accessibilityElementsHidden style={styles.selectedEntryArrow}>›</Text>
+                  <SymbolView accessibilityElementsHidden name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} pointerEvents="none" size={18} tintColor={colors.life} type="hierarchical" />
                 </Pressable>
               );
             })}
@@ -314,6 +321,8 @@ export function CalendarView({ activeMonth, checkInDays, ledgerTransactions, onC
           ) : null}
         </View>
       ) : null}
+      </View>
+      </View>
     </View>
   );
 }
@@ -483,6 +492,9 @@ const styles = createThemedStyles(() => ({
   safeArea: { flex: 1, backgroundColor: colors.paper },
   container: { padding: spacing.lg, paddingBottom: spacing.xxl + 96 },
   desktopContainer: { width: '100%', maxWidth: 1120, alignSelf: 'center' },
+  desktopCalendarRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.lg },
+  desktopCalendarMain: { flex: 1, minWidth: 0 },
+  desktopCalendarSide: { width: 320, flexShrink: 0 },
   calendarSection: { marginTop: 0 },
   calendarHeader: { minHeight: 60, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   monthJump: { borderRadius: 8 },
@@ -497,6 +509,7 @@ const styles = createThemedStyles(() => ({
   calendarGrid: { overflow: 'hidden', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   calendarWeek: { flexDirection: 'row' },
   calendarCell: { flex: 1, aspectRatio: 0.72, paddingTop: 8, paddingHorizontal: 4, alignItems: 'center', overflow: 'hidden', backgroundColor: colors.sheet },
+  calendarCellDesktop: { flex: 1, height: 84, paddingTop: 8, paddingHorizontal: 4, alignItems: 'center', overflow: 'hidden', backgroundColor: colors.sheet },
   calendarCellColumnDivider: { borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: colors.line },
   calendarCellRowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   calendarCellOutsideMonth: { backgroundColor: colors.paper },
@@ -542,7 +555,6 @@ const styles = createThemedStyles(() => ({
   selectedEntryContent: { minWidth: 0, flex: 1 },
   selectedEntryMeta: { marginBottom: 4, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, letterSpacing: 0.4, ...TABULAR_NUMS },
   selectedEntryTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 15, lineHeight: 22, ...TABULAR_NUMS },
-  selectedEntryArrow: { marginLeft: spacing.sm, color: colors.life, fontFamily: typography.display, fontSize: 22, lineHeight: 26 },
   almanacCard: { marginTop: 12, overflow: 'hidden', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   almanacSummaryRow: { minHeight: 52, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
   almanacPressed: { opacity: 0.7 },

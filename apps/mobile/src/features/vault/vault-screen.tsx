@@ -4,6 +4,8 @@ import type { RelativePathString } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
+import { desktopFormStyle } from '../../shared/theme/desktop-layout';
 import { feedback } from '../../shared/feedback';
 import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import { AppKeyboardAvoidingView } from '../../shared/components/app-keyboard-avoiding-view';
@@ -50,8 +52,8 @@ export default function PasswordVaultScreen() {
     return <SafeAreaView style={styles.safeArea}>
       <ToolPageHeader onBack={() => router.back()} right={<><ToolPageHeaderAction accessibilityLabel="立即锁定密码本" onPress={vault.lock}><SymbolView name={{ android: 'lock', ios: 'lock', web: 'lock' }} size={20} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction><ToolPageHeaderAction accessibilityLabel="密码本安全设置" onPress={() => router.push('/vault/settings')}><SymbolView name={{ android: 'shield', ios: 'checkmark.shield', web: 'shield' }} size={20} tintColor={colors.life} type="hierarchical" /></ToolPageHeaderAction></>} title="我的密码本" />
       <AppKeyboardAvoidingView key="unlocked" mode="system" style={styles.flex}>
-        <ScrollView contentContainerStyle={styles.content} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <View style={[styles.searchField, searchFocused && styles.searchFieldFocused]}>
+        <ScrollView contentContainerStyle={[styles.content, isDesktopShell() && desktopFormStyle]} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <View accessibilityRole="search" style={[styles.searchField, searchFocused && styles.searchFieldFocused]}>
           <View style={styles.searchIcon}><SymbolView name={{ android: 'search', ios: 'magnifyingglass', web: 'search' }} pointerEvents="none" size={17} tintColor={searchFocused ? colors.life : colors.inkFaint} type="hierarchical" /></View>
           <TextInput accessibilityLabel="搜索密码名称、账号或网址" autoCapitalize="none" autoCorrect={false} importantForAutofill="no" maxLength={256} onBlur={() => setSearchFocused(false)} onChangeText={setSearchQuery} onFocus={() => setSearchFocused(true)} placeholder="搜索名称、账号或网址" placeholderTextColor={colors.inkFaint} returnKeyType="search" style={styles.searchInput} textContentType="none" value={searchQuery} />
           {searchQuery ? <Pressable accessibilityLabel="清除密码本搜索" accessibilityRole="button" hitSlop={8} onPress={() => setSearchQuery('')} style={({ pressed }) => [styles.clearSearchButton, pressed && styles.clearSearchButtonPressed]}><SymbolView name={{ android: 'close', ios: 'xmark.circle.fill', web: 'close' }} pointerEvents="none" size={17} tintColor={colors.inkFaint} type="hierarchical" /></Pressable> : null}
@@ -66,7 +68,7 @@ export default function PasswordVaultScreen() {
   return <SafeAreaView style={styles.safeArea}>
     <ToolPageHeader onBack={() => router.back()} title="我的密码本" />
     <AppKeyboardAvoidingView key="auth" mode="system" style={styles.flex}>
-      <ScrollView contentContainerStyle={styles.authContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.authContent, isDesktopShell() && desktopFormStyle]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={styles.lockIllustration}><View style={styles.lockRing}><SymbolView name={{ android: 'lock', ios: 'lock.fill', web: 'lock' }} size={31} tintColor={colors.life} type="hierarchical" /></View></View>
         <Text style={styles.authTitle}>{creating ? '创建主密码' : '输入主密码'}</Text>
         <Text style={styles.authHint}>{creating ? '至少 6 个字符，忘记后无法找回。' : '解锁后即可查看密码记录。'}</Text>

@@ -19,6 +19,7 @@ import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-s
 import { ToolPageHeader, ToolPageHeaderAction } from '../../shared/components/tool-page-header';
 import { BookListCover } from './book-list-cover';
 import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
+import { desktopContentStyle } from '../../shared/theme/desktop-layout';
 
 type SortMode = 'reading' | 'imported' | 'title';
 
@@ -406,7 +407,7 @@ export default function BookshelfScreen() {
     </View>
 
     <View style={styles.controls}>
-      <View style={styles.searchBar}>
+      <View accessibilityRole="search" style={styles.searchBar}>
         <SymbolView name={{ android: 'search', ios: 'magnifyingglass', web: 'search' }} size={18} tintColor={colors.inkFaint} type="hierarchical" />
         <TextInput accessibilityLabel="搜索书名或作者" onChangeText={setSearch} placeholder="搜索书名或作者" placeholderTextColor={colors.inkFaint} style={styles.searchInput} value={search} />
         {search ? <Pressable accessibilityLabel="清除书架搜索" onPress={() => setSearch('')} style={styles.clearSearch}><SymbolView name={{ android: 'cancel', ios: 'xmark.circle.fill', web: 'cancel' }} size={17} tintColor={colors.inkFaint} type="hierarchical" /></Pressable> : null}
@@ -423,14 +424,14 @@ export default function BookshelfScreen() {
   return <SafeAreaView style={styles.safe}>
     <ToolPageHeader
       onBack={() => router.back()}
-      right={<ToolPageHeaderAction accessibilityLabel={importing ? '正在导入书籍' : '导入书籍'} disabled={importing} onPress={() => setImportOptionsVisible(true)}>{importing ? <ActivityIndicator color={colors.life} size="small" /> : <SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={22} tintColor={colors.life} type="hierarchical" />}</ToolPageHeaderAction>}
+      right={<ToolPageHeaderAction accessibilityLabel={importing ? '正在导入书籍' : '导入书籍'} disabled={importing} onPress={() => setImportOptionsVisible(true)}>{importing ? <ActivityIndicator color={colors.life} size="small" /> : <SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={20} tintColor={colors.life} type="hierarchical" />}</ToolPageHeaderAction>}
       title="我的书架"
     />
     <FlatList
       key={isDesktopShell() ? 'books-grid' : 'books-list'}
       numColumns={isDesktopShell() ? 2 : 1}
       columnWrapperStyle={isDesktopShell() ? styles.bookGridRow : undefined}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, isDesktopShell() && desktopContentStyle]}
       data={visible}
       initialNumToRender={12}
       keyboardDismissMode="on-drag"
