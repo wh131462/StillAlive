@@ -97,6 +97,19 @@ textarea:focus-visible {
 }
 [role="search"]:focus-within { border-color: var(--still-focus, #1E5C45); }
 [role="search"] input:focus-visible { outline: none; }
+[data-testid="desktop-command-input"]:focus-visible { outline: none; }
+[data-testid="desktop-command-input-row"]:focus-within { border-bottom-color: var(--still-focus, #1E5C45); }
+[data-testid="desktop-topbar"], [data-testid="desktop-sidebar-brand"] {
+  -webkit-app-region: drag;
+  -webkit-user-select: none;
+}
+[data-testid="desktop-topbar"] [role="button"],
+[data-testid="desktop-topbar"] [role="link"],
+[data-testid="desktop-topbar"] input {
+  -webkit-app-region: no-drag;
+}
+[data-testid="desktop-sidebar-brand"] [role="button"] { -webkit-app-region: no-drag; }
+body { overflow: hidden !important; }
 * { scrollbar-width: thin; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb {
@@ -130,6 +143,7 @@ export function DesktopShell({ children }: PropsWithChildren) {
   const { configLoaded, enabled: aiEnabled } = useAi();
   const { people, todayCheckIn, preferences } = useAppState();
   const [collapsed, setCollapsed] = useState(false);
+  const [windowMaximized, setWindowMaximized] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ personId: string; x: number; y: number } | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -190,6 +204,24 @@ export function DesktopShell({ children }: PropsWithChildren) {
   }, [pathname, people]);
   const items = NAV_ITEMS.filter((item) => item.key !== 'ai' || (configLoaded && aiEnabled));
   const searchShortcut = getDesktopBridge()?.app.platform === 'darwin' ? '⌘ K' : 'Ctrl K';
+  const desktopPlatform = getDesktopBridge()?.app.platform ?? '';
+  const isMacWindow = desktopPlatform === 'darwin';
+  const usesCustomWindowControls = desktopPlatform === 'win32' || desktopPlatform === 'linux';
+
+  useEffect(() => {
+    if (!usesCustomWindowControls) return;
+    const bridge = getDesktopBridge();
+    if (!bridge) return;
+    let active = true;
+    void bridge.window.isMaximized().then((value) => {
+      if (active) setWindowMaximized(value);
+    }).catch(() => undefined);
+    const dispose = bridge.window.onMaximizedChange(setWindowMaximized);
+    return () => {
+      active = false;
+      dispose();
+    };
+  }, [usesCustomWindowControls]);
 
   const renderNavItem = (item: DesktopNavItem) => {
     const active = isNavItemActive(pathname, item);
@@ -226,14 +258,21 @@ export function DesktopShell({ children }: PropsWithChildren) {
 
   return (
     <View style={styles.root}>
-      <View style={[styles.sidebar, collapsed && styles.sidebarCollapsed]}>
-        <View style={[styles.brand, collapsed && styles.brandCollapsed]}>
-          {collapsed
-            ? <Text style={styles.brandMark}>仍</Text>
-            : <View>
-              <Text style={styles.brandEyebrow}>STILL ALIVE</Text>
-              <Text style={styles.brandName}>仍在</Text>
-            </View>}
+      <View style={[styles.sidebar, isMacWindow && styles.sidebarMac, collapsed && styles.sidebarCollapsed]}>
+        <View style={[styles.brandRow, collapsed && styles.brandRowCollapsed]} testID="desktop-sidebar-brand">
+          {collapsed ? null : <View style={styles.brand}>
+            <Text style={styles.brandEyebrow}>STILL ALIVE</Text>
+            <Text style={styles.brandName}>仍在</Text>
+          </View>}
+          <Pressable
+            accessibilityLabel={collapsed ? '显示侧栏' : '收起侧栏'}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: !collapsed }}
+            onPress={() => setCollapsed((current) => !current)}
+            style={({ pressed }) => [styles.collapseButton, pressed && styles.pressed]}
+          >
+            <SymbolView name={collapsed ? { android: 'keyboard_double_arrow_right', ios: 'chevron.right.2', web: 'keyboard_double_arrow_right' } : { android: 'keyboard_double_arrow_left', ios: 'chevron.left.2', web: 'keyboard_double_arrow_left' }} pointerEvents="none" size={16} tintColor={colors.inkFaint} type="hierarchical" />
+          </Pressable>
         </View>
 
         <Pressable
@@ -270,7 +309,7 @@ export function DesktopShell({ children }: PropsWithChildren) {
       </View>
 
       <View style={styles.main}>
-        <View style={styles.topbar}>
+        <View style={[styles.topbar, usesCustomWindowControls && styles.topbarWithWindowControls]} testID="desktop-topbar">
           <View style={styles.topbarLead}><Text numberOfLines={1} style={styles.breadcrumb}>STILL ALIVE / {title}</Text></View>
           <Pressable
             accessibilityHint={`打开命令面板（${searchShortcut}）`}
@@ -283,17 +322,7 @@ export function DesktopShell({ children }: PropsWithChildren) {
             <Text numberOfLines={1} style={styles.searchPlaceholder}>搜索记录、人物或功能</Text>
             <View style={styles.searchShortcut}><Text style={styles.searchShortcutText}>{searchShortcut}</Text></View>
           </Pressable>
-          <View style={styles.topbarActions}>
-            <Pressable
-              accessibilityLabel={collapsed ? '显示侧栏' : '收起侧栏'}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: !collapsed }}
-              onPress={() => setCollapsed((current) => !current)}
-              style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-            >
-              <SymbolView name={{ android: 'view_sidebar', ios: 'sidebar.left', web: 'view_sidebar' }} pointerEvents="none" size={18} tintColor={colors.inkSoft} type="hierarchical" />
-            </Pressable>
-          </View>
+          {usesCustomWindowControls ? <DesktopWindowControls maximized={windowMaximized} /> : null}
         </View>
         <View style={styles.content}>
           {activePersonId ? (
@@ -334,6 +363,47 @@ export function DesktopShell({ children }: PropsWithChildren) {
   );
 }
 
+function DesktopWindowControls({ maximized }: { maximized: boolean }) {
+  const bridge = getDesktopBridge();
+  const [hovered, setHovered] = useState<'minimize' | 'maximize' | 'close' | null>(null);
+  if (!bridge) return null;
+  const hover = (part: 'minimize' | 'maximize' | 'close') => ({
+    onHoverIn: () => setHovered(part),
+    onHoverOut: () => setHovered((current) => current === part ? null : current)
+  });
+  return (
+    <View style={styles.windowControls}>
+      <Pressable
+        accessibilityLabel="最小化窗口"
+        accessibilityRole="button"
+        onPress={() => void bridge.window.minimize()}
+        {...hover('minimize')}
+        style={({ pressed }) => [styles.windowControl, hovered === 'minimize' && styles.windowControlHover, pressed && styles.pressed]}
+      >
+        <SymbolView name={{ android: 'minimize', ios: 'minus', web: 'minimize' }} pointerEvents="none" size={16} tintColor={colors.inkSoft} type="hierarchical" />
+      </Pressable>
+      <Pressable
+        accessibilityLabel={maximized ? '还原窗口' : '最大化窗口'}
+        accessibilityRole="button"
+        onPress={() => void bridge.window.toggleMaximize()}
+        {...hover('maximize')}
+        style={({ pressed }) => [styles.windowControl, hovered === 'maximize' && styles.windowControlHover, pressed && styles.pressed]}
+      >
+        <SymbolView name={maximized ? { android: 'filter_none', ios: 'square.on.square', web: 'filter_none' } : { android: 'maximize', ios: 'square', web: 'maximize' }} pointerEvents="none" size={16} tintColor={colors.inkSoft} type="hierarchical" />
+      </Pressable>
+      <Pressable
+        accessibilityLabel="关闭窗口"
+        accessibilityRole="button"
+        onPress={() => void bridge.window.close()}
+        {...hover('close')}
+        style={({ pressed }) => [styles.windowControl, hovered === 'close' && styles.windowControlCloseHover, pressed && styles.pressed]}
+      >
+        <SymbolView name={{ android: 'close', ios: 'xmark', web: 'close' }} pointerEvents="none" size={17} tintColor={hovered === 'close' ? colors.onLife : colors.inkSoft} type="hierarchical" />
+      </Pressable>
+    </View>
+  );
+}
+
 const styles = createThemedStyles(() => StyleSheet.create({
   root: { flex: 1, flexDirection: 'row', backgroundColor: colors.paper },
   sidebar: {
@@ -345,12 +415,14 @@ const styles = createThemedStyles(() => StyleSheet.create({
     borderRightWidth: 1,
     borderRightColor: colors.line
   },
-  sidebarCollapsed: { width: 68, paddingHorizontal: spacing.sm, alignItems: 'center' },
-  brand: { minHeight: 52, paddingHorizontal: spacing.xs, justifyContent: 'center' },
-  brandCollapsed: { alignItems: 'center' },
+  sidebarCollapsed: { width: 88, paddingHorizontal: spacing.sm, alignItems: 'center' },
+  sidebarMac: { paddingTop: 38 },
+  brandRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, alignSelf: 'stretch' },
+  brandRowCollapsed: { justifyContent: 'center' },
+  brand: { flex: 1, paddingHorizontal: spacing.xs, justifyContent: 'center' },
+  collapseButton: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 6, backgroundColor: colors.paper },
   brandEyebrow: { color: colors.inkFaint, fontSize: typography.size.meta, letterSpacing: 1.2, fontWeight: '600' },
   brandName: { color: colors.ink, fontSize: typography.size.title, fontWeight: '700', marginTop: 2 },
-  brandMark: { color: colors.life, fontSize: 24, fontWeight: '800' },
   newButton: {
     height: 38,
     borderRadius: radius.md,
@@ -396,14 +468,17 @@ const styles = createThemedStyles(() => StyleSheet.create({
     backgroundColor: colors.sheet
   },
   topbarLead: { flex: 1, minWidth: 0 },
+  topbarWithWindowControls: { paddingRight: spacing.lg + 138 },
   breadcrumb: { color: colors.inkFaint, fontSize: typography.size.meta, letterSpacing: 1.1, fontWeight: '600' },
   searchTrigger: { width: 360, maxWidth: '46%', height: 32, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderColor: colors.line, borderRadius: 8, backgroundColor: colors.paper },
   searchTriggerPressed: { opacity: 0.72 },
   searchPlaceholder: { flex: 1, color: colors.inkFaint, fontSize: typography.size.caption },
   searchShortcut: { minWidth: 28, height: 20, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 4, backgroundColor: colors.sheet },
   searchShortcutText: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 10 },
-  topbarActions: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: spacing.xs },
-  iconButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 6 },
+  windowControls: { position: 'absolute', top: 0, right: 0, height: 52, flexDirection: 'row' },
+  windowControl: { width: 46, height: 52, alignItems: 'center', justifyContent: 'center' },
+  windowControlHover: { backgroundColor: colors.sheetSubtle },
+  windowControlCloseHover: { backgroundColor: colors.danger },
   content: { flex: 1, minHeight: 0 },
   pressed: { opacity: 0.72 }
 }));

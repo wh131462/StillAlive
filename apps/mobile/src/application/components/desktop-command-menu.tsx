@@ -136,7 +136,7 @@ export function DesktopCommandMenu({ onClose, onNewPost, onToggleSidebar }: Desk
     <View style={styles.overlay}>
       <Pressable accessibilityLabel="关闭搜索" accessibilityRole="button" onPress={onClose} style={StyleSheet.absoluteFill} />
       <View accessibilityLabel="搜索面板" style={styles.panel}>
-        <View style={styles.inputRow}>
+        <View style={styles.inputRow} testID="desktop-command-input-row">
           <SymbolView name={{ android: 'search', ios: 'magnifyingglass', web: 'search' }} pointerEvents="none" size={18} tintColor={colors.inkFaint} type="hierarchical" />
           <TextInput
             accessibilityLabel="搜索记录、人物或功能"
@@ -145,6 +145,7 @@ export function DesktopCommandMenu({ onClose, onNewPost, onToggleSidebar }: Desk
             placeholder="搜索记录、人物或功能"
             placeholderTextColor={colors.inkFaint}
             style={styles.input}
+            testID="desktop-command-input"
             value={query}
           />
           <Text style={styles.escHint}>Esc</Text>
@@ -157,7 +158,6 @@ export function DesktopCommandMenu({ onClose, onNewPost, onToggleSidebar }: Desk
               accessibilityRole="button"
               key={item.id}
               onPress={() => activate(item)}
-              onHoverIn={() => setActiveIndex(index)}
               style={[styles.resultRow, index === activeIndex && styles.resultRowActive]}
             >
               <Text style={[styles.resultKind, index === activeIndex && styles.resultKindActive]}>{item.kind}</Text>
