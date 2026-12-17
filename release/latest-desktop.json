@@ -1,0 +1,12 @@
+{
+  "versionName": "1.1.29",
+  "releaseUrl": "https://github.com/wh131462/StillAlive/releases/tag/v1.1.29",
+  "downloads": {
+    "darwin-arm64": "https://github.com/wh131462/StillAlive/releases/download/v1.1.29/StillAlive-1.1.29-mac-arm64.dmg",
+    "darwin-x64": "https://github.com/wh131462/StillAlive/releases/download/v1.1.29/StillAlive-1.1.29-mac-x64.dmg",
+    "win32-x64": "https://github.com/wh131462/StillAlive/releases/download/v1.1.29/StillAlive-1.1.29-win-x64.exe",
+    "linux-x64": "https://github.com/wh131462/StillAlive/releases/download/v1.1.29/StillAlive-1.1.29-linux-x64.AppImage",
+    "linux-x64-deb": "https://github.com/wh131462/StillAlive/releases/download/v1.1.29/StillAlive-1.1.29-linux-x64.deb"
+  },
+  "releaseNotes": "记录新增“喜欢”标记，首页和详情都可直接切换；评论改为“昵称：正文”纯文字样式。\nAI 提问展示引用记录并可点开原文，支持按昨天、上周等时间范围查找，记录详情问询更聚焦；隐私人物的资料不再进入 AI。统一头像样式，摘抄解释、记账识别与日记生成更快，长回答不再超时。\n修复重复提问、引用角标与标签汇总异常，Android 选图排序更稳，AI 报错附带服务商说明。"
+}

@@ -17,7 +17,7 @@ interface ParsedDesktopUpdate {
   downloads: Record<string, string>;
 }
 
-const GITHUB_RELEASE_LATEST = 'https://github.com/wh131462/StillAlive/releases/latest/download/latest.json';
+const GITHUB_RELEASE_LATEST = 'https://github.com/wh131462/StillAlive/releases/latest/download/latest-desktop.json';
 const GITHUB_PROXY_RELEASE_LATEST = `https://gh-proxy.com/${GITHUB_RELEASE_LATEST}`;
 
 export function compareVersions(left: string, right: string): number {
@@ -38,8 +38,8 @@ export function desktopUpdateKey(platform: string = process.platform, arch: stri
 export function parseDesktopUpdatePayload(payload: unknown): ParsedDesktopUpdate | null {
   if (!payload || typeof payload !== 'object') return null;
   const record = payload as Record<string, unknown>;
-  const desktop = record.desktop && typeof record.desktop === 'object' ? record.desktop as Record<string, unknown> : null;
-  if (!desktop) return null;
+  // latest-desktop.json 是桌面端专用清单；兼容旧版 latest.json 的 desktop 嵌套结构。
+  const desktop = record.desktop && typeof record.desktop === 'object' ? record.desktop as Record<string, unknown> : record;
   const versionName = typeof desktop.versionName === 'string' ? desktop.versionName : typeof record.versionName === 'string' ? record.versionName : '';
   if (!versionName.trim()) return null;
   const downloads: Record<string, string> = {};
@@ -71,7 +71,7 @@ export function evaluateDesktopUpdate(payload: unknown, currentVersion: string, 
 
 export function getDesktopUpdateManifestUrls(): string[] {
   const override = process.env.STILL_ALIVE_DESKTOP_UPDATE_URL?.trim();
-  if (override) return [override.endsWith('.json') ? override : `${override.replace(/\/+$/u, '')}/latest.json`];
+  if (override) return [override.endsWith('.json') ? override : `${override.replace(/\/+$/u, '')}/latest-desktop.json`];
   return [GITHUB_RELEASE_LATEST, GITHUB_PROXY_RELEASE_LATEST];
 }
 
@@ -129,7 +129,7 @@ export async function checkForDesktopUpdates(window: BrowserWindow, options: { m
   return result;
 }
 
-/** 启动后静默检查一次 GitHub Releases 的 latest.json；发现新版本时弹窗并打开对应安装包下载。 */
+/** 启动后静默检查一次 GitHub Releases 的 latest-desktop.json；发现新版本时弹窗并打开对应安装包下载。 */
 export function installDesktopUpdater(window: BrowserWindow): void {
   if (!app.isPackaged) return;
   const start = (): void => {

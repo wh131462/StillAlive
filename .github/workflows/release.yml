@@ -3,12 +3,21 @@ name: Release
 on:
   workflow_dispatch:
     inputs:
+      target:
+        description: 发布目标；all 要求 Android 与桌面版本一致
+        required: false
+        default: all
+        type: choice
+        options:
+          - all
+          - android
+          - desktop
       version:
-        description: 发布版本，留空使用 app.json 中的版本
+        description: 可选，校验目标端版本；all 要求两端版本一致
         required: false
         type: string
       releaseNotes:
-        description: 更新详情，支持使用 \n 换行，留空使用已提交的 latest.json
+        description: 更新详情，支持使用 \n 换行，留空使用已提交的对应清单
         required: false
         type: string
   push:
@@ -25,12 +34,35 @@ concurrency:
 env:
   RELEASE_VERSION: ${{ inputs.version }}
   RELEASE_NOTES: ${{ inputs.releaseNotes }}
-  NODE_VERSION: '24'
-  PNPM_VERSION: '9.15.0'
 
 jobs:
+  plan:
+    if: "${{ github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'feat: v') || startsWith(github.event.head_commit.message, 'feat(android): v') || startsWith(github.event.head_commit.message, 'feat(desktop): v') }}"
+    runs-on: ubuntu-latest
+    outputs:
+      target: ${{ steps.plan.outputs.target }}
+      tag: ${{ steps.plan.outputs.tag }}
+      android_version: ${{ steps.plan.outputs.android_version }}
+      desktop_version: ${{ steps.plan.outputs.desktop_version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Resolve release plan
+        id: plan
+        env:
+          INPUT_TARGET: ${{ inputs.target }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: node ./scripts/release.mjs --plan >> "$GITHUB_OUTPUT"
+
   android:
-    if: "${{ github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'feat: v') }}"
+    needs: plan
+    if: ${{ needs.plan.outputs.target == 'all' || needs.plan.outputs.target == 'android' }}
     runs-on: ubuntu-latest
     env:
       STILL_ALIVE_ANDROID_KEYSTORE_BASE64: ${{ secrets.STILL_ALIVE_ANDROID_KEYSTORE_BASE64 }}
@@ -79,9 +111,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Prepare release metadata
-        run: node ./scripts/release.mjs --ci
-
       - name: Restore production keystore
         env:
           STILL_ALIVE_ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/still-alive-release.jks
@@ -105,7 +134,8 @@ jobs:
           path: apps/mobile/android/app/build/outputs/apk/release/still-alive-pro-v*.apk
 
   desktop:
-    if: "${{ github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'feat: v') }}"
+    needs: plan
+    if: ${{ needs.plan.outputs.target == 'all' || needs.plan.outputs.target == 'desktop' }}
     name: Desktop (${{ matrix.os }})
     strategy:
       fail-fast: false
@@ -157,9 +187,6 @@ jobs:
             sudo apt-get install -y "$package" || true
           done
 
-      - name: Prepare release metadata
-        run: node ./scripts/release.mjs --ci
-
       - name: Export web renderer
         run: pnpm desktop:web
 
@@ -202,9 +229,11 @@ jobs:
             output/desktop/StillAlive-*.deb
 
   publish:
-    if: "${{ github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'feat: v') }}"
-    needs: [android, desktop]
+    needs: [plan, android, desktop]
+    if: ${{ always() && needs.plan.result == 'success' && (needs.android.result == 'success' || needs.android.result == 'skipped') && (needs.desktop.result == 'success' || needs.desktop.result == 'skipped') }}
     runs-on: ubuntu-latest
+    env:
+      RELEASE_TARGET: ${{ needs.plan.outputs.target }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -224,6 +253,12 @@ jobs:
           pattern: release-*
           merge-multiple: true
 
+      - name: Carry Android APK for legacy updater compatibility
+        if: ${{ needs.plan.outputs.target == 'desktop' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download --repo "$GITHUB_REPOSITORY" --pattern 'still-alive-pro-v*.apk' --dir release-assets --clobber
+
       - name: Prepare release notes and checksums
         run: |
           node ./scripts/release-notes.mjs release-notes.md
@@ -233,12 +268,13 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.plan.outputs.tag }}
         run: |
-          version="$(node -p "require('./apps/mobile/app.json').expo.version")"
-          gh release create "v$version" \
+          gh release create "$RELEASE_TAG" \
             release-assets/* \
             release/latest.json \
+            release/latest-desktop.json \
             --latest \
             --target "$GITHUB_SHA" \
-            --title "v$version" \
+            --title "$RELEASE_TAG" \
             --notes-file release-notes.md

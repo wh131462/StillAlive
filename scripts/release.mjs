@@ -12,7 +12,9 @@ const ROOT_PACKAGE_PATH = path.join(ROOT_DIR, 'package.json');
 const MOBILE_PACKAGE_PATH = path.join(ROOT_DIR, 'apps/mobile/package.json');
 const DESKTOP_PACKAGE_PATH = path.join(ROOT_DIR, 'apps/desktop/package.json');
 const APP_CONFIG_PATH = path.join(ROOT_DIR, 'apps/mobile/app.json');
-const MANIFEST_PATH = path.join(ROOT_DIR, 'release/latest.json');
+const ANDROID_MANIFEST_PATH = path.join(ROOT_DIR, 'release/latest.json');
+const DESKTOP_MANIFEST_PATH = path.join(ROOT_DIR, 'release/latest-desktop.json');
+const RELEASE_TARGETS = new Set(['all', 'android', 'desktop']);
 
 await main().catch((cause) => {
   console.error(`发布准备失败：${cause instanceof Error ? cause.message : String(cause)}`);
@@ -20,6 +22,10 @@ await main().catch((cause) => {
 });
 
 async function main() {
+  if (process.argv.includes('--plan')) {
+    await printReleasePlan();
+    return;
+  }
   if (process.argv.includes('--ci')) {
     await prepareForCi();
     return;
@@ -27,30 +33,115 @@ async function main() {
   await prepareInteractiveRelease();
 }
 
+async function readReleaseState() {
+  const appConfig = await readJson(APP_CONFIG_PATH);
+  const desktopPackage = await readJson(DESKTOP_PACKAGE_PATH);
+  return {
+    appConfig,
+    desktopPackage,
+    androidVersion: validateVersion(appConfig.expo.version),
+    desktopVersion: validateVersion(desktopPackage.version),
+    buildCode: validateBuildCode(appConfig.expo.android.versionCode),
+  };
+}
+
+function validateTarget(value) {
+  const target = String(value ?? '').trim() || 'all';
+  if (!RELEASE_TARGETS.has(target)) throw new Error(`发布目标无效：${value}（可选 all/android/desktop）`);
+  return target;
+}
+
+function includesAndroid(target) {
+  return target === 'all' || target === 'android';
+}
+
+function includesDesktop(target) {
+  return target === 'all' || target === 'desktop';
+}
+
+function releaseTag(target, androidVersion, desktopVersion) {
+  if (target === 'android') return `android-v${androidVersion}`;
+  if (target === 'desktop') return `desktop-v${desktopVersion}`;
+  if (androidVersion !== desktopVersion) {
+    throw new Error(`目标 all 要求 Android 与桌面版本一致（当前 ${androidVersion} / ${desktopVersion}）；请分别使用 target=android 和 target=desktop`);
+  }
+  return `v${androidVersion}`;
+}
+
+function assertRequestedVersion(target, state, requestedVersion) {
+  if (!requestedVersion) return;
+  const version = validateVersion(requestedVersion);
+  if (includesAndroid(target) && version !== state.androidVersion) {
+    throw new Error(`发布版本 ${version} 与 Android app.json 的 ${state.androidVersion} 不一致`);
+  }
+  if (includesDesktop(target) && version !== state.desktopVersion) {
+    throw new Error(`发布版本 ${version} 与桌面 package.json 的 ${state.desktopVersion} 不一致`);
+  }
+}
+
+function parseReleaseCommitMessage(message) {
+  const match = /^feat(?:\((android|desktop)\))?: v(\d+\.\d+\.\d+)$/u.exec(message.trim());
+  if (!match) return null;
+  return { target: match[1] ?? 'all', version: match[2] };
+}
+
+async function printReleasePlan() {
+  const state = await readReleaseState();
+  let target;
+  let requestedVersion = process.env.INPUT_VERSION?.trim() || '';
+  if (process.env.GITHUB_EVENT_NAME === 'push') {
+    const parsed = parseReleaseCommitMessage(gitOutput(['log', '-1', '--pretty=%s']));
+    if (!parsed) throw new Error('Push 发布提交标题必须匹配 feat: vX.Y.Z、feat(android): vX.Y.Z 或 feat(desktop): vX.Y.Z');
+    target = parsed.target;
+    requestedVersion = parsed.version;
+  } else {
+    target = validateTarget(process.env.INPUT_TARGET);
+  }
+  assertRequestedVersion(target, state, requestedVersion);
+  const tag = releaseTag(target, state.androidVersion, state.desktopVersion);
+  console.log([
+    `target=${target}`,
+    `tag=${tag}`,
+    `android_version=${state.androidVersion}`,
+    `desktop_version=${state.desktopVersion}`,
+    `android_build_code=${state.buildCode}`,
+  ].join('\n'));
+}
+
 async function prepareInteractiveRelease() {
   if (!process.stdin.isTTY || !process.stdout.isTTY) throw new Error('交互式发布需要在终端中运行');
   ensureCleanWorktree();
   ensureReleaseBranch();
 
-  const appConfig = await readJson(APP_CONFIG_PATH);
-  const currentVersion = validateVersion(appConfig.expo.version);
-  const currentBuildCode = validateBuildCode(appConfig.expo.android.versionCode);
-  const defaultVersion = incrementPatch(currentVersion);
+  const state = await readReleaseState();
   const terminal = createInterface({ input: process.stdin, output: process.stdout });
 
   try {
+    const targetInput = (await terminal.question('发布目标 [all]（all/android/desktop）：')).trim();
+    const target = validateTarget(targetInput);
+    const currentVersion = target === 'desktop'
+      ? state.desktopVersion
+      : target === 'android'
+        ? state.androidVersion
+        : maxVersion(state.androidVersion, state.desktopVersion);
+    const defaultVersion = incrementPatch(currentVersion);
     const versionInput = (await terminal.question(`版本号 [${defaultVersion}]：`)).trim();
     const version = validateVersion(versionInput || defaultVersion);
     assertVersionGreater(version, currentVersion);
-    ensureTagDoesNotExist(`v${version}`);
+
+    const nextAndroidVersion = includesAndroid(target) ? version : state.androidVersion;
+    const nextDesktopVersion = includesDesktop(target) ? version : state.desktopVersion;
+    const tag = releaseTag(target, nextAndroidVersion, nextDesktopVersion);
+    ensureTagDoesNotExist(tag);
 
     const releaseNotes = await readMultilineInput(terminal);
-    const buildCode = currentBuildCode + 1;
+    const buildCode = includesAndroid(target) ? state.buildCode + 1 : state.buildCode;
     const summary = [
+      `目标：${target}`,
       `版本：${currentVersion} -> ${version}`,
-      `构建号：${currentBuildCode} -> ${buildCode}`,
+      ...(includesAndroid(target) ? [`Android 构建号：${state.buildCode} -> ${buildCode}`] : []),
       `更新详情：${releaseNotes || '无'}`,
-      `提交：feat: v${version}`,
+      `提交：${target === 'all' ? `feat: v${version}` : `feat(${target}): v${version}`}`,
     ].join('\n');
     console.log(`\n${summary}\n`);
 
@@ -66,22 +157,30 @@ async function prepareInteractiveRelease() {
     const repository = resolveGitHubRepository();
 
     rootPackage.version = version;
-    mobilePackage.version = version;
-    desktopPackage.version = version;
-    appConfig.expo.version = version;
-    appConfig.expo.android.versionCode = buildCode;
-    appConfig.expo.ios.buildNumber = String(buildCode);
+    if (includesAndroid(target)) {
+      mobilePackage.version = version;
+      state.appConfig.expo.version = version;
+      state.appConfig.expo.android.versionCode = buildCode;
+      state.appConfig.expo.ios.buildNumber = String(buildCode);
+    }
+    if (includesDesktop(target)) desktopPackage.version = version;
 
-    await Promise.all([
-      writeJson(ROOT_PACKAGE_PATH, rootPackage),
-      writeJson(MOBILE_PACKAGE_PATH, mobilePackage),
-      writeJson(DESKTOP_PACKAGE_PATH, desktopPackage),
-      writeJson(APP_CONFIG_PATH, appConfig),
-      writeManifest({ buildCode, releaseNotes, repository, version }),
-    ]);
+    await writeJson(ROOT_PACKAGE_PATH, rootPackage);
+    if (includesAndroid(target)) {
+      await writeJson(MOBILE_PACKAGE_PATH, mobilePackage);
+      await writeJson(APP_CONFIG_PATH, state.appConfig);
+      await writeAndroidManifest({ buildCode, releaseNotes, repository, tag, version: nextAndroidVersion });
+    }
+    if (includesDesktop(target)) {
+      await writeJson(DESKTOP_PACKAGE_PATH, desktopPackage);
+      await writeDesktopManifest({ releaseNotes, repository, tag, version: nextDesktopVersion });
+    }
 
-    runGit(['add', 'package.json', 'apps/mobile/package.json', 'apps/desktop/package.json', 'apps/mobile/app.json', 'release/latest.json']);
-    runGit(['commit', '-m', `feat: v${version}`]);
+    const stagedFiles = ['package.json'];
+    if (includesAndroid(target)) stagedFiles.push('apps/mobile/package.json', 'apps/mobile/app.json', 'release/latest.json');
+    if (includesDesktop(target)) stagedFiles.push('apps/desktop/package.json', 'release/latest-desktop.json');
+    runGit(['add', ...stagedFiles]);
+    runGit(['commit', '-m', target === 'all' ? `feat: v${version}` : `feat(${target}): v${version}`]);
     console.log(`\n发布提交已创建。推送后将触发 CI：git push origin ${currentBranch()}`);
   } finally {
     terminal.close();
@@ -89,69 +188,65 @@ async function prepareInteractiveRelease() {
 }
 
 async function prepareForCi() {
-  const appConfig = await readJson(APP_CONFIG_PATH);
-  const configuredVersion = validateVersion(appConfig.expo.version);
-  const requestedVersion = resolveCiVersion(configuredVersion);
-  if (requestedVersion !== configuredVersion) {
-    throw new Error(`发布版本 ${requestedVersion} 与 app.json 的 ${configuredVersion} 不一致`);
-  }
-
-  const buildCode = validateBuildCode(appConfig.expo.android.versionCode);
-  const desktopPackage = await readJson(DESKTOP_PACKAGE_PATH);
-  if (desktopPackage.version !== requestedVersion) {
-    desktopPackage.version = requestedVersion;
-    await writeJson(DESKTOP_PACKAGE_PATH, desktopPackage);
-  }
-  const existingManifest = await readExistingManifest();
-  const releaseNotes = normalizeReleaseNotes(process.env.RELEASE_NOTES || '')
-    || (existingManifest?.versionName === requestedVersion ? normalizeReleaseNotes(existingManifest.releaseNotes || '') : '')
-    || '';
+  const target = validateTarget(process.env.RELEASE_TARGET);
+  const state = await readReleaseState();
+  assertRequestedVersion(target, state, process.env.RELEASE_VERSION?.trim());
+  const tag = releaseTag(target, state.androidVersion, state.desktopVersion);
   const repository = process.env.GITHUB_REPOSITORY?.trim() || resolveGitHubRepository();
-  await writeManifest({ buildCode, releaseNotes, repository, version: requestedVersion });
+  const explicitNotes = normalizeReleaseNotes(process.env.RELEASE_NOTES || '');
+
+  if (includesAndroid(target)) {
+    const existing = await readExistingManifest(ANDROID_MANIFEST_PATH);
+    const releaseNotes = explicitNotes || (existing?.versionName === state.androidVersion ? normalizeReleaseNotes(existing.releaseNotes || '') : '');
+    await writeAndroidManifest({ buildCode: state.buildCode, releaseNotes, repository, tag, version: state.androidVersion });
+  }
+  if (includesDesktop(target)) {
+    const existing = await readExistingManifest(DESKTOP_MANIFEST_PATH);
+    const releaseNotes = explicitNotes || (existing?.versionName === state.desktopVersion ? normalizeReleaseNotes(existing.releaseNotes || '') : '');
+    await writeDesktopManifest({ releaseNotes, repository, tag, version: state.desktopVersion });
+  }
 
   if (process.env.GITHUB_OUTPUT) {
     await appendFile(process.env.GITHUB_OUTPUT, [
-      `version=${requestedVersion}`,
-      `tag=v${requestedVersion}`,
-      `apk_name=still-alive-pro-v${requestedVersion}.apk`,
+      `target=${target}`,
+      `tag=${tag}`,
+      `android_version=${state.androidVersion}`,
+      `desktop_version=${state.desktopVersion}`,
+      `version=${target === 'desktop' ? state.desktopVersion : state.androidVersion}`,
+      `apk_name=still-alive-pro-v${state.androidVersion}.apk`,
       '',
     ].join('\n'));
   }
-  console.log(`已准备 v${requestedVersion}（build ${buildCode}）的 latest.json`);
+  console.log(`已准备 ${tag}（target=${target}）的更新清单`);
 }
 
-function resolveCiVersion(configuredVersion) {
-  const explicitVersion = process.env.RELEASE_VERSION?.trim();
-  if (explicitVersion) return validateVersion(explicitVersion);
-  if (process.env.GITHUB_EVENT_NAME !== 'push') return configuredVersion;
-
-  const subject = gitOutput(['log', '-1', '--pretty=%s']);
-  const match = /^feat: v(\d+\.\d+\.\d+)$/.exec(subject);
-  if (!match) throw new Error('Push 发布提交标题必须严格匹配 feat: vX.Y.Z');
-  return validateVersion(match[1]);
-}
-
-async function writeManifest({ buildCode, releaseNotes, repository, version }) {
+async function writeAndroidManifest({ buildCode, releaseNotes, repository, tag, version }) {
   const apkName = `still-alive-pro-v${version}.apk`;
   const manifest = {
     versionCode: buildCode,
     versionName: version,
-    apkUrl: `https://github.com/${repository}/releases/latest/download/${apkName}`,
-    desktop: {
-      versionName: version,
-      releaseUrl: `https://github.com/${repository}/releases/tag/v${version}`,
-      downloads: {
-        'darwin-arm64': `https://github.com/${repository}/releases/download/v${version}/StillAlive-${version}-mac-arm64.dmg`,
-        'darwin-x64': `https://github.com/${repository}/releases/download/v${version}/StillAlive-${version}-mac-x64.dmg`,
-        'win32-x64': `https://github.com/${repository}/releases/download/v${version}/StillAlive-${version}-win-x64.exe`,
-        'linux-x64': `https://github.com/${repository}/releases/download/v${version}/StillAlive-${version}-linux-x64.AppImage`,
-        'linux-x64-deb': `https://github.com/${repository}/releases/download/v${version}/StillAlive-${version}-linux-x64.deb`,
-      },
+    apkUrl: `https://github.com/${repository}/releases/download/${tag}/${apkName}`,
+  };
+  const normalizedReleaseNotes = normalizeReleaseNotes(releaseNotes);
+  if (normalizedReleaseNotes) manifest.releaseNotes = normalizedReleaseNotes;
+  await writeJson(ANDROID_MANIFEST_PATH, manifest);
+}
+
+async function writeDesktopManifest({ releaseNotes, repository, tag, version }) {
+  const manifest = {
+    versionName: version,
+    releaseUrl: `https://github.com/${repository}/releases/tag/${tag}`,
+    downloads: {
+      'darwin-arm64': `https://github.com/${repository}/releases/download/${tag}/StillAlive-${version}-mac-arm64.dmg`,
+      'darwin-x64': `https://github.com/${repository}/releases/download/${tag}/StillAlive-${version}-mac-x64.dmg`,
+      'win32-x64': `https://github.com/${repository}/releases/download/${tag}/StillAlive-${version}-win-x64.exe`,
+      'linux-x64': `https://github.com/${repository}/releases/download/${tag}/StillAlive-${version}-linux-x64.AppImage`,
+      'linux-x64-deb': `https://github.com/${repository}/releases/download/${tag}/StillAlive-${version}-linux-x64.deb`,
     },
   };
   const normalizedReleaseNotes = normalizeReleaseNotes(releaseNotes);
   if (normalizedReleaseNotes) manifest.releaseNotes = normalizedReleaseNotes;
-  await writeJson(MANIFEST_PATH, manifest);
+  await writeJson(DESKTOP_MANIFEST_PATH, manifest);
 }
 
 async function readMultilineInput(terminal) {
@@ -173,9 +268,9 @@ function normalizeReleaseNotes(value) {
     .trim();
 }
 
-async function readExistingManifest() {
+async function readExistingManifest(manifestPath) {
   try {
-    return await readJson(MANIFEST_PATH);
+    return await readJson(manifestPath);
   } catch (cause) {
     if (cause && typeof cause === 'object' && cause.code === 'ENOENT') return null;
     throw cause;
@@ -233,13 +328,22 @@ function incrementPatch(version) {
   return `${major}.${minor}.${patch + 1}`;
 }
 
-function assertVersionGreater(next, current) {
-  const left = next.split('.').map(Number);
-  const right = current.split('.').map(Number);
+function compareVersions(left, right) {
+  const leftParts = left.split('.').map(Number);
+  const rightParts = right.split('.').map(Number);
   for (let index = 0; index < 3; index += 1) {
-    if (left[index] > right[index]) return;
-    if (left[index] < right[index]) break;
+    if (leftParts[index] > rightParts[index]) return 1;
+    if (leftParts[index] < rightParts[index]) return -1;
   }
+  return 0;
+}
+
+function maxVersion(left, right) {
+  return compareVersions(left, right) >= 0 ? left : right;
+}
+
+function assertVersionGreater(next, current) {
+  if (compareVersions(next, current) > 0) return;
   throw new Error(`新版本 ${next} 必须高于当前版本 ${current}`);
 }
 

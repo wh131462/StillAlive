@@ -218,7 +218,7 @@ async function fetchAndroidUpdateManifest(source: AndroidUpdateSource) {
 
 function resolveManifestDownloadSources(manifest: AndroidUpdateManifest, preferredSource: AndroidUpdateSource, sources: AndroidUpdateSource[]): AndroidUpdateManifest {
   const orderedSources = [preferredSource, ...sources.filter((source) => source !== preferredSource)];
-  const apkUrls = [...new Set(orderedSources.map((source) => source.resolveApkUrl(manifest)))];
+  const apkUrls = [...new Set([manifest.apkUrl.trim(), ...orderedSources.map((source) => source.resolveApkUrl(manifest))].filter(Boolean))];
   apkUrls.forEach((apkUrl) => assertHttpsUrl(apkUrl, 'APK 下载地址'));
   return { ...manifest, apkUrl: apkUrls[0], apkUrls };
 }

@@ -87,9 +87,9 @@ pnpm --filter @still-alive/desktop native:build
 - [V3 PRD](docs/PRD_V3.md)
 - [V3 交互设计稿](docs/design/v3.html)
 
-桌面端启动后会自动读取 GitHub Release 的 `latest.json`（与 Android 共用同一份发布清单）检查新版本；发现更新时弹出说明并打开对应平台安装包下载。帮助菜单也可手动「检查更新…」，`STILL_ALIVE_DESKTOP_UPDATE_URL` 可覆盖为测试清单。发布通过 `.github/workflows/release.yml` 每次全量构建 Android + macOS + Windows + Linux 并统一发布到同一个 GitHub Release；当前 macOS DMG 未签名，发布说明会附「允许任何来源」的安装方法。
+桌面端启动后会自动读取 GitHub Release 的 `latest-desktop.json`（与 Android 的 `latest.json` 分开）检查新版本；发现更新时弹出说明并打开对应平台安装包下载。帮助菜单也可手动「检查更新…」，`STILL_ALIVE_DESKTOP_UPDATE_URL` 可覆盖为测试清单。Android 与桌面端可独立版本发布：Release workflow 选择 `all` / `android` / `desktop`，或推送 `feat: vX.Y.Z` / `feat(android): vX.Y.Z` / `feat(desktop): vX.Y.Z`。当前 macOS DMG 未签名，发布说明会附「允许任何来源」的安装方法。
 
-发布入口：在 GitHub Actions 手动运行 `Release`，或推送 `feat: v版本号` 提交。一次发布会在三个平台 runner 上全量构建 Android APK、macOS dmg/zip（arm64+x64）、Windows NSIS（x64）和 Linux AppImage/deb（x64），然后统一发布到同一个 GitHub Release，并上传由 `scripts/release.mjs` 生成的 `release/latest.json` 与 SHA-256 校验文件。
+发布入口：在 GitHub Actions 手动运行 `Release` 并选择目标端，或按 `scripts/release.mjs` 给出的提交消息推送。Android 用 `app.json` 版本号与 `latest.json`，桌面用 `apps/desktop/package.json` 版本号与 `latest-desktop.json`；target=`all` 时要求两端版本一致。桌面-only 发布不重建 Android，但会把上一版 APK 一并附到新 Release，兼容旧 Android 更新地址。每次 Release 还会上传 SHA-256 校验文件。
 
 
 三端构建与 smoke 矩阵见 `.github/workflows/desktop-ci.yml`；三端冒烟记录见 [桌面端冒烟清单](docs/DESKTOP_SMOKE.md)。
