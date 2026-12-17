@@ -1108,7 +1108,7 @@ function mediaFileExtension(item: Media): string {
 }
 
 function AiActionOption({ disabled = false, hint, label, onPress }: { disabled?: boolean; hint: string; label: string; onPress(): void }) {
-  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.aiActionOption, disabled && styles.aiActionDisabled, pressed && styles.pressed]}><View style={styles.aiActionCopy}><Text style={styles.aiActionLabel}>{label}</Text><Text style={styles.aiActionHint}>{hint}</Text></View><Text style={styles.aiActionChevron}>›</Text></Pressable>;
+  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.aiActionOption, disabled && styles.aiActionDisabled, pressed && styles.pressed]}><View style={styles.aiActionCopy}><Text style={styles.aiActionLabel}>{label}</Text><Text style={styles.aiActionHint}>{hint}</Text></View><SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} pointerEvents="none" size={18} tintColor={colors.inkFaint} type="hierarchical" /></Pressable>;
 }
 
 function TableActionButton({ active = false, androidIcon, destructive = false, icon, label, onPress, text }: { active?: boolean; androidIcon: AndroidSymbol; destructive?: boolean; icon: SFSymbol; label: string; onPress(): void; text: string }) {
@@ -1304,7 +1304,6 @@ const styles = createThemedStyles(() => ({
   aiActionCopy: { minWidth: 0, flex: 1 },
   aiActionLabel: { color: colors.ink, fontSize: 14, fontWeight: '700' },
   aiActionHint: { marginTop: 3, color: colors.inkFaint, fontSize: typography.size.meta },
-  aiActionChevron: { marginLeft: spacing.md, color: colors.inkFaint, fontSize: 20 },
   aiPreviewScroll: { minHeight: 0, flexGrow: 0, flexShrink: 1, marginHorizontal: spacing.lg, borderRadius: radius.md, backgroundColor: colors.paper },
   aiPreviewContent: { padding: spacing.md },
   aiPreviewText: { color: colors.ink, fontSize: typography.size.body, lineHeight: 22 },

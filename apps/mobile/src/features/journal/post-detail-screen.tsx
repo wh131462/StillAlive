@@ -126,7 +126,7 @@ export default function PostDetailScreen() {
     <SafeAreaView style={styles.safeArea}>
       <ToolPageHeader
         onBack={() => router.back()}
-        right={post ? <><ToolPageHeaderAction accessibilityLabel="分享记录长图" disabled={!contentReady} onPress={openShare}><SymbolView name={{ android: 'share', ios: 'square.and.arrow.up', web: 'share' }} size={20} tintColor={colors.life} type="hierarchical" /></ToolPageHeaderAction><View collapsable={false} ref={moreButtonRef}><ToolPageHeaderAction accessibilityLabel="更多记录操作" onPress={openMore}><SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} size={21} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction></View></> : undefined}
+        right={post ? <><ToolPageHeaderAction accessibilityLabel="分享记录长图" disabled={!contentReady} onPress={openShare}><SymbolView name={{ android: 'share', ios: 'square.and.arrow.up', web: 'share' }} size={20} tintColor={colors.life} type="hierarchical" /></ToolPageHeaderAction><View collapsable={false} ref={moreButtonRef}><ToolPageHeaderAction accessibilityLabel="更多记录操作" onPress={openMore}><SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} size={20} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction></View></> : undefined}
         title="记录详情"
       />
 

@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import { createThemedStyles, TABULAR_NUMS } from '../theme/app-theme';
+import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
 
 interface ToolPageHeaderProps {
   backAccessibilityLabel?: string;
@@ -39,30 +40,33 @@ interface ToolPageOverviewProps {
 }
 
 export function ToolPageHeader({ backAccessibilityLabel = '返回', backDisabled = false, backLabel, onBack, right, subtitle, title }: ToolPageHeaderProps) {
+  const desktop = isDesktopShell();
   return (
-    <View style={styles.header}>
-      <View style={styles.headerSide}>
-        <Pressable accessibilityLabel={backAccessibilityLabel} accessibilityRole="button" disabled={backDisabled} onPress={onBack} style={({ pressed }) => [backLabel ? styles.headerTextButton : styles.headerButton, backDisabled && styles.disabled, pressed && styles.pressed]}>
-          {backLabel ? <Text numberOfLines={1} style={styles.headerText}>{backLabel}</Text> : <SymbolView name={{ android: 'chevron_left', ios: 'chevron.left', web: 'chevron_left' }} size={22} tintColor={colors.inkSoft} type="hierarchical" />}
+    <View style={[styles.header, desktop && styles.desktopHeader]}>
+      <View style={[styles.headerSide, desktop && styles.desktopHeaderSide]}>
+        <Pressable accessibilityLabel={backAccessibilityLabel} accessibilityRole="button" disabled={backDisabled} onPress={onBack} style={({ pressed }) => [backLabel ? styles.headerTextButton : styles.headerButton, desktop && (backLabel ? styles.desktopHeaderTextButton : styles.desktopHeaderButton), backDisabled && styles.disabled, pressed && styles.pressed]}>
+          {backLabel ? <Text numberOfLines={1} style={styles.headerText}>{backLabel}</Text> : <SymbolView name={{ android: 'chevron_left', ios: 'chevron.left', web: 'chevron_left' }} size={desktop ? 18 : 22} tintColor={colors.inkSoft} type="hierarchical" />}
         </Pressable>
       </View>
-      <View style={styles.headerCopy}><Text numberOfLines={1} style={styles.headerTitle}>{title}</Text>{subtitle ? <Text numberOfLines={1} style={styles.headerSubtitle}>{subtitle}</Text> : null}</View>
-      <View style={styles.headerRight}>{right}</View>
+      <View style={[styles.headerCopy, desktop && styles.desktopHeaderCopy]}><Text numberOfLines={1} style={[styles.headerTitle, desktop && styles.desktopHeaderTitle]}>{title}</Text>{subtitle ? <Text numberOfLines={1} style={[styles.headerSubtitle, desktop && styles.desktopHeaderSubtitle]}>{subtitle}</Text> : null}</View>
+      <View style={[styles.headerRight, desktop && styles.desktopHeaderRight]}>{right}</View>
     </View>
   );
 }
 
 export function ToolPageHeaderAction({ accessibilityLabel, active = false, children, disabled = false, onPress }: ToolPageHeaderActionProps) {
+  const desktop = isDesktopShell();
   return (
-    <Pressable accessibilityLabel={accessibilityLabel} accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.headerButton, active && styles.headerButtonActive, disabled && styles.disabled, pressed && styles.pressed]}>
+    <Pressable accessibilityLabel={accessibilityLabel} accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.headerButton, active && styles.headerButtonActive, desktop && styles.desktopHeaderButton, disabled && styles.disabled, pressed && styles.pressed]}>
       {children}
     </Pressable>
   );
 }
 
 export function ToolPageHeaderTextAction({ accessibilityLabel, disabled = false, emphasized = false, label, onPress }: ToolPageHeaderTextActionProps) {
+  const desktop = isDesktopShell();
   return (
-    <Pressable accessibilityLabel={accessibilityLabel ?? label} accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.headerTextButton, emphasized && styles.headerTextButtonEmphasized, disabled && styles.disabled, pressed && styles.pressed]}>
+    <Pressable accessibilityLabel={accessibilityLabel ?? label} accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.headerTextButton, emphasized && styles.headerTextButtonEmphasized, desktop && styles.desktopHeaderTextButton, emphasized && desktop && styles.desktopHeaderTextButtonEmphasized, disabled && styles.disabled, pressed && styles.pressed]}>
       <Text numberOfLines={1} style={[styles.headerText, emphasized && styles.headerTextEmphasized]}>{label}</Text>
     </Pressable>
   );
@@ -95,6 +99,15 @@ const styles = createThemedStyles(() => ({
   headerTextButtonEmphasized: { minWidth: 68, height: 44, backgroundColor: colors.life },
   headerText: { color: colors.life, fontSize: typography.size.caption, fontWeight: '800' },
   headerTextEmphasized: { color: colors.onLife },
+  desktopHeader: { minHeight: 44, paddingHorizontal: 24 },
+  desktopHeaderSide: { width: 'auto', marginRight: 4 },
+  desktopHeaderCopy: { minWidth: 0, flex: 1, alignItems: 'flex-start' },
+  desktopHeaderTitle: { maxWidth: '100%', fontSize: 17, textAlign: 'left' },
+  desktopHeaderSubtitle: { maxWidth: '100%', textAlign: 'left' },
+  desktopHeaderRight: { width: 'auto', marginLeft: 'auto' },
+  desktopHeaderButton: { width: 30, height: 30, borderRadius: 6 },
+  desktopHeaderTextButton: { minWidth: 32, maxWidth: 160, height: 30, paddingHorizontal: 10, borderRadius: 8 },
+  desktopHeaderTextButtonEmphasized: { minWidth: 56 },
   overview: { minHeight: 108, padding: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, backgroundColor: colors.sheet },
   overviewIcon: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: 10, backgroundColor: colors.lifeLight },
   overviewCopy: { minWidth: 0, flex: 1, marginLeft: spacing.md },

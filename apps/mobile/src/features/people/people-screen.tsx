@@ -10,13 +10,16 @@ import { AppKeyboardAvoidingView } from '../../shared/components/app-keyboard-av
 import { useAppState } from '../../application/state/app-state';
 import { TabPageHeader } from '../../shared/components/tab-page-header';
 import { createThemedStyles, HERO_BOOK_RADIUS, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { desktopContentStyle } from '../../shared/theme/desktop-layout';
 import { InitialAvatar } from '../../shared/components/initial-avatar';
 import { personDisplayName } from './person-profile';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
 import { StyledName } from './styled-name';
+import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
 
 export default function PeopleScreen() {
   const router = useRouter();
+  const desktop = isDesktopShell();
   const { createPerson, getPostsByPerson, media, people, personRelationships, posts, preferences, today } = useAppState();
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
@@ -68,12 +71,12 @@ export default function PeopleScreen() {
   return (
     <SafeAreaView edges={['top']} style={styles.safeArea}>
       <AppKeyboardAvoidingView style={styles.flex}>
-        <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={[styles.container, desktop && desktopContentStyle]} showsVerticalScrollIndicator={false}>
         <TabPageHeader
           action={(
             <View style={styles.headerActions}>
               <Pressable accessibilityLabel="导入对方填写的资料" accessibilityRole="button" onPress={() => router.push('/profile-collection/import')} style={({ pressed }) => [styles.addButton, pressed && styles.addButtonPressed]}><SymbolView name={{ android: 'move_to_inbox', ios: 'tray.and.arrow.down.fill', web: 'move_to_inbox' }} pointerEvents="none" size={20} tintColor={colors.life} type="hierarchical" /></Pressable>
-              <Pressable accessibilityLabel="添加人物" accessibilityRole="button" onPress={() => setCreating(true)} style={({ pressed }) => [styles.addButton, pressed && styles.addButtonPressed]}><SymbolView name={{ android: 'person_add', ios: 'person.badge.plus', web: 'person_add' }} pointerEvents="none" size={21} tintColor={colors.life} type="hierarchical" /></Pressable>
+              <Pressable accessibilityLabel="添加人物" accessibilityRole="button" onPress={() => setCreating(true)} style={({ pressed }) => [styles.addButton, pressed && styles.addButtonPressed]}><SymbolView name={{ android: 'person_add', ios: 'person.badge.plus', web: 'person_add' }} pointerEvents="none" size={20} tintColor={colors.life} type="hierarchical" /></Pressable>
             </View>
           )}
           eyebrow="PEOPLE"
@@ -105,7 +108,7 @@ export default function PeopleScreen() {
               </View>
             </Pressable>
             <View style={styles.controls}>
-              <View style={[styles.searchField, searchFocused && styles.searchFieldFocused]}>
+              <View accessibilityRole="search" style={[styles.searchField, searchFocused && styles.searchFieldFocused]}>
                 <SymbolView name={{ android: 'search', ios: 'magnifyingglass', web: 'search' }} pointerEvents="none" size={18} tintColor={searchFocused ? colors.life : colors.inkFaint} type="hierarchical" />
                 <TextInput
                   accessibilityLabel="搜索人物、关系或印象"

@@ -639,8 +639,8 @@ export default function AiChatScreen() {
     <ToolPageHeader
       onBack={() => router.back()}
       right={<View style={styles.headerActions}>
-        <ToolPageHeaderAction accessibilityLabel="历史对话" onPress={() => setHistoryOpen(true)}><SymbolView name={{ android: 'history', ios: 'clock', web: 'history' }} size={21} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction>
-        <ToolPageHeaderAction accessibilityLabel="新对话" onPress={startNewConversation}><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={22} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction>
+        <ToolPageHeaderAction accessibilityLabel="历史对话" onPress={() => setHistoryOpen(true)}><SymbolView name={{ android: 'history', ios: 'clock', web: 'history' }} size={20} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction>
+        <ToolPageHeaderAction accessibilityLabel="新对话" onPress={startNewConversation}><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={20} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction>
       </View>}
       title={chat.activeConversation?.title ?? 'AI 问答'}
     />

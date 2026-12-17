@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SymbolView } from 'expo-symbols';
 import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import { createThemedStyles } from '../../shared/theme/app-theme';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
@@ -37,7 +38,7 @@ export function RelationshipPicker({ onChange, value }: RelationshipPickerProps)
       <Text style={styles.label}>与我的关系</Text>
       <Pressable accessibilityLabel={`与我的关系，${normalizedValue || '未选择'}`} accessibilityRole="button" onPress={openPicker} style={({ pressed }) => [styles.selector, pressed && styles.selectorPressed]}>
         <Text numberOfLines={1} style={[styles.selectorText, !normalizedValue && styles.selectorPlaceholder]}>{normalizedValue || '选择或自定义关系'}</Text>
-        <Text accessibilityElementsHidden style={styles.selectorArrow}>›</Text>
+        <SymbolView accessibilityElementsHidden name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} pointerEvents="none" size={18} tintColor={colors.life} type="hierarchical" />
       </Pressable>
 
       <DraggableBottomSheet keyboardAvoiding onClose={() => setOpen(false)} open={open} sheetStyle={styles.sheet}>
@@ -92,7 +93,6 @@ const styles = createThemedStyles(() => ({
   selectorPressed: { opacity: 0.72 },
   selectorText: { flex: 1, color: colors.ink, fontSize: 15 },
   selectorPlaceholder: { color: colors.inkFaint },
-  selectorArrow: { marginLeft: spacing.sm, color: colors.life, fontFamily: typography.display, fontSize: 24, lineHeight: 28 },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.backdrop },
   sheet: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, backgroundColor: colors.sheet },
   handle: { width: 38, height: 4, alignSelf: 'center', marginVertical: spacing.md, borderRadius: 2, backgroundColor: colors.line },

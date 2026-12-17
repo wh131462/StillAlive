@@ -33,7 +33,7 @@ export default function PersonEventDetailScreen() {
   const confirmDelete = () => { setMoreOpen(false); feedback.alert('删除这段经历？', '删除后无法恢复。', [{ text: '取消', style: 'cancel' }, { text: '删除', style: 'destructive', onPress: () => void deletePersonEvent(event.id).then(() => router.back(), (cause: unknown) => feedback.alert('删除失败', cause instanceof Error ? cause.message : '请稍后重试。')) }]); };
 
   return <SafeAreaView style={styles.safeArea}>
-    <ToolPageHeader onBack={() => router.back()} right={<View collapsable={false} ref={moreButtonRef}><ToolPageHeaderAction accessibilityLabel="经历更多操作" onPress={openMore}><SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} size={21} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction></View>} title="经历详情" />
+    <ToolPageHeader onBack={() => router.back()} right={<View collapsable={false} ref={moreButtonRef}><ToolPageHeaderAction accessibilityLabel="经历更多操作" onPress={openMore}><SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} size={20} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction></View>} title="经历详情" />
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.headerBlock}>
         <View style={styles.eyebrowRow}>

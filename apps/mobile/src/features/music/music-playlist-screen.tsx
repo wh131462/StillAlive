@@ -323,7 +323,7 @@ const PickerTrackRow = memo(function PickerTrackRow({ checked, media, onToggle, 
 });
 
 function VerticalMoreIcon() {
-  return <View pointerEvents="none" style={styles.moreIcon}>{[0, 1, 2].map((item) => <View key={item} style={styles.moreDot} />)}</View>;
+  return <SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} pointerEvents="none" size={20} tintColor={colors.inkSoft} type="hierarchical" />;
 }
 
 function ActionOption({ destructive = false, icon, label, onPress }: { destructive?: boolean; icon: ComponentProps<typeof SymbolView>['name']; label: string; onPress(): void }) {
@@ -339,8 +339,6 @@ function formatDuration(durationMs: number | null): string {
 const styles = createThemedStyles(() => ({
   flex: { flex: 1 },
   safe: { flex: 1, backgroundColor: colors.paper },
-  moreIcon: { width: 4, height: 17, alignItems: 'center', justifyContent: 'space-between' },
-  moreDot: { width: 3, height: 3, borderRadius: 1.5, backgroundColor: colors.inkSoft },
   content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl },
   contentPlaying: { paddingBottom: 150 },
   summary: { paddingTop: spacing.md, paddingBottom: spacing.lg, flexDirection: 'row', alignItems: 'center' },

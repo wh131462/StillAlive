@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Image, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Image, Platform, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { typography } from '@still-alive/tokens';
 import { avatarTone, type AvatarToneStyle } from '../theme/app-theme';
 
@@ -24,11 +24,17 @@ export function InitialAvatar({ imageLabel, label, seed, size, style, uppercase 
 
   const tone = avatarTone(seed);
   const glyph = uppercase ? label.slice(0, 1).toUpperCase() : label.slice(0, 1);
+  // 头像常被调用方加上边框（如个人信息页 2px）。绝对定位的内圈和圆点
+  // 相对的是边框内的内容区，用外尺寸会把装饰整体推到右下角。
+  const flattenedStyle = StyleSheet.flatten(style);
+  const borderWidth = typeof flattenedStyle?.borderWidth === 'number' ? flattenedStyle.borderWidth : 0;
+  const visualSize = Math.max(0, size - borderWidth * 2);
+  const fontSize = Math.round(size * 0.4);
   return (
     <View style={[styles.disc, { width: size, height: size, borderRadius: size / 2, backgroundColor: tone.backgroundColor }, style]}>
       {uri && !failed
         ? <Image accessibilityLabel={imageLabel} onError={() => setFailed(true)} resizeMode="cover" source={{ uri }} style={styles.image} />
-        : <><Rim size={size} tone={tone} /><Text style={{ color: tone.color, fontFamily: typography.display, fontSize: Math.round(size * 0.4) }}>{glyph}</Text></>}
+        : <><Rim size={visualSize} tone={tone} /><Text style={{ color: tone.color, fontFamily: typography.display, fontSize, ...(Platform.OS === 'web' ? { transform: [{ translateY: -Math.round(fontSize * 0.06) }] } : {}) }}>{glyph}</Text></>}
     </View>
   );
 }

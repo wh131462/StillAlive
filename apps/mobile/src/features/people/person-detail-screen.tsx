@@ -195,7 +195,7 @@ export default function PersonScreen() {
     <SafeAreaView style={styles.safeArea}>
       <ToolPageHeader
         onBack={() => router.back()}
-        right={person ? <View collapsable={false} ref={moreButtonRef}><ToolPageHeaderAction accessibilityLabel="人物更多操作" onPress={openMore}><SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} size={21} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction></View> : undefined}
+        right={person ? <View collapsable={false} ref={moreButtonRef}><ToolPageHeaderAction accessibilityLabel="人物更多操作" onPress={openMore}><SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} size={20} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction></View> : undefined}
         title="人物详情"
       />
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>

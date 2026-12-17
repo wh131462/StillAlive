@@ -72,7 +72,7 @@ export default function PersonMusicScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ToolPageHeader onBack={() => router.back()} right={<ToolPageHeaderAction accessibilityLabel="添加音乐" disabled={!person} onPress={() => setPickerVisible(true)}><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={22} tintColor={colors.life} type="hierarchical" /></ToolPageHeaderAction>} title={person ? `${displayName}喜欢的音乐` : '喜欢的音乐'} />
+      <ToolPageHeader onBack={() => router.back()} right={<ToolPageHeaderAction accessibilityLabel="添加音乐" disabled={!person} onPress={() => setPickerVisible(true)}><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={20} tintColor={colors.life} type="hierarchical" /></ToolPageHeaderAction>} title={person ? `${displayName}喜欢的音乐` : '喜欢的音乐'} />
 
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
         <View style={styles.summary}><Text style={styles.summaryText}>{tracks.length} 首音乐</Text></View>

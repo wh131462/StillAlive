@@ -429,7 +429,7 @@ function MoreMenuItem({ icon, label, onPress }: { icon: ComponentProps<typeof Sy
 }
 
 function VerticalMoreIcon() {
-  return <View pointerEvents="none" style={styles.moreIcon}>{[0, 1, 2].map((item) => <View key={item} style={styles.moreDot} />)}</View>;
+  return <SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} pointerEvents="none" size={20} tintColor={colors.inkSoft} type="hierarchical" />;
 }
 
 const styles = createThemedStyles(() => ({
@@ -441,8 +441,6 @@ const styles = createThemedStyles(() => ({
   headerCopy: { flex: 1, alignItems: 'center' },
   headerTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 16 },
   headerMeta: { marginTop: 2, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS },
-  moreIcon: { width: 4, height: 17, alignItems: 'center', justifyContent: 'space-between' },
-  moreDot: { width: 3, height: 3, borderRadius: 1.5, backgroundColor: colors.inkSoft },
   playerBody: { flex: 1, paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, alignItems: 'center' },
   recordArea: { flex: 1, minHeight: 218, width: '100%', alignItems: 'center', justifyContent: 'center' },
   recordViewport: { alignItems: 'center', justifyContent: 'center' },

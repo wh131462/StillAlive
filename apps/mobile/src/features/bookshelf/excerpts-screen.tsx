@@ -119,7 +119,7 @@ export default function ExcerptsScreen() {
       <View style={styles.intro}>
         <Text style={styles.subtitle}>摘抄按书籍归拢。原书删除后，书摘和引用快照仍会保留。</Text>
       </View>
-      <View style={styles.searchField}>
+      <View accessibilityRole="search" style={styles.searchField}>
         <SymbolView name={{ android: 'search', ios: 'magnifyingglass', web: 'search' }} size={17} tintColor={colors.inkFaint} type="hierarchical" />
         <TextInput accessibilityLabel="搜索书摘" autoCorrect={false} onChangeText={setQuery} placeholder="搜索书摘、书名或备注" placeholderTextColor={colors.inkFaint} returnKeyType="search" style={styles.searchInput} value={query} />
         {query ? <Pressable accessibilityLabel="清除搜索" accessibilityRole="button" hitSlop={8} onPress={() => setQuery('')} style={styles.clearButton}><SymbolView name={{ android: 'close', ios: 'xmark.circle.fill', web: 'close' }} size={16} tintColor={colors.inkFaint} type="hierarchical" /></Pressable> : null}

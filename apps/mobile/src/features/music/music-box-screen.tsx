@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentProps } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
+import { desktopContentStyle } from '../../shared/theme/desktop-layout';
 import { feedback } from '../../shared/feedback';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -513,13 +515,13 @@ export default function MusicBoxScreen() {
     <SafeAreaView style={styles.safe}>
       <ToolPageHeader
         onBack={() => router.back()}
-        right={<ToolPageHeaderAction accessibilityLabel={importing ? '正在导入音乐' : '导入音乐'} disabled={importing} onPress={() => void importMusic()}>{importing ? <ActivityIndicator color={colors.life} size="small" /> : <SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={23} tintColor={colors.life} type="hierarchical" />}</ToolPageHeaderAction>}
+        right={<ToolPageHeaderAction accessibilityLabel={importing ? '正在导入音乐' : '导入音乐'} disabled={importing} onPress={() => void importMusic()}>{importing ? <ActivityIndicator color={colors.life} size="small" /> : <SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={20} tintColor={colors.life} type="hierarchical" />}</ToolPageHeaderAction>}
         title="我的音乐盒"
       />
 
       <FlatList
         ref={listRef}
-        contentContainerStyle={[styles.content, player.currentTrack && { paddingBottom: miniPlayerClearance }]}
+        contentContainerStyle={[styles.content, isDesktopShell() && desktopContentStyle, player.currentTrack && { paddingBottom: miniPlayerClearance }]}
         data={listItems}
         extraData={player.currentTrack?.id}
         initialNumToRender={12}
@@ -566,7 +568,7 @@ export default function MusicBoxScreen() {
         )}
         renderItem={({ item }) => item.kind === 'search' ? (
           <View style={styles.searchDock}>
-            <View style={styles.searchBar}><SymbolView name={{ android: 'search', ios: 'magnifyingglass', web: 'search' }} size={18} tintColor={colors.inkFaint} type="hierarchical" /><TextInput onChangeText={setSearch} placeholder="搜索歌曲、艺术家或专辑" placeholderTextColor={colors.inkFaint} style={styles.searchInput} value={search} />{search ? <Pressable accessibilityLabel="清除搜索" onPress={() => setSearch('')} style={styles.clearSearch}><SymbolView name={{ android: 'cancel', ios: 'xmark.circle.fill', web: 'cancel' }} size={17} tintColor={colors.inkFaint} type="hierarchical" /></Pressable> : null}</View>
+            <View accessibilityRole="search" style={styles.searchBar}><SymbolView name={{ android: 'search', ios: 'magnifyingglass', web: 'search' }} size={18} tintColor={colors.inkFaint} type="hierarchical" /><TextInput onChangeText={setSearch} placeholder="搜索歌曲、艺术家或专辑" placeholderTextColor={colors.inkFaint} style={styles.searchInput} value={search} />{search ? <Pressable accessibilityLabel="清除搜索" onPress={() => setSearch('')} style={styles.clearSearch}><SymbolView name={{ android: 'cancel', ios: 'xmark.circle.fill', web: 'cancel' }} size={17} tintColor={colors.inkFaint} type="hierarchical" /></Pressable> : null}</View>
             <View style={styles.listHeader}>
               <View style={styles.listHeaderTitle}><Text style={styles.listTitle}>{batchMode ? `已选 ${selectedTrackIds.size} 首` : (search ? '搜索结果' : '全部歌曲')}</Text><Text style={styles.listCount}>{visibleTracks.length} 首</Text></View>
               {batchMode ? <Pressable accessibilityLabel={selectedTrackIds.size === visibleTracks.length ? '取消全选' : '全选当前列表'} accessibilityRole="button" onPress={selectAllVisibleTracks} style={({ pressed }) => [styles.batchTextAction, pressed && styles.pressed]}><Text style={styles.batchTextActionLabel}>{selectedTrackIds.size === visibleTracks.length ? '取消全选' : '全选'}</Text></Pressable> : <Pressable accessibilityLabel="批量处理" accessibilityRole="button" disabled={!visibleTracks.length} onPress={toggleBatchMode} style={({ pressed }) => [styles.batchTextAction, !visibleTracks.length && styles.disabled, pressed && styles.pressed]}><Text style={styles.batchTextActionLabel}>选择</Text></Pressable>}
@@ -694,7 +696,7 @@ function FileInfoRow({ label, last = false, lines = 2, value }: { label: string;
 }
 
 function VerticalMoreIcon() {
-  return <View pointerEvents="none" style={styles.moreIcon}>{[0, 1, 2].map((item) => <View key={item} style={styles.moreDot} />)}</View>;
+  return <SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} pointerEvents="none" size={20} tintColor={colors.inkSoft} type="hierarchical" />;
 }
 
 function ActionOption({ destructive = false, icon, label, onPress }: { destructive?: boolean; icon: ComponentProps<typeof SymbolView>['name']; label: string; onPress(): void }) {
@@ -845,8 +847,6 @@ const styles = createThemedStyles(() => ({
   trackMetaRow: { marginTop: 5, flexDirection: 'row', alignItems: 'center' },
   trackMeta: { flex: 1, minWidth: 0, color: colors.inkFaint, fontSize: 11 },
   moreButton: { width: 44, height: 52, alignItems: 'center', justifyContent: 'center' },
-  moreIcon: { width: 4, height: 17, alignItems: 'center', justifyContent: 'space-between' },
-  moreDot: { width: 3, height: 3, borderRadius: 1.5, backgroundColor: colors.inkFaint },
   empty: { paddingHorizontal: spacing.lg, paddingVertical: spacing.xl, alignItems: 'center' },
   emptyCover: { marginBottom: spacing.md, borderRadius: 44 },
   emptyTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 17 },

@@ -1,6 +1,6 @@
 import MaskedView from '@react-native-masked-view/masked-view';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import type { StyleProp, TextStyle } from 'react-native';
 import { getActiveColorTheme, typography } from '@still-alive/tokens';
 import type { NameStyleId } from '@still-alive/types';
@@ -31,6 +31,19 @@ export function StyledName({ numberOfLines, style, value, variant }: StyledNameP
   const [maskSize, setMaskSize] = useState<{ width: number; height: number } | null>(null);
 
   if (variant === 'iridescent') {
+    if (Platform.OS === 'web') {
+      // Web 端的 MaskedView 不渲染填充层，只会留下黑色遮罩文字。
+      // 使用 CSS 渐变裁切到文字，保持与移动端一致的横向渐变色带。
+      const gradientTextStyle = {
+        backgroundImage: `linear-gradient(90deg, ${IRIDESCENT_COLORS[theme].join(', ')})`,
+        backgroundClip: 'text',
+        WebkitTextFillColor: 'transparent',
+        color: 'transparent',
+        // 浏览器里 Text 会撑满列宽，渐变会落到整块容器上导致名字只剩一个颜色。
+        width: 'fit-content',
+      } as unknown as TextStyle;
+      return <Text accessibilityLabel={value} numberOfLines={numberOfLines} style={[style, nameTextStyle(variant), gradientTextStyle]}>{value}</Text>;
+    }
     const flattenedStyle = StyleSheet.flatten(style) ?? {};
     const { maxWidth: _maxWidth, ...unconstrainedStyle } = flattenedStyle;
     const textStyle = [unconstrainedStyle, nameTextStyle(variant)];

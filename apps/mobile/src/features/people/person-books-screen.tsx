@@ -59,7 +59,7 @@ export default function PersonBooksScreen() {
     <SafeAreaView style={styles.safeArea}>
       <ToolPageHeader
         onBack={() => router.back()}
-        right={<ToolPageHeaderAction accessibilityLabel="添加喜欢的书籍" disabled={!person || !books.length} onPress={() => setPickerVisible(true)}><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={22} tintColor={colors.life} type="hierarchical" /></ToolPageHeaderAction>}
+        right={<ToolPageHeaderAction accessibilityLabel="添加喜欢的书籍" disabled={!person || !books.length} onPress={() => setPickerVisible(true)}><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={20} tintColor={colors.life} type="hierarchical" /></ToolPageHeaderAction>}
       title={person ? `${displayName}喜欢的书籍` : '喜欢的书籍'}
       />
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
@@ -85,7 +85,7 @@ export default function PersonBooksScreen() {
       <DraggableBottomSheet onClose={() => { setPickerVisible(false); setSearch(''); }} open={pickerVisible} sheetStyle={styles.sheet}>
         <Text style={styles.sheetTitle}>从书架选择</Text>
         <Text style={styles.sheetHint}>添加后仍保留在原书架中</Text>
-        <View style={styles.searchBar}><SymbolView name={{ android: 'search', ios: 'magnifyingglass', web: 'search' }} size={17} tintColor={colors.inkFaint} type="hierarchical" /><TextInput accessibilityLabel="搜索书名或作者" onChangeText={setSearch} placeholder="搜索书名或作者" placeholderTextColor={colors.inkFaint} style={styles.searchInput} value={search} /></View>
+        <View accessibilityRole="search" style={styles.searchBar}><SymbolView name={{ android: 'search', ios: 'magnifyingglass', web: 'search' }} size={17} tintColor={colors.inkFaint} type="hierarchical" /><TextInput accessibilityLabel="搜索书名或作者" onChangeText={setSearch} placeholder="搜索书名或作者" placeholderTextColor={colors.inkFaint} style={styles.searchInput} value={search} /></View>
         <ScrollView keyboardShouldPersistTaps="handled" nestedScrollEnabled showsVerticalScrollIndicator={false} style={styles.bookList}>
           {availableBooks.map((book) => <Pressable key={book.id} onPress={() => void updateSelection(book.id, true)} style={({ pressed }) => [styles.choice, pressed && styles.pressed]}><BookCover book={book} media={media} small /><View style={styles.bookCopy}><Text numberOfLines={1} style={styles.bookTitle}>{book.title}</Text><Text numberOfLines={1} style={styles.bookMeta}>{book.author || '作者未知'}</Text></View><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={18} tintColor={colors.life} type="hierarchical" /></Pressable>)}
           {availableBooks.length === 0 ? <Text style={styles.noChoices}>{search ? '没有找到匹配书籍' : '书架中没有可添加的其他书籍'}</Text> : null}

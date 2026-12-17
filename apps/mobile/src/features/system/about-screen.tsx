@@ -7,9 +7,11 @@ import { feedback } from '../../shared/feedback';
 import { useEffect, useRef, useState } from 'react';
 import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import { createThemedStyles, floatingShadow, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { desktopFormStyle } from '../../shared/theme/desktop-layout';
 import { ToolPageHeader } from '../../shared/components/tool-page-header';
 import { AndroidUpdateDialog, type AndroidUpdateNotice } from './android-update-dialog';
 import { checkForAndroidUpdate, getCurrentAndroidVersion, type AndroidUpdateManifest } from './android-update';
+import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
 
 export default function AboutScreen() {
   const router = useRouter();
@@ -61,7 +63,7 @@ export default function AboutScreen() {
 
   return <SafeAreaView style={styles.safeArea}>
     <ToolPageHeader onBack={() => router.back()} title="关于" />
-    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <ScrollView contentContainerStyle={[styles.content, isDesktopShell() && desktopFormStyle]} showsVerticalScrollIndicator={false}>
       <View style={styles.hero}>
         <Pressable accessibilityLabel="仍在 Logo，连续点击三次进入开发者模式" accessibilityRole="button" onPress={handleLogoPress} style={({ pressed }) => [styles.logoButton, pressed && styles.pressed]}>
           <Image accessibilityLabel="仍在 Logo" source={require('../../../assets/icon.png')} style={styles.logo} />
@@ -72,6 +74,7 @@ export default function AboutScreen() {
       </View>
 
       <View style={styles.links}>
+        {isDesktopShell() ? null : <>
         <Pressable accessibilityRole="button" disabled={checkingUpdate} onPress={() => void checkUpdate()} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
           <View style={styles.linkIcon}><SymbolView name={{ android: 'system_update', ios: 'arrow.down.circle', web: 'system_update' }} size={20} tintColor={colors.life} type="hierarchical" /></View>
           <View style={styles.linkCopy}>
@@ -81,6 +84,7 @@ export default function AboutScreen() {
           {checkingUpdate ? <ActivityIndicator color={colors.life} size="small" /> : <SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} size={18} tintColor={colors.inkFaint} type="hierarchical" />}
         </Pressable>
         <View style={styles.separator} />
+        </>}
         <Pressable accessibilityRole="button" onPress={() => router.push('/privacy-policy' as RelativePathString)} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
           <View style={styles.linkIcon}><SymbolView name={{ android: 'shield', ios: 'checkmark.shield', web: 'shield' }} size={20} tintColor={colors.life} type="hierarchical" /></View>
           <View style={styles.linkCopy}><Text style={styles.linkText}>隐私协议</Text></View>

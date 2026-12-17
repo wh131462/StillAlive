@@ -288,7 +288,7 @@ export default function RelationshipTreeScreen() {
     <SafeAreaView style={styles.safeArea}>
       <ToolPageHeader
         onBack={() => router.back()}
-        right={<ToolPageHeaderAction accessibilityLabel="建立人物关系" onPress={() => openNewRelationship()}><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={22} tintColor={colors.life} type="hierarchical" /></ToolPageHeaderAction>}
+        right={<ToolPageHeaderAction accessibilityLabel="建立人物关系" onPress={() => openNewRelationship()}><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={20} tintColor={colors.life} type="hierarchical" /></ToolPageHeaderAction>}
         subtitle={`以我为根，共 ${linkedNodeCount} 个关系节点`}
         title="我的关系树"
       />

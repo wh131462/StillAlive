@@ -72,7 +72,7 @@ export default function AlbumScreen() {
   return <SafeAreaView style={styles.safeArea}>
     <ToolPageHeader
       onBack={() => router.back()}
-      right={<><ToolPageHeaderAction accessibilityLabel="添加照片或视频" disabled={importing} onPress={openImageSourcePicker}><SymbolView name={{ android: 'add_photo_alternate', ios: 'photo.badge.plus', web: 'add_photo_alternate' }} size={21} tintColor={colors.life} type="hierarchical" /></ToolPageHeaderAction><ToolPageHeaderAction accessibilityLabel="更多相册操作" onPress={() => setAlbumActionsOpen(true)}><SymbolView name={{ android: 'more_horiz', ios: 'ellipsis.circle', web: 'more_horiz' }} size={22} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction></>}
+      right={<><ToolPageHeaderAction accessibilityLabel="添加照片或视频" disabled={importing} onPress={openImageSourcePicker}><SymbolView name={{ android: 'add_photo_alternate', ios: 'photo.badge.plus', web: 'add_photo_alternate' }} size={20} tintColor={colors.life} type="hierarchical" /></ToolPageHeaderAction><ToolPageHeaderAction accessibilityLabel="更多相册操作" onPress={() => setAlbumActionsOpen(true)}><SymbolView name={{ android: 'more_horiz', ios: 'ellipsis.circle', web: 'more_horiz' }} size={20} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction></>}
       subtitle={`${person?.name ?? '我'} / ${photos.length} 个媒体`}
       title={album.name}
     />
