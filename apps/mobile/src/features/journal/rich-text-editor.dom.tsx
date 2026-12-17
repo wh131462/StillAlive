@@ -28,6 +28,7 @@ interface RichTextEditorProps {
   onReplaceImage(mediaId: string): void;
   onStopRecording(): void;
   onDateCardPress(value: string, kind: 'date' | 'datetime', index: number): void;
+  desktop?: boolean;
   dom?: DOMProps;
 }
 
@@ -46,6 +47,7 @@ export default function RichTextEditor({
   onReplaceImage,
   onStopRecording,
   onDateCardPress,
+  desktop = false,
 }: RichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
   const savedRangeRef = useRef<Range | null>(null);
@@ -383,7 +385,7 @@ export default function RichTextEditor({
 
   return (
     <>
-      <style>{editorCss(theme)}</style>
+      <style>{editorCss(theme, desktop)}</style>
       <main className="editor-shell">
         <div
           ref={editorRef}
@@ -1545,13 +1547,13 @@ function emitFormats(editor: HTMLDivElement, onFormatsChange: (formats: string[]
   onFormatsChange(formats);
 }
 
-const editorCss = (theme: EditorTheme) => `
+const editorCss = (theme: EditorTheme, desktop: boolean) => `
   :root { color-scheme: ${theme.colorScheme}; font-family: ui-serif, Georgia, "Noto Serif SC", serif; }
   * { box-sizing: border-box; }
   html, body, #root { min-height: 100%; margin: 0; background: transparent; }
   body { overflow-y: auto; color: ${theme.ink}; -webkit-font-smoothing: antialiased; }
-  .editor-shell { width: 100%; min-height: 100%; padding: 10px 22px 44px; }
-  .editor { position: relative; min-height: calc(100vh - 54px); outline: none; caret-color: ${theme.life}; }
+  .editor-shell { width: 100%; min-height: 100%; padding: 10px 22px 44px;${desktop ? ' height: 100%; overflow-y: auto; overscroll-behavior: contain;' : ''} }
+  .editor { position: relative; min-height: ${desktop ? '100%' : 'calc(100vh - 54px)'}; outline: none; caret-color: ${theme.life}; }
   .editor[aria-disabled="true"] { opacity: 0.72; }
   .editor:empty::before { position: absolute; inset: 0 auto auto 0; content: attr(data-placeholder); color: ${theme.inkFaint}; line-height: inherit; white-space: pre-line; pointer-events: none; }
   ${richTextSurfaceCss(theme)}

@@ -44,6 +44,7 @@ export async function persistPickedMedia(asset: ImagePickerAsset): Promise<Media
 }
 
 export async function persistVoiceRecording(uri: string): Promise<Media> {
+  if (uri.startsWith('blob:')) return persistBlobVoiceRecording(uri);
   const id = createLocalId('media');
   writePersistentLog('INFO', 'media.persist.voice.started', { id, uri });
   const directory = new Directory(Paths.document, 'media');
@@ -69,6 +70,42 @@ export async function persistVoiceRecording(uri: string): Promise<Media> {
   } catch (cause) {
     writePersistentError('media.persist.voice.failed', cause, { id, uri });
     if (destination.exists) destination.delete();
+    throw cause;
+  }
+}
+
+/** 桌面端 MediaRecorder 输出的是 blob URL，需要先取回字节再写入应用数据目录。 */
+async function persistBlobVoiceRecording(uri: string): Promise<Media> {
+  const id = createLocalId('media');
+  writePersistentLog('INFO', 'media.persist.voice.started', { id, uri });
+  const directory = new Directory(Paths.document, 'media');
+  directory.create({ idempotent: true, intermediates: true });
+  let destination: File | null = null;
+  try {
+    const response = await fetch(uri);
+    if (!response.ok) throw new Error('录音文件读取失败');
+    const blob = await response.blob();
+    if (blob.size <= 0) throw new Error('录音文件为空');
+    const mimeType = (blob.type.split(';')[0] || 'audio/webm').trim().toLowerCase();
+    const extension = audioExtensionForMimeType(mimeType);
+    destination = new File(directory, `${id}${extension}`);
+    destination.write(new Uint8Array(await blob.arrayBuffer()));
+    if (!destination.exists || destination.size <= 0) throw new Error('录音文件为空');
+    const media: Media = {
+      id,
+      localPath: destination.uri,
+      mimeType,
+      width: null,
+      height: null,
+      checksum: destination.md5 ?? '',
+      createdAt: new Date().toISOString(),
+      sizeBytes: destination.size,
+    };
+    writePersistentLog('INFO', 'media.persist.voice.finished', { id: media.id, sizeBytes: media.sizeBytes, localPath: media.localPath });
+    return media;
+  } catch (cause) {
+    writePersistentError('media.persist.voice.failed', cause, { id, uri });
+    if (destination?.exists) destination.delete();
     throw cause;
   }
 }
@@ -166,10 +203,19 @@ function mimeTypeForExtension(extension: string, assetType?: ImagePickerAsset['t
 }
 
 function mimeTypeForAudioExtension(extension: string): string {
-  if (extension === '.webm') return 'audio/webm';
+  if (extension === '.webm' || extension === '.weba') return 'audio/webm';
   if (extension === '.caf') return 'audio/x-caf';
   if (extension === '.3gp') return 'audio/3gpp';
   return 'audio/mp4';
+}
+
+function audioExtensionForMimeType(mimeType: string): string {
+  if (mimeType.includes('webm')) return '.weba';
+  if (mimeType.includes('ogg')) return '.ogg';
+  if (mimeType.includes('mp4') || mimeType.includes('m4a')) return '.m4a';
+  if (mimeType.includes('mpeg')) return '.mp3';
+  if (mimeType.includes('wav')) return '.wav';
+  return '.weba';
 }
 
 function createLocalId(prefix: string): string {

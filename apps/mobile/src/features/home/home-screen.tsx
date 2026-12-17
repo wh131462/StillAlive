@@ -127,11 +127,10 @@ export default function SpaceScreen() {
   }, [preferences.birthDate, preferences.birthDateCalendar, preferences.birthDateIsLeapMonth, preferences.nickname, preferences.profileName]);
 
   const resolveCheckInCity = useCallback(async (checkInId: string, requestPermission = true) => {
-    if (isDesktopShell()) return;
     if (checkInLocationTasksRef.current.has(checkInId)) return;
     checkInLocationTasksRef.current.add(checkInId);
     try {
-      if (requestPermission && !await ensureAppPermission('location')) return;
+      if (requestPermission && !isDesktopShell() && !await ensureAppPermission('location')) return;
       const location = await resolveDeviceLocation('city');
       await updateCheckInCity(checkInId, location.city);
     } catch (cause: unknown) {

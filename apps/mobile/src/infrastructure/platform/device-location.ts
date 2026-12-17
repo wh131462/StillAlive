@@ -2,7 +2,7 @@ import { requireOptionalNativeModule } from 'expo';
 import * as Location from 'expo-location';
 import { Platform } from 'react-native';
 import { writePersistentError, writePersistentLog } from './persistent-log';
-import { isDesktopShell } from './desktop/desktop-bridge';
+import { isDesktopShell, requireDesktopBridge } from './desktop/desktop-bridge';
 
 export interface ResolvedDeviceLocation {
   address: string;
@@ -13,6 +13,7 @@ export type DeviceLocationDetail = 'address' | 'city';
 
 const LOCATION_TIMEOUT_MS = 3_000;
 const CITY_TIMEOUT_MS = 3_000;
+const DESKTOP_LOCATION_TIMEOUT_MS = 8_000;
 const MAX_ACCURACY = 5_000;
 const ADDRESS_DETAIL_ACCURACY = 2_000;
 const MAX_POSITION_AGE_MS = { city: 24 * 60 * 60 * 1000, address: 60 * 1000 };
@@ -25,26 +26,27 @@ let resolvedLocationCache: { timestamp: number; value: ResolvedDeviceLocation } 
 let nextRequestId = 0;
 
 export function warmDeviceLocation(detail: DeviceLocationDetail = 'city'): void {
-  if (Platform.OS !== 'web' && !isDesktopShell()) void resolveDeviceLocation(detail).catch(() => undefined);
+  if (Platform.OS !== 'web' || isDesktopShell()) void resolveDeviceLocation(detail).catch(() => undefined);
 }
 
 export async function resolveDeviceLocation(detail: DeviceLocationDetail = 'address'): Promise<ResolvedDeviceLocation> {
-  if (isDesktopShell()) throw new Error('桌面端暂不能自动定位，请手动填写城市或地点');
-  if (Platform.OS === 'web') throw new Error('网页端暂不支持记录实际地址');
+  const desktop = isDesktopShell();
+  if (Platform.OS === 'web' && !desktop) throw new Error('网页端暂不支持记录实际地址');
   const existing = resolveLocationTasks.get(detail);
   if (existing) return existing;
 
   const startedAt = Date.now();
-  const timeoutMs = detail === 'city' ? CITY_TIMEOUT_MS : LOCATION_TIMEOUT_MS;
+  const timeoutMs = desktop ? DESKTOP_LOCATION_TIMEOUT_MS : detail === 'city' ? CITY_TIMEOUT_MS : LOCATION_TIMEOUT_MS;
   const controller = new AbortController();
-  writePersistentLog('INFO', 'location.resolve.started', { detail, provider: nativeLocation ? 'android-system' : 'expo' });
+  writePersistentLog('INFO', 'location.resolve.started', { detail, provider: desktop ? 'desktop-ip' : nativeLocation ? 'android-system' : 'expo' });
   // 定位、缓存读取与地址解析共用预算，不能把各阶段超时相加。
   const task = new Promise<ResolvedDeviceLocation>((resolve, reject) => {
     const timer = setTimeout(() => {
       reject(new Error('暂未获取到位置，可手动填写'));
       controller.abort();
     }, timeoutMs);
-    void resolveDeviceLocationOnce(detail, controller.signal).then(resolve, reject).finally(() => clearTimeout(timer));
+    const resolveOnce = desktop ? resolveDesktopLocationOnce(detail, controller.signal) : resolveDeviceLocationOnce(detail, controller.signal);
+    void resolveOnce.then(resolve, reject).finally(() => clearTimeout(timer));
   }).then((value) => {
     writePersistentLog('INFO', 'location.resolve.finished', { detail, elapsedMs: Date.now() - startedAt });
     return value;
@@ -57,6 +59,25 @@ export async function resolveDeviceLocation(detail: DeviceLocationDetail = 'addr
   });
   resolveLocationTasks.set(detail, task);
   return task;
+}
+
+async function resolveDesktopLocationOnce(detail: DeviceLocationDetail, signal: AbortSignal): Promise<ResolvedDeviceLocation> {
+  const maxAge = MAX_POSITION_AGE_MS[detail];
+  if (resolvedLocationCache && isFreshTimestamp(resolvedLocationCache.timestamp, maxAge)) return resolvedLocationCache.value;
+  const result = await requireDesktopBridge().location.locate();
+  if (signal.aborted) throw new Error('定位已取消');
+  const city = result.city.trim();
+  if (!city) throw new Error('无法识别当前城市，请手动填写地点');
+  const country = result.country.trim();
+  const domestic = result.countryCode === 'CN' || country === '中国' || country.toLowerCase() === 'china';
+  const cityLabel = desktopCityLabel(city, country, domestic);
+  const value = { address: cityLabel.slice(0, 80), city: cityLabel.slice(0, 40) };
+  resolvedLocationCache = { timestamp: Date.now(), value };
+  return value;
+}
+
+function desktopCityLabel(city: string, country: string, domestic: boolean): string {
+  return !country || domestic || samePlaceName(city, country) ? city : `${city}，${country}`;
 }
 
 async function resolveDeviceLocationOnce(detail: DeviceLocationDetail, signal: AbortSignal): Promise<ResolvedDeviceLocation> {

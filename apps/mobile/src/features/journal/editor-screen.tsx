@@ -464,7 +464,7 @@ export default function EditorScreen() {
 
   const startRecording = async () => {
     if (editorBusy || recorderState.isRecording) return;
-    if (Platform.OS === 'web') {
+    if (Platform.OS === 'web' && !desktop) {
       feedback.alert('当前设备暂不支持', '请在 iOS 或 Android 客户端中录入语音。');
       return;
     }
@@ -685,7 +685,7 @@ export default function EditorScreen() {
     const requestId = ++locationRequestRef.current;
     try {
       setLocating(detail);
-      if (!await ensureAppPermission('location')) return;
+      if (!desktop && !await ensureAppPermission('location')) return;
       if (requestId !== locationRequestRef.current) return;
       const location = await resolveDeviceLocation(detail);
       if (requestId !== locationRequestRef.current) return;
@@ -840,6 +840,7 @@ export default function EditorScreen() {
           <RichTextEditor
             audioSaving={audioSaving}
             command={command}
+            desktop={desktop}
             disabled={editorBusy}
             dom={{ allowFileAccess: true, allowFileAccessFromFileURLs: true, allowingReadAccessToURL: 'file://', keyboardDisplayRequiresUserAction: false, style: styles.domEditor }}
             initialMarkdown={initialBodyRef.current}
@@ -988,10 +989,12 @@ export default function EditorScreen() {
 
         <DraggableBottomSheet keyboardAvoiding onClose={closeLocationPicker} open={locationPickerOpen} sheetStyle={styles.locationSheet}>
               <Text style={styles.locationSheetTitle}>所在位置</Text>
-              <Text style={styles.locationSheetHint}>{desktop ? '输入城市或地点名称。' : '默认只记录城市。'}</Text>
+              <Text style={styles.locationSheetHint}>{desktop ? '当前城市由网络 IP 估算，也可以手动填写。' : '默认只记录城市。'}</Text>
               <LocationOption androidIcon="location_off" icon="location.slash" label="不记录位置" onPress={() => { setLocationName(null); closeLocationPicker(); }} />
-              {!desktop ? <><LocationOption androidIcon="location_city" disabled={Boolean(locating)} icon="building.2.fill" label={locating === 'city' ? '正在获取当前城市…' : '使用当前城市'} onPress={() => void useCurrentLocation('city')} />
-              <LocationOption androidIcon="my_location" disabled={Boolean(locating)} icon="location.fill" label={locating === 'address' ? '正在获取详细地址…' : '使用详细地址'} onPress={() => void useCurrentLocation('address')} /></> : null}
+              {desktop
+                ? <LocationOption androidIcon="location_city" disabled={Boolean(locating)} icon="building.2.fill" label={locating === 'city' ? '正在获取当前城市…' : '使用当前城市（网络估算）'} onPress={() => void useCurrentLocation('city')} />
+                : <><LocationOption androidIcon="location_city" disabled={Boolean(locating)} icon="building.2.fill" label={locating === 'city' ? '正在获取当前城市…' : '使用当前城市'} onPress={() => void useCurrentLocation('city')} />
+                  <LocationOption androidIcon="my_location" disabled={Boolean(locating)} icon="location.fill" label={locating === 'address' ? '正在获取详细地址…' : '使用详细地址'} onPress={() => void useCurrentLocation('address')} /></>}
               <View style={styles.customLocationBlock}>
                 <Text style={styles.customLocationLabel}>自定义位置</Text>
                 <View style={styles.customLocationRow}>
