@@ -11,7 +11,7 @@ config.serializer.getModulesRunBeforeMainModule = (entryFilePath) => {
   if (process.env.STILL_ALIVE_DESKTOP_WEB !== '1') return modules;
   // Expo 57 的 web 导出仍会把 React Native 的 InitializeCore 放进 prelude，
   // 它要求原生 bridge 配置，在 Electron WebView 中必然抛出。
-  return modules.filter((filePath) => !filePath.endsWith('/Libraries/Core/InitializeCore.js'));
+  return modules.filter((filePath) => !filePath.replace(/\\/g, '/').endsWith('/Libraries/Core/InitializeCore.js'));
 };
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (moduleName === '@jsquash/avif') return { filePath: avifShim, type: 'sourceFile' };
