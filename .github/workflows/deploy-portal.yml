@@ -8,6 +8,7 @@ on:
       - 'apps/portal/**'
       - 'apps/mobile/assets/branding/logo-mark.svg'
       - 'release/latest.json'
+      - 'release/latest-desktop.json'
       - '.github/workflows/deploy-portal.yml'
       - 'pnpm-lock.yaml'
   workflow_dispatch:
