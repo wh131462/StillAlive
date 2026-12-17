@@ -71,7 +71,7 @@ try {
     return Boolean(item);
   });
   if (!toggled) throw new Error('未找到视图 → 切换侧栏菜单');
-  await page.getByText('显示侧栏', { exact: true }).waitFor({ timeout: 5_000 });
+  await page.getByRole('button', { name: '显示侧栏' }).waitFor({ timeout: 5_000 });
 
   await clickMenuHelper(electronApp, '搜索…');
   const searchInput = page.getByPlaceholder('搜索记录、人物或功能');
@@ -98,7 +98,7 @@ try {
 
   await page.getByRole('link', { name: '日历' }).click();
   await page.waitForURL('**/time', { timeout: 10_000 });
-  if (await page.getByText('显示侧栏', { exact: true }).count() < 1) throw new Error('切换页面后侧栏收起状态丢失');
+  if (await page.getByRole('button', { name: '显示侧栏' }).count() < 1) throw new Error('切换页面后侧栏收起状态丢失');
   await page.getByRole('link', { name: '空间' }).click();
   await page.waitForURL((url) => url.pathname === '/', { timeout: 10_000 });
   await page.getByText('记录活跃度', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 5_000 });
