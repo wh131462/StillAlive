@@ -1,6 +1,10 @@
 appId: com.eternalheart.stillalive
 productName: 仍在
 artifactName: "StillAlive-${version}-${os}-${arch}.${ext}"
+protocols:
+  - name: Still Alive
+    schemes:
+      - stillalive
 
 directories:
   output: ../../output/desktop
