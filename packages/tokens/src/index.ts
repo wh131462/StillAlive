@@ -1,5 +1,16 @@
 export type ColorThemeId = 'moss' | 'sand' | 'midnight';
 
+/** 桌面端书脊式侧栏的专属色彩：三套主题都保持深色底与纸色文字。 */
+export interface ChromeTokens {
+  background: string;
+  ink: string;
+  inkMuted: string;
+  inkFaint: string;
+  line: string;
+  active: string;
+  activeInk: string;
+}
+
 export interface ColorTokens {
   paper: string;
   sheet: string;
@@ -30,6 +41,7 @@ export interface ColorTokens {
   codeForeground: string;
   controlDisabled: string;
   avatarTones: readonly AvatarTone[];
+  chrome: ChromeTokens;
 }
 
 export interface AvatarTone {
@@ -56,6 +68,11 @@ export const colorThemes: Record<ColorThemeId, ColorTokens> = {
       { background: '#5B7576', accent: '#D6E7E6', ink: '#FAF9F5' },
       { background: '#847250', accent: '#F0E4CE', ink: '#FAF9F5' },
     ],
+    chrome: {
+      background: '#173D30', ink: '#F4EFE0', inkMuted: 'rgba(244, 239, 224, 0.78)',
+      inkFaint: 'rgba(244, 239, 224, 0.64)', line: 'rgba(244, 239, 224, 0.16)',
+      active: '#F4EFE0', activeInk: '#173D30',
+    },
   },
   sand: {
     paper: '#F3EDE2', sheet: '#FBF7F0', sheetSubtle: '#ECE4D8', ink: '#2E261F', inkSoft: '#584B40', inkFaint: '#6A5C4F',
@@ -74,6 +91,11 @@ export const colorThemes: Record<ColorThemeId, ColorTokens> = {
       { background: '#656B7D', accent: '#E0E2E9', ink: '#FBF7F0' },
       { background: '#786776', accent: '#E7DEE6', ink: '#FBF7F0' },
     ],
+    chrome: {
+      background: '#3A281D', ink: '#F7F0E0', inkMuted: 'rgba(247, 240, 224, 0.78)',
+      inkFaint: 'rgba(247, 240, 224, 0.64)', line: 'rgba(247, 240, 224, 0.16)',
+      active: '#F7F0E0', activeInk: '#3A281D',
+    },
   },
   midnight: {
     paper: '#111713', sheet: '#1A211C', sheetSubtle: '#232C25', ink: '#F0F2EB', inkSoft: '#C4CEC4', inkFaint: '#9BA79E',
@@ -92,6 +114,11 @@ export const colorThemes: Record<ColorThemeId, ColorTokens> = {
       { background: '#5E7271', accent: '#919F9C', ink: '#102019' },
       { background: '#736E59', accent: '#9F9C8C', ink: '#102019' },
     ],
+    chrome: {
+      background: '#0C1712', ink: '#E9F0E5', inkMuted: 'rgba(233, 240, 229, 0.78)',
+      inkFaint: 'rgba(233, 240, 229, 0.64)', line: 'rgba(233, 240, 229, 0.16)',
+      active: '#E9F0E5', activeInk: '#0C1712',
+    },
   },
 };
 

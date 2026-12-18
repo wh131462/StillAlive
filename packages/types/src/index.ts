@@ -463,6 +463,13 @@ export interface DesktopPickFilesResult {
   files: DesktopPickedFile[];
 }
 
+export interface DesktopPickDirectoryOptions {
+  title?: string;
+  filters?: DesktopDialogFileFilter[];
+}
+
+export type DesktopPickDirectoryResult = DesktopPickFilesResult;
+
 export interface DesktopSaveFileOptions {
   title?: string;
   defaultName?: string;
@@ -477,6 +484,7 @@ export interface DesktopSaveFileResult {
 
 export interface DesktopDialogBridge {
   pickFiles(options?: DesktopPickFilesOptions): Promise<DesktopPickFilesResult>;
+  pickDirectory(options?: DesktopPickDirectoryOptions): Promise<DesktopPickDirectoryResult>;
   saveFile(options: DesktopSaveFileOptions): Promise<DesktopSaveFileResult>;
 }
 
@@ -599,6 +607,11 @@ export interface DesktopPreviewBridge {
   open(files: DesktopPreviewFile[], index?: number): Promise<void>;
 }
 
+export interface DesktopMenuPageCommand {
+  id: string;
+  label: string;
+}
+
 export interface DesktopBridge {
   apiVersion: 1;
   paths: DesktopPaths;
@@ -616,5 +629,8 @@ export interface DesktopBridge {
   location: DesktopLocationBridge;
   updater: DesktopUpdaterBridge;
   preview: DesktopPreviewBridge;
+  menu: {
+    setPageCommands(commands: DesktopMenuPageCommand[]): void;
+  };
   onMenuAction(listener: (action: string) => void): () => void;
 }
