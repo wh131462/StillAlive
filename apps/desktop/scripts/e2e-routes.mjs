@@ -26,6 +26,7 @@ const routes = [
   '/vault', '/tag-management', '/relationship-tree', '/about', '/privacy-policy', '/excerpts', '/book-list',
   '/music-playlist', '/ai-memory', '/ai-settings', '/ai-usage', '/permissions', '/debug', '/ledger-summary', '/reader'
 ];
+const desktopPrimaryRoutes = ['/', '/time', '/people', '/data', '/ai', '/settings', '/bookshelf', '/music-box', '/ledger', '/vault'];
 
 let electronApp;
 try {
@@ -92,7 +93,9 @@ try {
     const backButtons = await page.getByRole('button', { name: '返回', exact: true }).count();
     // 阅读器与独立预览页需要具体文件参数，空参数下只显示缺失提示。
     const requiresParams = route === '/reader' || route === '/file-preview';
-    if (pageErrors.length > 0 || (!requiresParams && textLength < 100) || backButtons > 0) failures.push({ route, pathname, textLength, backButtons, errors: [...pageErrors] });
+    const primaryRoute = desktopPrimaryRoutes.includes(route);
+    const needsBackButton = !primaryRoute && !requiresParams;
+    if (pageErrors.length > 0 || (!requiresParams && textLength < 100) || (primaryRoute && backButtons > 0) || (needsBackButton && backButtons === 0)) failures.push({ route, pathname, textLength, backButtons, errors: [...pageErrors] });
   }
   if (failures.length > 0) {
     throw new Error(`桌面路由冒烟失败：${JSON.stringify(failures, null, 2)}`);
