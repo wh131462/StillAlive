@@ -1,12 +1,12 @@
 {
-  "versionName": "1.1.30",
-  "releaseUrl": "https://github.com/wh131462/StillAlive/releases/tag/desktop-v1.1.30",
+  "versionName": "1.1.31",
+  "releaseUrl": "https://github.com/wh131462/StillAlive/releases/tag/desktop-v1.1.31",
   "downloads": {
-    "darwin-arm64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.30/StillAlive-1.1.30-mac-arm64.dmg",
-    "darwin-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.30/StillAlive-1.1.30-mac-x64.dmg",
-    "win32-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.30/StillAlive-1.1.30-win-x64.exe",
-    "linux-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.30/StillAlive-1.1.30-linux-x64.AppImage",
-    "linux-x64-deb": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.30/StillAlive-1.1.30-linux-x64.deb"
+    "darwin-arm64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.31/StillAlive-1.1.31-mac-arm64.dmg",
+    "darwin-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.31/StillAlive-1.1.31-mac-x64.dmg",
+    "win32-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.31/StillAlive-1.1.31-win-x64.exe",
+    "linux-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.31/StillAlive-1.1.31-linux-x64.AppImage",
+    "linux-x64-deb": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.31/StillAlive-1.1.31-linux-x64.deb"
   },
-  "releaseNotes": "新增 macOS、Windows、Linux 桌面端，覆盖空间、日历、人物、AI、音乐、书架、账本、密码本、相册与备份；采用侧栏导航与分栏布局，支持菜单栏、快捷键、命令面板、右键菜单、窗口控制、系统通知和自动检查更新；手机与桌面端不做同步，备份可互相导入。"
+  "releaseNotes": "桌面端界面全面焕新，统一首页、日历、人物、AI、音乐、书架、账本、密码与设置等页面；新增头像入口、三栏阅读器、内嵌书单歌单、桌面音乐栏和独立文件预览窗口。支持页面操作菜单与前往快捷键，阅读器可筛选目录、保存书摘和查看读书笔记。修复侧栏键盘导航、焦点恢复及热力图适配问题。"
 }
