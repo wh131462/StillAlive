@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { PropsWithChildren } from 'react';
-import { Animated, LayoutAnimation, PanResponder, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, LayoutAnimation, PanResponder, Platform, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from 'expo-audio';
@@ -414,7 +414,7 @@ function MiniPlayer({ collapsed, onCollapse, onExpand, onOpen }: { collapsed: bo
     Animated.timing(animatedPosition, {
       toValue: position,
       duration: MINI_PLAYER_ANIMATION_DURATION,
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== 'web',
     }).start();
   }, [animatedPosition]);
 
@@ -521,7 +521,7 @@ function MiniPlayer({ collapsed, onCollapse, onExpand, onOpen }: { collapsed: bo
       {!collapsed && !dragging ? <Pressable accessibilityLabel="收起迷你播放器" onPress={collapse} style={styles.miniDismissLayer} /> : null}
       <Animated.View
         {...pan.panHandlers}
-        style={[styles.mini, compact ? styles.miniCollapsed : styles.miniExpanded, dragging ? styles.miniDragging : collapsed && (edge === 'left' ? styles.miniCollapsedLeft : styles.miniCollapsedRight), {
+       style={[styles.mini, compact ? styles.miniCollapsed : styles.miniExpanded, dragging ? styles.miniDragging : collapsed && (edge === 'left' ? styles.miniCollapsedLeft : styles.miniCollapsedRight), {
           width: metrics.width,
           height: metrics.height,
           bottom: baseBottom,
@@ -555,7 +555,7 @@ function MiniPlayer({ collapsed, onCollapse, onExpand, onOpen }: { collapsed: bo
             <Pressable accessibilityLabel="关闭音乐播放器" hitSlop={5} onPress={close} style={({ pressed }) => [styles.closeAction, pressed && styles.pressed]}>
               <SymbolView name={{ android: 'close', ios: 'xmark', web: 'close' }} size={16} tintColor={colors.danger} type="hierarchical" />
             </Pressable>
-            <View pointerEvents="none" style={styles.miniProgressTrack}><View style={[styles.miniProgressFill, { width: `${progress * 100}%` }]} /></View>
+            <View style={[styles.miniProgressTrack, { pointerEvents: 'none' }]}><View style={[styles.miniProgressFill, { width: `${progress * 100}%` }]} /></View>
           </>
         )}
       </Animated.View>

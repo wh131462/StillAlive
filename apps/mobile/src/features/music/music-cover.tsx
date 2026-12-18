@@ -21,7 +21,7 @@ export function MusicCover({ media, size, style }: { media?: Media | null; size:
         onError={() => setFailed(true)}
         resizeMode="cover"
         source={{ uri: media.localPath }}
-        style={[{ width: size, height: size, borderRadius: radius }, style]}
+       style={[{ width: size, height: size, borderRadius: radius }, style]}
       />
     );
   }

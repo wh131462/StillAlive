@@ -16,7 +16,7 @@ import { pickLocalAudioAssetsWithFailures } from '../../infrastructure/files/loc
 import { persistPickedImage } from '../../infrastructure/files/local-media';
 import { pickMediaFromLibrary } from '../../infrastructure/platform/media-picker';
 import { useMusicPlayer } from './music-player-state';
-import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { createThemedStyles, TABULAR_NUMS, withAlpha } from '../../shared/theme/app-theme';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
 import { ToolPageHeader, ToolPageHeaderAction, ToolPageHeaderTextAction, ToolPageOverview } from '../../shared/components/tool-page-header';
 import { orderMusicTracksByCollectionEntries } from './music-library';
@@ -60,6 +60,15 @@ export default function MusicBoxScreen() {
   const [batchProcessing, setBatchProcessing] = useState(false);
   const [hiddenBatchTrackIds, setHiddenBatchTrackIds] = useState<Set<string>>(new Set());
   const [desktopPlaylistId, setDesktopPlaylistId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!desktopPlaylistId) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('[aria-modal="true"]')) return;
+      setDesktopPlaylistId(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [desktopPlaylistId]);
   const importingRef = useRef(false);
   const openingPlayerRef = useRef(false);
   const listRef = useRef<FlatList<MusicBoxListItem>>(null);
@@ -529,7 +538,7 @@ export default function MusicBoxScreen() {
             <ToolPageHeaderTextAction accessibilityLabel={importing ? '正在导入音乐' : '导入音乐'} disabled={importing} label={importing ? '正在导入…' : '导入音乐'} onPress={() => void importMusic()} />
           </View>
         ) : <ToolPageHeaderAction accessibilityLabel={importing ? '正在导入音乐' : '导入音乐'} disabled={importing} onPress={() => void importMusic()}>{importing ? <ActivityIndicator color={colors.life} size="small" /> : <SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={20} tintColor={colors.life} type="hierarchical" />}</ToolPageHeaderAction>}
-        title="我的音乐盒"
+        title="音乐"
       />
 
       {desktop ? (
@@ -622,7 +631,7 @@ export default function MusicBoxScreen() {
                 ListEmptyComponent={<View style={styles.empty}><MusicCover size={88} style={styles.emptyCover} /><Text style={styles.emptyTitle}>{displayTracks.length ? '没有找到匹配歌曲' : '音乐盒还是空的'}</Text>{displayTracks.length ? <Text style={styles.emptyText}>换一个关键词再试试。</Text> : null}{!displayTracks.length ? <Pressable disabled={importing} onPress={() => void importMusic()} style={[styles.emptyAction, importing && styles.disabled]}><Text style={styles.emptyActionText}>{importing ? '正在导入' : '导入音乐'}</Text></Pressable> : null}</View>}
                 renderItem={({ item, index }) => <DesktopTrackRow batchMode={batchMode} index={index} media={media} selected={player.currentTrack?.id === item.id} selectionSelected={selectedTrackIds.has(item.id)} track={item} onMore={() => setActionTrack(item)} onPlay={() => void playTrack(item)} onSelect={() => toggleTrackSelection(item.id)} />}
                 showsVerticalScrollIndicator={false}
-                style={styles.desktopTrackScroll}
+               style={styles.desktopTrackScroll}
                 windowSize={7}
               />
             </View>
@@ -712,7 +721,7 @@ export default function MusicBoxScreen() {
       {showNowPlayingJump && player.currentTrack && !batchMode ? <Pressable accessibilityHint="跳转到当前正在播放的歌曲" accessibilityLabel="定位正在播放的歌曲" accessibilityRole="button" onPress={jumpToNowPlaying} style={({ pressed }) => [styles.nowPlayingJump, { bottom: Math.max(96, insets.bottom + 68) }, pressed && styles.pressed]}><SymbolView name={{ android: 'my_location', ios: 'location.fill', web: 'my_location' }} size={17} tintColor={colors.onLife} type="hierarchical" /></Pressable> : null}
 
       <DraggableBottomSheet accessibilityLabel="向下拖动关闭菜单" accessibilityRole="menu" backdropStyle={styles.backdrop} onClose={() => setActionTrack(null)} open={Boolean(actionTrack)} sheetStyle={styles.actionSheet}>
-              <View style={styles.actionPreview}><Pressable accessibilityHint="打开封面选项" accessibilityLabel="管理歌曲封面" accessibilityRole="button" onPress={() => actionTrack && showTrackCoverActions(actionTrack)} style={({ pressed }) => [styles.previewCoverButton, pressed && styles.previewCoverPressed]}><MusicCover media={media.find((item) => item.id === actionTrack?.coverMediaId)} size={56} style={styles.previewCover} /><View pointerEvents="none" style={styles.previewCoverEdit}><SymbolView name={{ android: 'image', ios: 'photo', web: 'image' }} size={12} tintColor={colors.life} type="hierarchical" /></View></Pressable><View style={styles.previewCopy}><Text numberOfLines={1} style={styles.previewTitle}>{actionTrack?.title}</Text><Text numberOfLines={1} style={styles.previewMeta}>{actionTrack?.artist || '未知艺术家'}{actionTrack?.album ? ` / ${actionTrack.album}` : ''}</Text></View></View>
+              <View style={styles.actionPreview}><Pressable accessibilityHint="打开封面选项" accessibilityLabel="管理歌曲封面" accessibilityRole="button" onPress={() => actionTrack && showTrackCoverActions(actionTrack)} style={({ pressed }) => [styles.previewCoverButton, pressed && styles.previewCoverPressed]}><MusicCover media={media.find((item) => item.id === actionTrack?.coverMediaId)} size={56} style={styles.previewCover} /><View style={[styles.previewCoverEdit, { pointerEvents: 'none' }]}><SymbolView name={{ android: 'image', ios: 'photo', web: 'image' }} size={12} tintColor={colors.life} type="hierarchical" /></View></Pressable><View style={styles.previewCopy}><Text numberOfLines={1} style={styles.previewTitle}>{actionTrack?.title}</Text><Text numberOfLines={1} style={styles.previewMeta}>{actionTrack?.artist || '未知艺术家'}{actionTrack?.album ? ` / ${actionTrack.album}` : ''}</Text></View></View>
               <ActionOption icon={{ android: 'edit', ios: 'pencil', web: 'edit' }} label="编辑歌曲信息" onPress={() => actionTrack && edit(actionTrack)} />
               <ActionOption icon={{ android: 'info', ios: 'info.circle', web: 'info' }} label="文件信息" onPress={() => actionTrack && showTrackInfo(actionTrack)} />
               <ActionOption icon={{ android: 'download', ios: 'arrow.down.to.line', web: 'download' }} label="下载" onPress={() => actionTrack && void downloadTrack(actionTrack)} />
@@ -846,7 +855,7 @@ function FileInfoRow({ label, last = false, lines = 2, value }: { label: string;
 }
 
 function VerticalMoreIcon() {
-  return <SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} pointerEvents="none" size={20} tintColor={colors.inkSoft} type="hierarchical" />;
+  return <SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} style={{ pointerEvents: 'none' }} size={20} tintColor={colors.inkSoft} type="hierarchical" />;
 }
 
 function ActionOption({ destructive = false, icon, label, onPress }: { destructive?: boolean; icon: ComponentProps<typeof SymbolView>['name']; label: string; onPress(): void }) {
@@ -952,7 +961,7 @@ const styles = createThemedStyles(() => ({
   playlistEmptyAction: { color: colors.life, fontSize: 12, fontWeight: '700' },
   disabled: { opacity: 0.38 },
   pressed: { opacity: 0.62 },
-  nowPlayingJump: { position: 'absolute', right: spacing.lg, zIndex: 4, width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: colors.life, shadowColor: colors.ink, shadowOpacity: 0.2, shadowRadius: 8, elevation: 5 },
+  nowPlayingJump: { position: 'absolute', right: spacing.lg, zIndex: 4, width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: colors.life, boxShadow: `0px 0px 8px ${withAlpha(colors.ink, 0.2)}`, elevation: 5 },
   playlistPickerSheet: { maxHeight: '72%', paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
   playlistPickerTrack: { marginTop: spacing.xs, color: colors.inkFaint, fontSize: 11 },
   playlistPickerList: { minHeight: 0, flexGrow: 0, flexShrink: 1, marginTop: spacing.md },
@@ -977,7 +986,7 @@ const styles = createThemedStyles(() => ({
   batchHeaderActionText: { color: colors.life, fontSize: typography.size.caption, fontWeight: '700' },
   batchHeaderDone: { minHeight: 36, marginLeft: spacing.xs, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: colors.life },
   batchHeaderDoneText: { color: colors.onLife, fontSize: typography.size.caption, fontWeight: '700' },
-  batchActionBar: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 6, paddingTop: spacing.md, paddingHorizontal: spacing.lg, flexDirection: 'row', gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, backgroundColor: colors.sheet, shadowColor: colors.ink, shadowOpacity: 0.08, shadowRadius: 14, elevation: 8 },
+  batchActionBar: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 6, paddingTop: spacing.md, paddingHorizontal: spacing.lg, flexDirection: 'row', gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, backgroundColor: colors.sheet, boxShadow: `0px 0px 14px ${withAlpha(colors.ink, 0.08)}`, elevation: 8 },
   batchActionButton: { flex: 1, minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 12, backgroundColor: colors.lifeLight },
   batchActionButtonText: { color: colors.life, fontSize: typography.size.caption, fontWeight: '700' },
   batchActionButtonDanger: { borderColor: colors.dangerLine, backgroundColor: colors.dangerLight },

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentProps } from 'react';
-import { Animated, Easing, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { RelativePathString } from 'expo-router';
@@ -10,7 +10,7 @@ import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import type { Media, MusicPlaybackMode, MusicTrack } from '@still-alive/types';
 import { useMusicPlayer } from './music-player-state';
 import type { MusicQueueSource } from './music-player-state';
-import { createThemedStyles, floatingShadow, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { createThemedStyles, floatingShadow, TABULAR_NUMS, withAlpha } from '../../shared/theme/app-theme';
 import { useAppState } from '../../application/state/app-state';
 import { MusicCover } from './music-cover';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
@@ -171,7 +171,7 @@ export default function MusicPlayerScreen() {
                 }}
                 onLayout={(event) => setProgressWidth(event.nativeEvent.layout.width)}
                 onPress={(event) => { if (duration) void player.seekTo(duration * Math.max(0, Math.min(1, event.nativeEvent.locationX / progressWidth))); }}
-                style={styles.progressTrack}
+               style={styles.progressTrack}
                 {...progressPanResponder.panHandlers}
               >
                 <View style={styles.progressRail}>
@@ -233,7 +233,7 @@ function ScrollingTrackTitle({ title }: { title: string }) {
         toValue: -distance,
         duration: Math.round(distance / TITLE_MARQUEE_SPEED * 1000),
         easing: Easing.linear,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== 'web',
       }),
     ]));
     animation.start();
@@ -336,7 +336,7 @@ function RecordPlayer({ cover, playing, scale }: { cover?: Media | null; playing
       if (!mounted) return;
       const duration = Math.max(220, Math.round((1 - from) * RECORD_ROTATION_DURATION));
       rotation.setValue(from);
-      const animation = Animated.timing(rotation, { toValue: 1, duration, easing: Easing.linear, useNativeDriver: true });
+      const animation = Animated.timing(rotation, { toValue: 1, duration, easing: Easing.linear, useNativeDriver: Platform.OS !== 'web' });
       animationRef.current = animation;
       animation.start(({ finished }) => {
         if (!mounted || !finished) return;
@@ -363,7 +363,7 @@ function RecordPlayer({ cover, playing, scale }: { cover?: Media | null; playing
       toValue: playing ? 1 : 0,
       duration: TONEARM_ANIMATION_DURATION,
       easing: Easing.inOut(Easing.cubic),
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== 'web',
     }).start();
   }, [playing, tonearmPose]);
 
@@ -376,11 +376,11 @@ function RecordPlayer({ cover, playing, scale }: { cover?: Media | null; playing
     <View style={[styles.recordViewport, { width: 274 * scale, height: 270 * scale }]}>
       <View style={[styles.recordStage, { transform: [{ scale }] }]}>
         <Animated.View style={[styles.record, { transform: [{ rotate: recordRotation }] }]}>
-          <View pointerEvents="none" style={styles.recordShine} />
-          <View pointerEvents="none" style={styles.recordGrooveOuter} />
-          <View pointerEvents="none" style={styles.recordGrooveWide} />
-          <View pointerEvents="none" style={styles.recordGrooveMiddle} />
-          <View pointerEvents="none" style={styles.recordGrooveInner} />
+          <View style={[styles.recordShine, { pointerEvents: 'none' }]} />
+          <View style={[styles.recordGrooveOuter, { pointerEvents: 'none' }]} />
+          <View style={[styles.recordGrooveWide, { pointerEvents: 'none' }]} />
+          <View style={[styles.recordGrooveMiddle, { pointerEvents: 'none' }]} />
+          <View style={[styles.recordGrooveInner, { pointerEvents: 'none' }]} />
           <View style={styles.recordRing}>
             <View style={styles.recordLabel}>
               <MusicCover media={cover} size={76} style={styles.recordCover} />
@@ -390,7 +390,7 @@ function RecordPlayer({ cover, playing, scale }: { cover?: Media | null; playing
             </View>
           </View>
         </Animated.View>
-        <View pointerEvents="none" style={styles.tonearm}>
+        <View style={[styles.tonearm, { pointerEvents: 'none' }]}>
           <Animated.View style={[styles.tonearmAssembly, { opacity: tonearmOpacity, transform: [{ rotate: tonearmRotation }] }]}>
             <View style={styles.tonearmPivot} />
             <View style={styles.tonearmArm} />
@@ -432,7 +432,7 @@ function MoreMenuItem({ icon, label, onPress }: { icon: ComponentProps<typeof Sy
 }
 
 function VerticalMoreIcon() {
-  return <SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} pointerEvents="none" size={20} tintColor={colors.inkSoft} type="hierarchical" />;
+  return <SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} style={{ pointerEvents: 'none' }} size={20} tintColor={colors.inkSoft} type="hierarchical" />;
 }
 
 const styles = createThemedStyles(() => ({
@@ -448,7 +448,7 @@ const styles = createThemedStyles(() => ({
   recordArea: { flex: 1, minHeight: 218, width: '100%', alignItems: 'center', justifyContent: 'center' },
   recordViewport: { alignItems: 'center', justifyContent: 'center' },
   recordStage: { width: 274, height: 270, alignItems: 'center', justifyContent: 'center' },
-  record: { width: 246, height: 246, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: 123, backgroundColor: colors.codeBackground, shadowColor: colors.ink, shadowOpacity: 0.2, shadowRadius: 20, elevation: 8 },
+  record: { width: 246, height: 246, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: 123, backgroundColor: colors.codeBackground, boxShadow: `0px 0px 20px ${withAlpha(colors.ink, 0.2)}`, elevation: 8 },
   recordShine: { position: 'absolute', top: -20, left: 65, width: 116, height: 286, borderLeftWidth: 1, borderRightWidth: 1, borderColor: 'rgba(255, 255, 255, 0.08)', transform: [{ rotate: '-28deg' }] },
   recordGrooveOuter: { position: 'absolute', top: 10, left: 10, width: 226, height: 226, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.12)', borderRadius: 113 },
   recordGrooveWide: { position: 'absolute', top: 19, left: 19, width: 208, height: 208, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.07)', borderRadius: 104 },
@@ -461,7 +461,7 @@ const styles = createThemedStyles(() => ({
   recordHole: { position: 'absolute', top: 32, left: 32, width: 8, height: 8, borderWidth: 2, borderColor: colors.onLife, borderRadius: 4, backgroundColor: colors.codeBackground },
   tonearm: { position: 'absolute', top: 5, right: 3, width: 94, height: 150 },
   tonearmAssembly: { position: 'absolute', top: 0, right: 0, width: 94, height: 150, transformOrigin: [81.5, 12.5, 0] },
-  tonearmPivot: { position: 'absolute', top: 3, right: 3, width: 19, height: 19, borderWidth: 3, borderColor: colors.inkSoft, borderRadius: 10, backgroundColor: colors.sheet, shadowColor: colors.ink, shadowOpacity: 0.16, shadowRadius: 3, elevation: 2 },
+  tonearmPivot: { position: 'absolute', top: 3, right: 3, width: 19, height: 19, borderWidth: 3, borderColor: colors.inkSoft, borderRadius: 10, backgroundColor: colors.sheet, boxShadow: `0px 0px 3px ${withAlpha(colors.ink, 0.16)}`, elevation: 2 },
   tonearmArm: { position: 'absolute', top: 34, right: 3, width: 75, height: 6, borderRadius: 3, backgroundColor: colors.inkSoft, transform: [{ rotate: '-43deg' }] },
   tonearmHead: { position: 'absolute', top: 57, right: 65, width: 23, height: 13, borderRadius: 3, backgroundColor: colors.ink, transform: [{ rotate: '-43deg' }] },
   tonearmNeedle: { position: 'absolute', bottom: -7, left: 10, width: 2, height: 9, backgroundColor: colors.life },
@@ -478,7 +478,7 @@ const styles = createThemedStyles(() => ({
   progressRail: { width: '100%', height: 5, justifyContent: 'center', borderRadius: 3, backgroundColor: colors.line },
   progressFill: { height: 5, minWidth: 4, justifyContent: 'center', alignItems: 'flex-end', borderRadius: 3, backgroundColor: colors.life },
   progressThumbScrubbing: { transform: [{ scale: 1.35 }] },
-  progressThumb: { width: 14, height: 14, marginRight: -7, borderWidth: 2, borderColor: colors.sheet, borderRadius: 7, backgroundColor: colors.life, shadowColor: colors.ink, shadowOpacity: 0.18, shadowRadius: 3, elevation: 2 },
+  progressThumb: { width: 14, height: 14, marginRight: -7, borderWidth: 2, borderColor: colors.sheet, borderRadius: 7, backgroundColor: colors.life, boxShadow: `0px 0px 3px ${withAlpha(colors.ink, 0.18)}`, elevation: 2 },
   timeRow: { marginTop: 2, flexDirection: 'row', justifyContent: 'space-between' },
   timeText: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS },
   controls: { width: '100%', marginTop: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

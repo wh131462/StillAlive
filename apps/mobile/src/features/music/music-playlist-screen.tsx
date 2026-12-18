@@ -266,15 +266,25 @@ export function MusicPlaylistDetail({ embedded = false, onClose, playlistId }: {
   const showTrackActions = useCallback((track: MusicTrack) => setActionTrack(track), []);
 
   if (!playlist) return embedded
-    ? <View style={styles.embeddedRoot}><ToolPageHeader onBack={leave} showBackOnDesktop title="歌单" /><View style={styles.missing}><Text style={styles.emptyTitle}>歌单不存在</Text><Text style={styles.emptyText}>它可能已经被删除。</Text></View></View>
+    ? <View style={styles.embeddedRoot}><View style={styles.missing}><Text style={styles.emptyTitle}>歌单不存在</Text><Text style={styles.emptyText}>它可能已经被删除。</Text></View></View>
     : <SafeAreaView style={styles.safe}><ToolPageHeader onBack={() => router.back()} title="歌单" /><View style={styles.missing}><Text style={styles.emptyTitle}>歌单不存在</Text><Text style={styles.emptyText}>它可能已经被删除。</Text></View></SafeAreaView>;
 
   const content = (
     <>
-      <ToolPageHeader onBack={leave} right={<ToolPageHeaderAction accessibilityLabel="管理歌单" onPress={() => setManageVisible(true)}><VerticalMoreIcon /></ToolPageHeaderAction>} showBackOnDesktop={embedded} title={playlist.name} />
+      {embedded ? null : <ToolPageHeader onBack={leave} right={<ToolPageHeaderAction accessibilityLabel="管理歌单" onPress={() => setManageVisible(true)}><VerticalMoreIcon /></ToolPageHeaderAction>} title={playlist.name} />}
 
       <ScrollView contentContainerStyle={[styles.content, desktop && desktopContentStyle, player.currentTrack && styles.contentPlaying]}>
-        <View style={styles.summary}><MusicCover media={media.find((item) => item.id === playlist.coverMediaId)} size={82} style={styles.summaryCover} /><View style={styles.summaryCopy}><Text style={styles.summaryMeta}>{tracks.length} 首歌曲</Text></View></View>
+        {embedded ? (
+          <View style={[styles.desktopPlaylistHead, { borderBottomColor: colors.line }]}>
+            <MusicCover media={media.find((item) => item.id === playlist.coverMediaId)} size={54} style={styles.summaryCover} />
+            <View style={styles.summaryCopy}>
+              <Text style={styles.desktopPlaylistKicker}>歌单</Text>
+              <Text numberOfLines={1} style={styles.desktopPlaylistTitle}>{playlist.name}</Text>
+              <Text style={styles.summaryMeta}>{tracks.length} 首歌曲</Text>
+            </View>
+            <Pressable accessibilityLabel="管理歌单" accessibilityRole="button" onPress={() => setManageVisible(true)} style={({ pressed }) => [styles.desktopPlaylistManage, { borderColor: colors.line }, pressed && styles.pressed]}><VerticalMoreIcon /></Pressable>
+          </View>
+        ) : <View style={styles.summary}><MusicCover media={media.find((item) => item.id === playlist.coverMediaId)} size={82} style={styles.summaryCover} /><View style={styles.summaryCopy}><Text style={styles.summaryMeta}>{tracks.length} 首歌曲</Text></View></View>}
         <View style={styles.primaryActions}>
           <Pressable disabled={!tracks.length} onPress={playAll} style={({ pressed }) => [styles.playAll, !tracks.length && styles.disabled, pressed && styles.pressed]}><SymbolView name={{ android: 'play_arrow', ios: 'play.fill', web: 'play_arrow' }} size={19} tintColor={colors.onLife} type="hierarchical" /><Text style={styles.playAllText}>播放全部</Text></Pressable>
           <Pressable disabled={!tracks.length} onPress={() => void shuffleAll()} style={({ pressed }) => [styles.shuffle, !tracks.length && styles.disabled, pressed && styles.pressed]}><SymbolView name={{ android: 'shuffle', ios: 'shuffle', web: 'shuffle' }} size={18} tintColor={colors.life} type="hierarchical" /><Text style={styles.shuffleText}>随机播放</Text></Pressable>
@@ -313,7 +323,7 @@ export function MusicPlaylistDetail({ embedded = false, onClose, playlistId }: {
       </DraggableBottomSheet>
 
       <DraggableBottomSheet accessibilityRole="menu" onClose={() => setManageVisible(false)} open={manageVisible} sheetStyle={styles.actionSheet}>
-        <View style={styles.actionPlaylistHeader}><Pressable accessibilityHint="打开封面选项" accessibilityLabel="管理歌单封面" accessibilityRole="button" onPress={showPlaylistCoverActions} style={({ pressed }) => [styles.actionPlaylistCoverButton, pressed && styles.actionPlaylistCoverPressed]}><MusicCover media={media.find((item) => item.id === playlist.coverMediaId)} size={64} style={styles.actionPlaylistCover} /><View pointerEvents="none" style={styles.actionPlaylistCoverEdit}><SymbolView name={{ android: 'image', ios: 'photo', web: 'image' }} size={12} tintColor={colors.life} type="hierarchical" /></View></Pressable><View style={styles.actionPlaylistCopy}><Text style={styles.actionPlaylistLabel}>歌单</Text><Text numberOfLines={2} style={styles.actionPlaylistTitle}>{playlist.name}</Text><Text style={styles.actionPlaylistMeta}>{tracks.length} 首歌曲</Text></View></View><ActionOption icon={{ android: 'edit', ios: 'pencil', web: 'edit' }} label="重命名歌单" onPress={openRename} /><ActionOption destructive icon={{ android: 'delete_outline', ios: 'trash', web: 'delete_outline' }} label="删除歌单" onPress={confirmDeletePlaylist} /><Pressable onPress={() => setManageVisible(false)} style={styles.cancelAction}><Text style={styles.cancelText}>取消</Text></Pressable>
+        <View style={styles.actionPlaylistHeader}><Pressable accessibilityHint="打开封面选项" accessibilityLabel="管理歌单封面" accessibilityRole="button" onPress={showPlaylistCoverActions} style={({ pressed }) => [styles.actionPlaylistCoverButton, pressed && styles.actionPlaylistCoverPressed]}><MusicCover media={media.find((item) => item.id === playlist.coverMediaId)} size={64} style={styles.actionPlaylistCover} /><View style={[styles.actionPlaylistCoverEdit, { pointerEvents: 'none' }]}><SymbolView name={{ android: 'image', ios: 'photo', web: 'image' }} size={12} tintColor={colors.life} type="hierarchical" /></View></Pressable><View style={styles.actionPlaylistCopy}><Text style={styles.actionPlaylistLabel}>歌单</Text><Text numberOfLines={2} style={styles.actionPlaylistTitle}>{playlist.name}</Text><Text style={styles.actionPlaylistMeta}>{tracks.length} 首歌曲</Text></View></View><ActionOption icon={{ android: 'edit', ios: 'pencil', web: 'edit' }} label="重命名歌单" onPress={openRename} /><ActionOption destructive icon={{ android: 'delete_outline', ios: 'trash', web: 'delete_outline' }} label="删除歌单" onPress={confirmDeletePlaylist} /><Pressable onPress={() => setManageVisible(false)} style={styles.cancelAction}><Text style={styles.cancelText}>取消</Text></Pressable>
       </DraggableBottomSheet>
 
       <DraggableBottomSheet keyboardAvoiding onClose={() => setRenameVisible(false)} open={renameVisible} sheetStyle={styles.editSheet}>
@@ -335,7 +345,7 @@ const PickerTrackRow = memo(function PickerTrackRow({ checked, media, onToggle, 
 });
 
 function VerticalMoreIcon() {
-  return <SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} pointerEvents="none" size={20} tintColor={colors.inkSoft} type="hierarchical" />;
+  return <SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} style={{ pointerEvents: 'none' }} size={20} tintColor={colors.inkSoft} type="hierarchical" />;
 }
 
 function ActionOption({ destructive = false, icon, label, onPress }: { destructive?: boolean; icon: ComponentProps<typeof SymbolView>['name']; label: string; onPress(): void }) {
@@ -353,6 +363,10 @@ const styles = createThemedStyles(() => ({
   safe: { flex: 1, backgroundColor: colors.paper },
   embeddedRoot: { flex: 1, minHeight: 0, backgroundColor: colors.paper },
   content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl },
+  desktopPlaylistHead: { paddingTop: spacing.lg, paddingBottom: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth },
+  desktopPlaylistKicker: { color: colors.life, fontFamily: typography.mono, fontSize: 10, letterSpacing: 1.1 },
+  desktopPlaylistTitle: { marginTop: 3, color: colors.ink, fontFamily: typography.display, fontSize: 26, lineHeight: 32 },
+  desktopPlaylistManage: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 8, backgroundColor: colors.sheet },
   contentPlaying: { paddingBottom: 150 },
   summary: { paddingTop: spacing.md, paddingBottom: spacing.lg, flexDirection: 'row', alignItems: 'center' },
   summaryCover: { borderRadius: 10 },
