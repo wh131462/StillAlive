@@ -587,9 +587,22 @@ export interface DesktopUpdateCheckResult {
   message: string;
 }
 
+export interface DesktopUpdateDownloadProgress {
+  bytesDownloaded: number;
+  totalBytes: number | null;
+}
+
+export interface DesktopUpdateDownloadResult {
+  version: string;
+  filePath: string;
+}
+
 export interface DesktopUpdaterBridge {
   check(): Promise<DesktopUpdateCheckResult>;
-  openDownload(): Promise<boolean>;
+  download(): Promise<DesktopUpdateDownloadResult>;
+  cancelDownload(): Promise<void>;
+  openDownloaded(): Promise<boolean>;
+  onDownloadProgress(listener: (progress: DesktopUpdateDownloadProgress) => void): () => void;
   onUpdateAvailable(listener: (result: DesktopUpdateCheckResult) => void): () => void;
 }
 

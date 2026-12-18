@@ -1,5 +1,11 @@
 import { app, shell, type BrowserWindow } from 'electron';
-import type { DesktopUpdateCheckResult } from '@still-alive/types';
+import { createWriteStream, existsSync } from 'node:fs';
+import { mkdir, rename, rm, stat } from 'node:fs/promises';
+import path from 'node:path';
+import { Readable, Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
+import type { DesktopUpdateCheckResult, DesktopUpdateDownloadProgress, DesktopUpdateDownloadResult } from '@still-alive/types';
 import { CHANNELS } from '../shared/channels';
 
 export type { DesktopUpdateCheckResult } from '@still-alive/types';
@@ -15,6 +21,8 @@ const GITHUB_RELEASE_LATEST = 'https://github.com/wh131462/StillAlive/releases/l
 const GITHUB_PROXY_RELEASE_LATEST = `https://gh-proxy.com/${GITHUB_RELEASE_LATEST}`;
 
 let latestAvailableUpdate: DesktopUpdateCheckResult | null = null;
+let downloadedUpdate: DesktopUpdateDownloadResult | null = null;
+let activeDownload: { version: string; controller: AbortController; promise: Promise<DesktopUpdateDownloadResult> } | null = null;
 
 export function compareVersions(left: string, right: string): number {
   const parse = (value: string): number[] => value.replace(/^v/u, '').split(/[.+-]/u).map((part) => Number.parseInt(part, 10) || 0);
@@ -101,16 +109,119 @@ export async function requestDesktopUpdateCheck(): Promise<DesktopUpdateCheckRes
     return { status: 'current', currentVersion: app.getVersion(), latestVersion: null, releaseNotes: '', releaseUrl: null, downloadUrl: null, message: '开发模式不检查更新' };
   }
   const result = await checkForDesktopUpdate();
-  if (result.status === 'available') latestAvailableUpdate = result;
-  else if (result.status === 'current') latestAvailableUpdate = null;
+  if (result.status === 'available') {
+    latestAvailableUpdate = result;
+    if (downloadedUpdate?.version !== result.latestVersion) downloadedUpdate = null;
+  } else if (result.status === 'current') latestAvailableUpdate = null;
   return result;
 }
 
-export async function openDesktopUpdateDownload(): Promise<boolean> {
-  const target = latestAvailableUpdate?.downloadUrl ?? latestAvailableUpdate?.releaseUrl;
-  if (!target) return false;
-  await shell.openExternal(target);
-  return true;
+export function desktopUpdateFileName(downloadUrl: string, platform: string = process.platform, arch: string = process.arch): string {
+  try {
+    const rawName = decodeURIComponent(new URL(downloadUrl).pathname.split('/').pop() ?? '');
+    const name = path.basename(rawName).replace(/[<>:"/\\|?*\u0000-\u001F]/gu, '_').trim();
+    if (name && !name.startsWith('.')) return name;
+  } catch {
+    // Fall back to a predictable platform-specific name for malformed URLs.
+  }
+  const extension = platform === 'darwin' ? '.dmg' : platform === 'win32' ? '.exe' : '.AppImage';
+  return `StillAlive-update-${platform}-${arch}${extension}`;
+}
+
+export async function downloadDesktopUpdateFile(options: {
+  url: string;
+  destinationDirectory: string;
+  version: string;
+  fileName?: string | undefined;
+  fetchImpl?: typeof fetch | undefined;
+  signal?: AbortSignal | undefined;
+  onProgress?: ((progress: DesktopUpdateDownloadProgress) => void) | undefined;
+}): Promise<DesktopUpdateDownloadResult> {
+  const { url, destinationDirectory, version, fetchImpl = fetch, signal, onProgress } = options;
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(url);
+  } catch {
+    throw new Error('更新下载地址无效');
+  }
+  if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') throw new Error('更新下载地址无效');
+
+  const response = await fetchImpl(url, { headers: { Accept: 'application/octet-stream' }, ...(signal ? { signal } : {}) });
+  if (!response.ok) throw new Error(`更新下载失败（HTTP ${response.status}）`);
+  if (!response.body) throw new Error('更新下载失败：响应内容为空');
+  const contentLength = Number(response.headers.get('content-length'));
+  const totalBytes = Number.isFinite(contentLength) && contentLength > 0 ? contentLength : null;
+  const fileName = options.fileName ?? desktopUpdateFileName(url);
+
+  await mkdir(destinationDirectory, { recursive: true });
+  const destinationPath = path.join(destinationDirectory, fileName);
+  const partialPath = `${destinationPath}.download`;
+  await rm(partialPath, { force: true });
+  let downloadedBytes = 0;
+  onProgress?.({ bytesDownloaded: 0, totalBytes });
+
+  const progress = new Transform({
+    transform(chunk: Buffer, _encoding, callback) {
+      downloadedBytes += chunk.length;
+      onProgress?.({ bytesDownloaded: downloadedBytes, totalBytes });
+      callback(null, chunk);
+    }
+  });
+  try {
+    const body = Readable.fromWeb(response.body as unknown as NodeReadableStream<Uint8Array>);
+    await pipeline(body, progress, createWriteStream(partialPath));
+    const fileInfo = await stat(partialPath);
+    if (!fileInfo.isFile() || fileInfo.size === 0) throw new Error('下载的更新安装包为空');
+    await rm(destinationPath, { force: true });
+    await rename(partialPath, destinationPath);
+    return { version, filePath: destinationPath };
+  } catch (cause) {
+    progress.destroy();
+    await rm(partialPath, { force: true }).catch(() => undefined);
+    throw cause;
+  }
+}
+
+export async function downloadDesktopUpdate(onProgress?: (progress: DesktopUpdateDownloadProgress) => void): Promise<DesktopUpdateDownloadResult> {
+  const update = latestAvailableUpdate;
+  if (!update || update.status !== 'available' || !update.latestVersion) throw new Error('当前没有可用的更新');
+  if (downloadedUpdate?.version === update.latestVersion && existsSync(downloadedUpdate.filePath)) return downloadedUpdate;
+  if (activeDownload) {
+    if (!activeDownload.controller.signal.aborted) return activeDownload.promise;
+    await activeDownload.promise.catch(() => undefined);
+    return downloadDesktopUpdate(onProgress);
+  }
+  if (!update.downloadUrl) throw new Error('当前平台没有可用的更新安装包');
+
+  const controller = new AbortController();
+  const promise = downloadDesktopUpdateFile({
+    url: update.downloadUrl,
+    destinationDirectory: path.join(app.getPath('userData'), 'updates'),
+    version: update.latestVersion,
+    signal: controller.signal,
+    onProgress,
+  }).then((result) => {
+    downloadedUpdate = result;
+    return result;
+  }).finally(() => {
+    if (activeDownload?.controller === controller) activeDownload = null;
+  });
+  activeDownload = { version: update.latestVersion, controller, promise };
+  return promise;
+}
+
+export function cancelDesktopUpdateDownload(): void {
+  activeDownload?.controller.abort();
+}
+
+export async function openDownloadedDesktopUpdate(): Promise<boolean> {
+  const target = downloadedUpdate;
+  if (!target || !existsSync(target.filePath)) return false;
+  try {
+    return (await shell.openPath(target.filePath)) === '';
+  } catch {
+    return false;
+  }
 }
 
 /** 启动后静默检查一次更新清单；发现新版本时通知渲染层展示更新信息。 */

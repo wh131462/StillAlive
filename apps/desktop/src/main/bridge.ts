@@ -11,7 +11,7 @@ import { unlockDesktopMusic } from './music-unlocker';
 import { listSystemFonts } from './fonts';
 import { locateByIp } from './location';
 import { openDesktopPreviewWindow } from './preview-window';
-import { openDesktopUpdateDownload, requestDesktopUpdateCheck } from './updater';
+import { cancelDesktopUpdateDownload, downloadDesktopUpdate, openDownloadedDesktopUpdate, requestDesktopUpdateCheck } from './updater';
 import { buildTrustedPrefixes, isTrustedRendererUrl } from './trust';
 
 type SenderGuard = (event: IpcMainEvent | IpcMainInvokeEvent) => void;
@@ -196,7 +196,14 @@ export function registerBridgeHandlers({ paths, database, files, secureStore, no
   handleInvoke(CHANNELS.fontsList, guard, () => listSystemFonts());
   handleInvoke(CHANNELS.locationLocate, guard, () => locateByIp());
   handleInvoke(CHANNELS.updateCheck, guard, () => requestDesktopUpdateCheck());
-  handleInvoke(CHANNELS.updateOpenDownload, guard, () => openDesktopUpdateDownload());
+  ipcMain.handle(CHANNELS.updateDownload, async (event) => {
+    guard(event);
+    return downloadDesktopUpdate((progress) => {
+      if (!event.sender.isDestroyed()) event.sender.send(CHANNELS.updateDownloadProgress, progress);
+    });
+  });
+  handleInvoke(CHANNELS.updateCancelDownload, guard, () => cancelDesktopUpdateDownload());
+  handleInvoke(CHANNELS.updateOpenDownloaded, guard, () => openDownloadedDesktopUpdate());
 
   ipcMain.handle(CHANNELS.previewOpen, async (event, ...args) => {
     guard(event);

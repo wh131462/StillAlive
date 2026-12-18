@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -18,7 +18,21 @@ seed.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('onboardingCo
 seed.close();
 
 let manifestVersion = '9.9.9';
+let baseUrl = '';
+let downloadRequests = 0;
+const downloadExtension = process.platform === 'darwin' ? 'dmg' : process.platform === 'win32' ? 'exe' : 'AppImage';
+const downloadName = `StillAlive-9.9.9-${process.platform}-${process.arch}.${downloadExtension}`;
+const downloadPath = `/download/${downloadName}`;
+const downloadBody = Buffer.from('still-alive-update-e2e-payload'.repeat(4096));
 const server = createServer((request, response) => {
+  if (request.url === downloadPath) {
+    downloadRequests += 1;
+    response.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': String(downloadBody.length) });
+    const split = Math.floor(downloadBody.length / 2);
+    response.write(downloadBody.subarray(0, split));
+    setTimeout(() => response.end(downloadBody.subarray(split)), 500);
+    return;
+  }
   if (request.url !== '/latest-desktop.json') {
     response.writeHead(404);
     response.end('not found');
@@ -29,12 +43,13 @@ const server = createServer((request, response) => {
     versionName: manifestVersion,
     releaseNotes: '修复更新检查问题\n展示完整更新信息',
     releaseUrl: 'https://example.test/releases/tag/desktop-v9.9.9',
-    downloads: { [`${process.platform}-${process.arch}`]: `https://example.test/StillAlive-9.9.9-${process.platform}-${process.arch}` }
+    downloads: { [`${process.platform}-${process.arch}`]: `${baseUrl}${downloadPath}` }
   }));
 });
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const address = server.address();
-const manifestUrl = `http://127.0.0.1:${address.port}/latest-desktop.json`;
+baseUrl = `http://127.0.0.1:${address.port}`;
+const manifestUrl = `${baseUrl}/latest-desktop.json`;
 
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
@@ -78,14 +93,24 @@ try {
   await page.getByText('发现新版本 9.9.9', { exact: true }).waitFor({ timeout: 10_000 });
   await page.getByText('展示完整更新信息', { exact: false }).waitFor({ timeout: 5_000 });
 
-  // 下载：主进程打开外部链接（stub 掉 shell.openExternal）
+  // 下载：主进程应用内下载，并打开下载好的安装包（stub 掉系统打开动作）
   await app.evaluate(({ shell }) => {
+    shell.openPath = async (filePath) => { globalThis.__openedPath = filePath; return ''; };
     shell.openExternal = async (url) => { globalThis.__openedUrl = url; };
   });
   await page.getByRole('button', { name: '下载更新', exact: true }).click();
-  await page.getByText('发现新版本 9.9.9', { exact: true }).waitFor({ state: 'detached', timeout: 5000 });
-  const opened = await app.evaluate(() => globalThis.__openedUrl);
-  if (!opened || !opened.includes('StillAlive-9.9.9')) throw new Error(`下载链接未打开：${opened}`);
+  await page.getByText('正在下载更新', { exact: true }).waitFor({ timeout: 5_000 });
+  await page.getByRole('progressbar', { name: '更新下载进度' }).waitFor({ timeout: 5_000 });
+  await page.getByText('更新已下载', { exact: true }).waitFor({ timeout: 10_000 });
+  const downloaded = path.join(directory, 'updates', downloadName);
+  if (!existsSync(downloaded)) throw new Error(`应用内下载的更新包不存在：${downloaded}`);
+  if (statSync(downloaded).size !== downloadBody.length) throw new Error('应用内下载的更新包大小不正确');
+  if (downloadRequests < 1) throw new Error('没有请求更新安装包');
+  await page.getByRole('button', { name: '打开安装包', exact: true }).click();
+  await page.getByText('更新已下载', { exact: true }).waitFor({ state: 'detached', timeout: 5000 });
+  const opened = await app.evaluate(() => ({ path: globalThis.__openedPath, url: globalThis.__openedUrl }));
+  if (opened.path !== downloaded) throw new Error(`未打开已下载的更新包：${opened.path}`);
+  if (opened.url) throw new Error(`更新不应跳转外部下载页：${opened.url}`);
 
   // 菜单手动检查：macOS 在主应用菜单，其他平台在帮助菜单
   const menuClicked = await app.evaluate(({ Menu }) => {
@@ -103,7 +128,7 @@ try {
   await page.getByText('发现新版本 9.9.9', { exact: true }).waitFor({ timeout: 10_000 });
   await page.getByRole('button', { name: '稍后', exact: true }).click();
 
-  console.log('[e2e:update] 自动检查弹窗 → 关于页版本号 → 手动检查已是最新 → 发现新版本与更新说明 → 下载链接 → 菜单检查：通过');
+  console.log('[e2e:update] 自动检查弹窗 → 关于页版本号 → 手动检查已是最新 → 发现新版本与更新说明 → 应用内下载 → 打开安装包 → 菜单检查：通过');
 } finally {
   if (app) await app.close().catch(() => undefined);
   await new Promise((resolve) => server.close(resolve));

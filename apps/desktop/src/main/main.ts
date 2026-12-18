@@ -4,6 +4,7 @@ import { app, BrowserWindow, dialog, ipcMain, shell, systemPreferences, type Bro
 import type { DesktopMenuPageCommand } from '@still-alive/types';
 import { registerBridgeHandlers } from './bridge';
 import { SqliteService } from './database';
+import { deepLinkUrl, DEEP_LINK_SCHEME, findDeepLinkArgument, parseDeepLink } from './deep-link';
 import { FileService } from './file-service';
 import { installApplicationMenu } from './menu';
 import {
@@ -28,6 +29,7 @@ let mainWindow: BrowserWindow | null = null;
 let directories: AppDirectories | null = null;
 let database: SqliteService | null = null;
 let files: FileService | null = null;
+let pendingDeepLink: string | null = null;
 
 function normalizedPageMenuCommands(value: unknown): DesktopMenuPageCommand[] {
   if (!Array.isArray(value)) return [];
@@ -46,6 +48,31 @@ function focusMainWindow(): void {
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.show();
   mainWindow.focus();
+}
+
+function createAppWindow(): BrowserWindow {
+  const window = createMainWindow();
+  installApplicationMenu(window);
+  installDesktopUpdater(window);
+  return window;
+}
+
+function flushPendingDeepLink(window: BrowserWindow): void {
+  if (!pendingDeepLink || window !== mainWindow) return;
+  const target = deepLinkUrl(pendingDeepLink, getDevServerUrl() ?? APP_ORIGIN);
+  pendingDeepLink = null;
+  if (target) void window.loadURL(target).catch((error) => console.error('[desktop] 深链跳转失败', error));
+}
+
+function openDeepLink(rawUrl: string): void {
+  if (!parseDeepLink(rawUrl)) return;
+  pendingDeepLink = rawUrl;
+  if (!mainWindow) {
+    if (directories) createAppWindow();
+    return;
+  }
+  focusMainWindow();
+  flushPendingDeepLink(mainWindow);
 }
 
 function traceRendererExceptions(window: BrowserWindow): void {
@@ -172,6 +199,7 @@ function createMainWindow(): BrowserWindow {
   });
   window.webContents.on('did-finish-load', () => {
     console.log('[desktop] renderer 已加载');
+    flushPendingDeepLink(window);
     const smokePath = process.env.STILL_ALIVE_DESKTOP_SMOKE;
     if (!smokePath) return;
     const delay = Number(process.env.STILL_ALIVE_DESKTOP_SMOKE_DELAY ?? 6000);
@@ -229,17 +257,27 @@ async function start(): Promise<void> {
     installApplicationMenu(window, normalizedPageMenuCommands(commands));
   });
 
-  const window = createMainWindow();
-  installApplicationMenu(window);
+  createAppWindow();
   installApplicationTray(() => mainWindow);
-  installDesktopUpdater(window);
+  // macOS / Linux 的协议关联由 electron-builder 写入，Windows 需要应用自己注册。
+  if (app.isPackaged) app.setAsDefaultProtocolClient(DEEP_LINK_SCHEME);
 }
 
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 if (!hasSingleInstanceLock) {
   app.quit();
 } else {
-  app.on('second-instance', () => focusMainWindow());
+  app.on('open-url', (event, url) => {
+    event.preventDefault();
+    openDeepLink(url);
+  });
+  app.on('second-instance', (_event, commandLine) => {
+    focusMainWindow();
+    const deepLink = findDeepLinkArgument(commandLine);
+    if (deepLink) openDeepLink(deepLink);
+  });
+  const initialDeepLink = findDeepLinkArgument(process.argv);
+  if (initialDeepLink) openDeepLink(initialDeepLink);
   app.whenReady()
     .then(start)
     .catch((error: unknown) => {
@@ -249,9 +287,7 @@ if (!hasSingleInstanceLock) {
     });
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0 && directories) {
-      const window = createMainWindow();
-      installApplicationMenu(window);
-      installDesktopUpdater(window);
+      createAppWindow();
     } else {
       focusMainWindow();
     }
