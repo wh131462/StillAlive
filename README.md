@@ -51,6 +51,8 @@ pnpm desktop:start  # 启动桌面端
 
 `pnpm desktop:dev` 会依次完成 web 导出、主进程编译和启动。桌面端使用 Electron + Expo Web，共享移动端业务状态与数据库，不提供同步；方案见 [桌面端设计与实施计划](docs/DESKTOP_PLAN.md)。
 
+需要实时预览时执行 `pnpm desktop:dev:live`：Expo Web dev server 提供渲染层 Fast Refresh，`apps/desktop/src` 下的主进程与 preload 变化会自动重新编译并重启 Electron。优先使用 8081 端口，被占用时自动换用空闲端口；可用 `STILL_ALIVE_DESKTOP_DEV_PORT` 指定。
+
 桌面端冒烟测试（先执行一次 `pnpm desktop:web` 与 `pnpm desktop:build`）：
 
 ```bash
