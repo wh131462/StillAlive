@@ -89,7 +89,10 @@ try {
     await page.waitForTimeout(600);
     const pathname = new URL(page.url()).pathname;
     const textLength = await page.evaluate(() => document.body.innerText.trim().length);
-    if (pageErrors.length > 0 || textLength < 100) failures.push({ route, pathname, textLength, errors: [...pageErrors] });
+    const backButtons = await page.getByRole('button', { name: '返回', exact: true }).count();
+    // 阅读器与独立预览页需要具体文件参数，空参数下只显示缺失提示。
+    const requiresParams = route === '/reader' || route === '/file-preview';
+    if (pageErrors.length > 0 || (!requiresParams && textLength < 100) || backButtons > 0) failures.push({ route, pathname, textLength, backButtons, errors: [...pageErrors] });
   }
   if (failures.length > 0) {
     throw new Error(`桌面路由冒烟失败：${JSON.stringify(failures, null, 2)}`);

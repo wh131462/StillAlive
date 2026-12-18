@@ -101,6 +101,18 @@ try {
   database.close();
   if (!post?.id) throw new Error('未找到保存后的记录');
   await page.goto(`app://stillalive/post/${post.id}`);
+  await page.getByLabel('更多记录操作').waitFor({ timeout: 10_000 });
+  const previewWindowPromise = electronApp.waitForEvent('window');
+  await page.getByRole('button', { name: '照片', exact: true }).first().click();
+  const previewWindow = await previewWindowPromise;
+  previewWindow.on('pageerror', (error) => console.error('[e2e:media:preview:pageerror]', error.message));
+  await previewWindow.waitForLoadState('domcontentloaded');
+  await previewWindow.waitForFunction(() => [...document.images].some((image) => image.src.startsWith('stillalive-data:') && image.naturalWidth > 0), undefined, { timeout: 20_000 });
+  if (!previewWindow.url().includes('/file-preview-window')) throw new Error('图片预览没有打开独立窗口');
+  if (await previewWindow.getByRole('link', { name: '空间' }).count()) throw new Error('独立预览窗口仍显示桌面壳');
+  if (!(await previewWindow.locator('body').innerText()).includes('icon.png')) throw new Error('独立预览窗口未显示文件信息');
+  await previewWindow.close();
+  await page.waitForTimeout(300);
   await page.getByLabel('更多记录操作').click();
   await page.getByText('复制全文', { exact: true }).click();
   await page.getByText('已复制全文').waitFor({ timeout: 5_000 });

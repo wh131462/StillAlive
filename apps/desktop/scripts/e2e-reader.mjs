@@ -75,9 +75,15 @@ try {
     }
     throw new Error(`未在阅读 iframe 中找到：${text}`);
   };
+  const waitForBodyText = (text, timeout = 10_000) => page.waitForFunction((value) => document.body.innerText.includes(value), text, { timeout });
   let contentFrame = await waitForContent('第一章 初见');
+  if (await page.getByLabel('返回书架').count()) throw new Error('桌面阅读页仍显示返回书架按钮');
+  if (await page.getByRole('link', { name: '空间' }).count()) throw new Error('桌面阅读页仍显示应用壳');
+  await page.waitForFunction(() => { const bar = document.querySelector('[data-testid="desktop-reader-topbar"]'); return Boolean(bar) && getComputedStyle(bar).pointerEvents === 'none'; }, null, { timeout: 10_000 });
 
-  await page.keyboard.press('PageDown');
+  await contentFrame.evaluate(() => {
+    document.dispatchEvent(new WheelEvent('wheel', { deltaY: 320, bubbles: true, cancelable: true }));
+  });
   contentFrame = await waitForContent('第二章 再见');
   await page.getByText('50%', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 10_000 });
 
@@ -103,45 +109,54 @@ try {
   if (!draft.includes('这是第二章')) throw new Error('选区文字没有进入摘抄输入框');
   await page.getByText('保存书摘', { exact: true }).last().click();
   await page.getByText('书摘 1', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 10_000 });
-  await page.keyboard.press('Escape');
-  await page.getByLabel('返回书架').filter({ visible: true }).first().evaluate((element) => element.click());
+  await page.getByRole('button', { name: '退出阅读', exact: true }).click();
   await page.waitForURL('**/bookshelf', { timeout: 10_000 });
+
+  await page.getByRole('button', { name: '查看全部书摘' }).click();
+  if (new URL(page.url()).pathname !== '/bookshelf') throw new Error('全部书摘应在书架右侧内容区展示');
+  await page.getByText('这是第二章，用于验证翻页与阅读进度。', { exact: true }).waitFor({ timeout: 5_000 });
+  await page.getByRole('button', { name: '全部书籍' }).click();
+  await page.waitForTimeout(300);
 
   await page.getByText('桌面 EPUB 测试', { exact: true }).filter({ visible: true }).first().click();
   contentFrame = await waitForContent('第二章 再见');
   await page.getByText('50%', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 10_000 });
-  await page.getByLabel('返回书架').filter({ visible: true }).first().evaluate((element) => element.click());
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: '退出阅读', exact: true }).click();
   await page.waitForURL('**/bookshelf', { timeout: 10_000 });
 
   await page.getByText('测试书', { exact: true }).filter({ visible: true }).first().click();
   await waitForContent('这是桌面端书架的测试内容。');
-  await page.getByLabel('返回书架').filter({ visible: true }).first().evaluate((element) => element.click());
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: '退出阅读', exact: true }).click();
   await page.waitForURL('**/bookshelf', { timeout: 10_000 });
 
   await page.getByText('desktop-reader-test-outline', { exact: true }).filter({ visible: true }).first().click();
-  await page.getByText('1 / 2', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 15_000 });
+  await waitForBodyText('1 / 2', 15_000);
   await page.keyboard.press('PageDown');
-  await page.getByText('2 / 2', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 10_000 });
   await page.waitForFunction(() => document.body.innerText.includes('2/2 100%'), null, { timeout: 10_000 });
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: '目录', exact: true }).click();
 
   const desktopToc = page.getByTestId('desktop-reader-toc');
   await desktopToc.getByText('Chapter One', { exact: true }).waitFor({ timeout: 10_000 });
   await desktopToc.getByText('Chapter Two', { exact: true }).waitFor({ timeout: 5_000 });
   await desktopToc.getByText('Chapter One', { exact: true }).click();
-  await page.getByText('1 / 2', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 10_000 });
+  await waitForBodyText('1 / 2');
   await desktopToc.getByText('Chapter Two', { exact: true }).click();
-  await page.getByText('2 / 2', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 10_000 });
+  await waitForBodyText('2 / 2');
   await page.waitForFunction(() => document.body.innerText.includes('2/2 100%'), null, { timeout: 10_000 });
 
+  await page.getByRole('button', { name: /^书摘/ }).click();
   const desktopNotes = page.getByTestId('desktop-reader-notes');
   await desktopNotes.getByPlaceholder('输入摘抄内容').fill('PDF 手动摘抄测试');
   await desktopNotes.getByText('保存书摘', { exact: true }).click();
   await page.getByText('书摘 1', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 10_000 });
-  await page.getByLabel('返回书架').filter({ visible: true }).first().evaluate((element) => element.click());
+  await page.getByRole('button', { name: '退出阅读', exact: true }).click();
   await page.waitForURL('**/bookshelf', { timeout: 10_000 });
 
   await page.getByText('desktop-reader-test-outline', { exact: true }).filter({ visible: true }).first().click();
-  await page.getByText('2 / 2', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 15_000 });
+  await waitForBodyText('2 / 2', 15_000);
   await page.waitForFunction(() => document.body.innerText.includes('2/2 100%'), null, { timeout: 10_000 });
 
   console.log('[e2e:reader] 桌面 EPUB/TXT/PDF 导入 → epub.js iframe / pdf.js canvas 渲染 → 键盘翻页与进度 → 选区/手动摘抄 → 目录跳转 → 重开恢复进度：通过');
