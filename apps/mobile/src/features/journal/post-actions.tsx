@@ -22,7 +22,7 @@ export function PostActionButton({ accessibilityLabel, accessibilityState, disab
       event.stopPropagation();
       onPress();
     }}
-    style={({ pressed }) => [styles.actionButton, disabled && styles.actionButtonDisabled, pressed && styles.actionButtonPressed]}
+   style={({ pressed }) => [styles.actionButton, disabled && styles.actionButtonDisabled, pressed && styles.actionButtonPressed]}
   >
     {icon}
     <Text style={styles.actionLabel}>{label}</Text>

@@ -81,9 +81,9 @@ export function PostShareDialog({ centerContent = false, children, contentReady,
           removeClippedSubviews={false}
           ref={scrollRef}
           showsVerticalScrollIndicator
-          style={styles.preview}
+         style={styles.preview}
         >
-          <View collapsable={false} pointerEvents="none" style={[styles.cardBody, centerContent && styles.cardBodyCentered]}>{children}</View>
+          <View collapsable={false} style={[[styles.cardBody, centerContent && styles.cardBodyCentered], { pointerEvents: 'none' }]}>{children}</View>
           <View style={styles.cardFooter}>
             <Text style={styles.cardMeta}>{locationName ? `${locationName} / ` : ''}记录于 {formatDate(dayKey)} {formatTime(createdAt)}</Text>
             <View style={styles.brandRow}><View style={styles.brandMark} /><Text style={styles.brand}>仍在 STILL ALIVE</Text></View>

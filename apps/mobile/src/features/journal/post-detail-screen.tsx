@@ -3,7 +3,7 @@ import type { ComponentProps } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SymbolView } from 'expo-symbols';
-import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Image, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { useVideoPlayer, type VideoThumbnail } from 'expo-video';
 import { feedback } from '../../shared/feedback';
@@ -135,7 +135,7 @@ export default function PostDetailScreen() {
         <DetailLoading />
       ) : post ? (
         <AppKeyboardAvoidingView style={styles.detailContainer}>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content} pointerEvents={contentReady ? 'auto' : 'none'} showsVerticalScrollIndicator={false} style={!contentReady && styles.contentHidden}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}  showsVerticalScrollIndicator={false} style={[!contentReady && styles.contentHidden, { pointerEvents: contentReady ? 'auto' : 'none' }]}>
             <PostBody
               markdown={post.bodyMarkdown}
               mediaById={mediaById}
@@ -153,7 +153,7 @@ export default function PostDetailScreen() {
             <PostComments key={post.id} post={post} onEdit={(comment) => openComment(comment.id)} />
           </ScrollView>
           {commentTarget ? <PostCommentComposer key={`${post.id}:${commentTarget.commentId ?? 'new'}`} post={post} comment={post.comments.find((comment) => comment.id === commentTarget.commentId)} onClose={() => setCommentTarget(null)} /> : null}
-          {!contentReady ? <View pointerEvents="none" style={styles.loadingOverlay}><DetailLoading /></View> : null}
+          {!contentReady ? <View style={[styles.loadingOverlay, { pointerEvents: 'none' }]}><DetailLoading /></View> : null}
         </AppKeyboardAvoidingView>
       ) : (
         <Text style={styles.missing}>这条记录不存在或已被删除。</Text>
@@ -187,8 +187,8 @@ function DetailLoading() {
 
   useEffect(() => {
     const animation = Animated.loop(Animated.sequence([
-      Animated.timing(opacity, { duration: 850, easing: Easing.inOut(Easing.ease), toValue: 0.82, useNativeDriver: true }),
-      Animated.timing(opacity, { duration: 850, easing: Easing.inOut(Easing.ease), toValue: 0.38, useNativeDriver: true }),
+      Animated.timing(opacity, { duration: 850, easing: Easing.inOut(Easing.ease), toValue: 0.82, useNativeDriver: Platform.OS !== 'web' }),
+      Animated.timing(opacity, { duration: 850, easing: Easing.inOut(Easing.ease), toValue: 0.38, useNativeDriver: Platform.OS !== 'web' }),
     ]));
     animation.start();
     return () => animation.stop();
@@ -225,7 +225,7 @@ function PostBody({ markdown, mediaById, onImagePress, onReady, readingSource, s
     if (readinessRef.current.readyKeys.size === requiredReadyCount) onReady();
   };
 
-  return <>{readingSource ? <View pointerEvents={sharing ? 'none' : 'auto'} style={styles.readingShare}><ReadingShareCard source={readingSource} variant={sharing ? 'share' : 'detail'} /></View> : null}{musicShares.map((share, index) => <View key={`music_${share.trackId}_${index}`} pointerEvents={sharing ? 'none' : 'auto'} style={styles.musicShare}><MusicShareCard share={share} variant={sharing ? 'share' : 'detail'} /></View>)}{segments.map((segment, index) => {
+  return <>{readingSource ? <View style={[styles.readingShare, { pointerEvents: sharing ? 'none' : 'auto' }]}><ReadingShareCard source={readingSource} variant={sharing ? 'share' : 'detail'} /></View> : null}{musicShares.map((share, index) => <View key={`music_${share.trackId}_${index}`} style={[styles.musicShare, { pointerEvents: sharing ? 'none' : 'auto' }]}><MusicShareCard share={share} variant={sharing ? 'share' : 'detail'} /></View>)}{segments.map((segment, index) => {
     if (segment.type === 'markdown') {
       if (!segment.value.trim()) return null;
       return (
@@ -278,7 +278,7 @@ function PostMedia({ alt, item, onPress, onReady, sharing = false }: { alt: stri
       onLoad={onReady}
       resizeMode="contain"
       source={{ uri: item.localPath }}
-      style={[styles.postImage, { aspectRatio }]}
+     style={[styles.postImage, { aspectRatio }]}
     />
   </Pressable>;
 }
@@ -317,9 +317,9 @@ function ImageFallback({ aspectRatio = 4 / 3, onRetry }: { aspectRatio?: number;
       accessibilityRole={onRetry ? 'button' : undefined}
       disabled={!onRetry}
       onPress={onRetry}
-      style={[styles.imageFallback, { aspectRatio }]}
+     style={[styles.imageFallback, { aspectRatio }]}
     >
-      <SymbolView name={{ android: 'broken_image', ios: 'photo.badge.exclamationmark', web: 'broken_image' }} pointerEvents="none" size={28} tintColor={colors.inkFaint} type="hierarchical" />
+      <SymbolView name={{ android: 'broken_image', ios: 'photo.badge.exclamationmark', web: 'broken_image' }} style={{ pointerEvents: 'none' }} size={28} tintColor={colors.inkFaint} type="hierarchical" />
       <Text style={styles.imageFallbackTitle}>图片暂时无法显示</Text>
       <Text style={styles.imageFallbackHint}>{onRetry ? '轻触重试' : '本地图片记录已丢失'}</Text>
     </Pressable>

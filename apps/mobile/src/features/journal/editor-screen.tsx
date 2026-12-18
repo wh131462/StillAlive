@@ -858,7 +858,7 @@ export default function EditorScreen() {
           </View>
         ) : <View style={styles.editorArea} />}
 
-        <View collapsable={false} pointerEvents={editorBusy ? 'none' : 'auto'} style={[styles.meta, editorBusy && styles.disabledControl]}>
+        <View collapsable={false} style={[[styles.meta, editorBusy && styles.disabledControl], { pointerEvents: editorBusy ? 'none' : 'auto' }]}>
           <Pressable accessibilityLabel={locationName ? `地点：${locationName}` : '添加地点'} accessibilityRole="button" onPress={openLocationPicker} style={({ pressed }) => [styles.locationButton, pressed && styles.locationButtonPressed]}>
             <SymbolView name={{ android: 'location_on', ios: 'mappin.and.ellipse', web: 'location_on' }} size={14} tintColor={locationName ? colors.life : colors.inkFaint} type="hierarchical" />
             <Text numberOfLines={1} style={[styles.locationButtonText, locationName && styles.locationButtonTextActive]}>{locationName ?? '所在位置'}</Text>
@@ -869,7 +869,7 @@ export default function EditorScreen() {
           </View>
         </View>
 
-        <View collapsable={false} pointerEvents={editorBusy ? 'none' : 'auto'} style={[styles.toolbarStage, editorBusy && styles.disabledControl]}>
+        <View collapsable={false} style={[[styles.toolbarStage, editorBusy && styles.disabledControl], { pointerEvents: editorBusy ? 'none' : 'auto' }]}>
           {activeFormats.includes('table') ? (
             <View accessibilityLabel="表格操作" style={styles.tableContextBar}>
               <TableActionButton androidIcon="add_row_below" icon="rectangle.split.1x2" label="添加行" text="+ 行" onPress={() => sendCommand('tableAddRow')} />
@@ -1042,7 +1042,7 @@ export default function EditorScreen() {
               onChangeText={setAiGeneratePrompt}
               placeholder="想写点什么"
               placeholderTextColor={colors.inkFaint}
-              style={styles.aiGenerateInput}
+             style={styles.aiGenerateInput}
               value={aiGeneratePrompt}
             />
           </View>
@@ -1111,7 +1111,7 @@ function mediaFileExtension(item: Media): string {
 }
 
 function AiActionOption({ disabled = false, hint, label, onPress }: { disabled?: boolean; hint: string; label: string; onPress(): void }) {
-  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.aiActionOption, disabled && styles.aiActionDisabled, pressed && styles.pressed]}><View style={styles.aiActionCopy}><Text style={styles.aiActionLabel}>{label}</Text><Text style={styles.aiActionHint}>{hint}</Text></View><SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} pointerEvents="none" size={18} tintColor={colors.inkFaint} type="hierarchical" /></Pressable>;
+  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.aiActionOption, disabled && styles.aiActionDisabled, pressed && styles.pressed]}><View style={styles.aiActionCopy}><Text style={styles.aiActionLabel}>{label}</Text><Text style={styles.aiActionHint}>{hint}</Text></View><SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} style={{ pointerEvents: 'none' }} size={18} tintColor={colors.inkFaint} type="hierarchical" /></Pressable>;
 }
 
 function TableActionButton({ active = false, androidIcon, destructive = false, icon, label, onPress, text }: { active?: boolean; androidIcon: AndroidSymbol; destructive?: boolean; icon: SFSymbol; label: string; onPress(): void; text: string }) {

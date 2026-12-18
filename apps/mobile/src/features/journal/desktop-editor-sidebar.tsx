@@ -68,7 +68,7 @@ export function DesktopEditorSidebar({
           accessibilityLabel="从侧栏设置地点"
           accessibilityRole="button"
           onPress={onOpenLocationPicker}
-          style={({ pressed }) => [styles.locationButton, pressed && styles.pressed]}
+         style={({ pressed }) => [styles.locationButton, pressed && styles.pressed]}
         >
           <Text numberOfLines={1} style={[styles.locationText, locationName && styles.locationTextActive]}>{locationName ?? '未记录位置'}</Text>
           <Text style={styles.linkText}>{locationName ? '修改' : '添加'}</Text>
@@ -81,7 +81,7 @@ export function DesktopEditorSidebar({
           accessibilityState={{ disabled }}
           disabled={disabled}
           onPress={onSave}
-          style={({ pressed }) => [styles.saveButton, disabled && styles.disabled, pressed && styles.pressed]}
+         style={({ pressed }) => [styles.saveButton, disabled && styles.disabled, pressed && styles.pressed]}
         >
           <Text style={styles.saveButtonText}>完成记录</Text>
         </Pressable>

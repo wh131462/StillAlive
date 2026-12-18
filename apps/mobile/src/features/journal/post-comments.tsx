@@ -57,16 +57,18 @@ export function PostComments({ post, onEdit, preview = false }: { post: Post; on
     {comments.map((comment) => {
       const images = (comment.mediaIds ?? []).map((id) => media.find((item) => item.id === id));
       const visibleImages = preview ? images.slice(0, 3) : images;
-      return <Pressable accessibilityHint="长按编辑或删除评论" accessibilityLabel={`${author}的评论${comment.body ? `：${comment.body}` : '，包含图片'}`} accessibilityRole="button" key={comment.id} onLongPress={(event) => { event.stopPropagation(); actions(comment); }} onPress={(event) => { event.stopPropagation(); if (preview) router.push(`/post/${post.id}`); }} style={({ pressed }) => [styles.comment, pressed && styles.commentPressed]}>
-        <Text numberOfLines={preview ? 3 : undefined} style={styles.body}><Text style={styles.author}>{author}：</Text>{comment.body}</Text>
+      return <View key={comment.id} style={styles.comment}>
+        <Pressable accessibilityHint="长按编辑或删除评论" accessibilityLabel={`${author}的评论${comment.body ? `：${comment.body}` : '，包含图片'}`} accessibilityRole="button" onLongPress={(event) => { event.stopPropagation(); actions(comment); }} onPress={(event) => { event.stopPropagation(); if (preview) router.push(`/post/${post.id}`); }} style={({ pressed }) => pressed && styles.commentPressed}>
+          <Text numberOfLines={preview ? 3 : undefined} style={styles.body}><Text style={styles.author}>{author}：</Text>{comment.body}</Text>
+        </Pressable>
         {images.length ? <View style={styles.images}>{visibleImages.map((item, index) => <Pressable accessibilityLabel={`查看评论图片 ${index + 1}`} accessibilityRole="button" key={comment.mediaIds![index]} onLongPress={(event) => { event.stopPropagation(); actions(comment); }} onPress={(event) => {
           event.stopPropagation();
           if (!item) { feedback.alert('图片无法打开', '本地图片文件不存在。'); return; }
           const available = images.filter((image): image is Media => Boolean(image));
           openFilePreview(router, available.map(toSelectedPreviewFile), available.findIndex((image) => image.id === item.id));
-        }}><MediaThumbnail item={item} style={[styles.image, images.length === 1 && styles.singleImage]} />{preview && index === 2 && images.length > 3 ? <View pointerEvents="none" style={styles.imageCount}><Text style={styles.imageCountText}>+{images.length - 3}</Text></View> : null}</Pressable>)}</View> : null}
+        }}><MediaThumbnail item={item} style={[styles.image, images.length === 1 && styles.singleImage]} />{preview && index === 2 && images.length > 3 ? <View style={[styles.imageCount, { pointerEvents: 'none' }]}><Text style={styles.imageCountText}>+{images.length - 3}</Text></View> : null}</Pressable>)}</View> : null}
         {!preview && comment.updatedAt !== comment.createdAt ? <View style={styles.editedBadge}><Text style={styles.editedBadgeText}>已编辑</Text></View> : null}
-      </Pressable>;
+      </View>;
     })}
     {hasMoreComments ? <Pressable accessibilityRole="button" onPress={(event) => { event.stopPropagation(); router.push(`/post/${post.id}`); }} style={styles.allComments}><Text style={styles.allCommentsText}>查看全部 {post.comments.length} 条评论</Text></Pressable> : null}
   </View>;
