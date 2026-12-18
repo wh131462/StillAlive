@@ -71,7 +71,17 @@ try {
     return Boolean(item);
   });
   if (!toggled) throw new Error('未找到视图 → 切换侧栏菜单');
-  await page.getByRole('button', { name: '显示侧栏' }).waitFor({ timeout: 5_000 });
+  const brand = page.getByTestId('desktop-sidebar-brand');
+  await brand.getByRole('button', { name: '展开侧栏' }).waitFor({ timeout: 5_000 });
+  if (await brand.getByRole('button').count() !== 1) throw new Error('侧栏收起后顶部应只保留头像入口');
+  const collapsedWidth = await page.getByTestId('desktop-sidebar').evaluate((element) => Math.round(element.getBoundingClientRect().width));
+  if (collapsedWidth > 100) throw new Error(`侧栏收起后宽度异常：${collapsedWidth}`);
+  await brand.getByRole('button', { name: '展开侧栏' }).click();
+  await page.getByRole('button', { name: '收起侧栏' }).waitFor({ timeout: 5_000 });
+  const expandedWidth = await page.getByTestId('desktop-sidebar').evaluate((element) => Math.round(element.getBoundingClientRect().width));
+  if (expandedWidth <= 100) throw new Error('点击头像后侧栏仍未展开');
+  await page.getByRole('button', { name: '收起侧栏' }).click();
+  await brand.getByRole('button', { name: '展开侧栏' }).waitFor({ timeout: 5_000 });
 
   await clickMenuHelper(electronApp, '搜索…');
   const searchInput = page.getByPlaceholder('搜索记录、人物或功能');
@@ -98,7 +108,8 @@ try {
 
   await page.getByRole('link', { name: '日历' }).click();
   await page.waitForURL('**/time', { timeout: 10_000 });
-  if (await page.getByRole('button', { name: '显示侧栏' }).count() < 1) throw new Error('切换页面后侧栏收起状态丢失');
+  const widthAfterNavigation = await page.getByTestId('desktop-sidebar').evaluate((element) => Math.round(element.getBoundingClientRect().width));
+  if (widthAfterNavigation > 100) throw new Error('切换页面后侧栏收起状态丢失');
   await page.getByRole('link', { name: '空间' }).click();
   await page.waitForURL((url) => url.pathname === '/', { timeout: 10_000 });
   await page.getByText('记录活跃度', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 5_000 });
@@ -124,6 +135,15 @@ try {
   await page.waitForTimeout(400);
   const zoomAfter = await zoomValue.innerText();
   if (zoomAfter === zoomBefore) throw new Error(`关系树缩放没有生效：${zoomBefore} → ${zoomAfter}`);
+
+  await brand.getByRole('button', { name: '展开侧栏' }).click();
+  await brand.getByRole('link').click();
+  await page.waitForURL((url) => url.pathname === '/data', { timeout: 10_000 });
+  const activeAccountStyle = await brand.getByRole('link').evaluate((element) => {
+    const style = getComputedStyle(element);
+    return `${style.backgroundColor}|${style.boxShadow}`;
+  });
+  if (activeAccountStyle !== 'rgba(0, 0, 0, 0)|none') throw new Error(`当前头像不应出现选中高亮：${activeAccountStyle}`);
 
   console.log('[e2e] 桌面壳 E2E 冒烟通过：首页双栏 / 菜单新建与搜索 / 侧栏状态 / 人物列表并排 / 关系树缩放');
 } finally {
