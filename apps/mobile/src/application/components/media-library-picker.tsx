@@ -10,7 +10,8 @@ import { registerMediaLibraryPicker } from '../../infrastructure/platform/media-
 import { feedback } from '../../shared/feedback';
 import { ToolPageHeader, ToolPageHeaderTextAction } from '../../shared/components/tool-page-header';
 import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
-import { previewRouteParams } from '../../features/files/file-preview.types';
+import { openFilePreview } from '../../features/files/open-file-preview';
+import { getDesktopBridge } from '../../infrastructure/platform/desktop/desktop-bridge';
 
 type PickerOptions = ImagePicker.ImagePickerOptions;
 type LibraryAsset = MediaLibrary.Asset;
@@ -162,9 +163,14 @@ function MediaLibraryPicker({ onClose, request }: { onClose(result: ImagePicker.
       const uri = await resolveAssetUri(asset);
       const video = asset.mediaType === 'video';
       const fileName = asset.filename || (video ? 'video.mp4' : 'image.jpg');
+      const files = [{ height: asset.height, name: fileName, type: mimeType(fileName, video), url: uri, width: asset.width }];
+      if (getDesktopBridge()) {
+        await getDesktopBridge()!.preview.open(files, 0);
+        return;
+      }
       previewOriginPathname.current = pathname;
       setPreviewRouteState('opening');
-      setTimeout(() => router.push({ pathname: '/file-preview', params: previewRouteParams([{ height: asset.height, name: fileName, type: mimeType(fileName, video), url: uri, width: asset.width }]) }), 0);
+      setTimeout(() => openFilePreview(router, files, 0), 0);
     } catch (cause) {
       feedback.alert('媒体预览失败', cause instanceof Error ? cause.message : '请稍后重试。');
     } finally {

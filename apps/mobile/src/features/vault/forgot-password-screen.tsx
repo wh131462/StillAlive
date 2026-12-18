@@ -40,7 +40,7 @@ export default function ForgotPasswordScreen() {
   };
 
   return <SafeAreaView style={styles.safeArea}>
-    <ToolPageHeader backAccessibilityLabel="返回密码本" backDisabled={busy} onBack={() => router.back()} title="忘记主密码" />
+    <ToolPageHeader backAccessibilityLabel="返回密码本" backDisabled={busy} onBack={() => router.back()} showBackOnDesktop title="忘记主密码" />
     <AppKeyboardAvoidingView mode="system" style={styles.flex}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={styles.notice}><View style={styles.noticeIcon}><SymbolView name={{ android: 'lock', ios: 'lock.fill', web: 'lock' }} size={28} tintColor={colors.life} type="hierarchical" /></View><Text style={styles.noticeTitle}>主密码无法找回</Text><Text style={styles.noticeText}>为了保护密码数据，主密码不能重置或绕过。你可以返回后再次尝试输入。</Text></View>

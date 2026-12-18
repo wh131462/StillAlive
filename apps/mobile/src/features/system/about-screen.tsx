@@ -10,7 +10,9 @@ import { createThemedStyles, floatingShadow, TABULAR_NUMS } from '../../shared/t
 import { desktopFormStyle } from '../../shared/theme/desktop-layout';
 import { ToolPageHeader } from '../../shared/components/tool-page-header';
 import { AndroidUpdateDialog, type AndroidUpdateNotice } from './android-update-dialog';
-import { checkForAndroidUpdate, getCurrentAndroidVersion, type AndroidUpdateManifest } from './android-update';
+import { checkForAndroidUpdate, type AndroidUpdateManifest } from './android-update';
+import { getCurrentAppVersion } from './app-version';
+import { useDesktopUpdateCheck } from './desktop-update';
 import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
 
 export default function AboutScreen() {
@@ -20,7 +22,9 @@ export default function AboutScreen() {
   const [updateNotice, setUpdateNotice] = useState<AndroidUpdateNotice | null>(null);
   const logoTapCountRef = useRef(0);
   const logoTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const currentVersion = getCurrentAndroidVersion();
+  const desktopUpdate = useDesktopUpdateCheck();
+  const currentVersion = getCurrentAppVersion();
+  const checking = desktopUpdate?.checking ?? checkingUpdate;
 
   useEffect(() => () => {
     if (logoTapTimerRef.current) clearTimeout(logoTapTimerRef.current);
@@ -69,22 +73,20 @@ export default function AboutScreen() {
           <Image accessibilityLabel="仍在 Logo" source={require('../../../assets/icon.png')} style={styles.logo} />
         </Pressable>
         <Text style={styles.name}>仍在 Still Alive</Text>
-        <Text style={styles.version}>VERSION {currentVersion.versionName} ({currentVersion.versionCode})</Text>
+        <Text style={styles.version}>VERSION {currentVersion.versionName}{currentVersion.versionCode !== null ? ` (${currentVersion.versionCode})` : ''}</Text>
         <Text style={styles.tagline}>把日子留下来，也把自己留在时间里。</Text>
       </View>
 
       <View style={styles.links}>
-        {isDesktopShell() ? null : <>
-        <Pressable accessibilityRole="button" disabled={checkingUpdate} onPress={() => void checkUpdate()} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
+        <Pressable accessibilityRole="button" disabled={checking} onPress={() => { if (desktopUpdate) desktopUpdate.check(); else void checkUpdate(); }} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
           <View style={styles.linkIcon}><SymbolView name={{ android: 'system_update', ios: 'arrow.down.circle', web: 'system_update' }} size={20} tintColor={colors.life} type="hierarchical" /></View>
           <View style={styles.linkCopy}>
-            <Text style={styles.linkText}>{checkingUpdate ? '正在检查更新…' : '检查更新'}</Text>
-            <Text style={styles.linkHint}>{Platform.OS === 'android' ? '启动时也会自动检查' : '仅 Android 支持'}</Text>
+            <Text style={styles.linkText}>{checking ? '正在检查更新…' : '检查更新'}</Text>
+            <Text style={styles.linkHint}>{desktopUpdate || Platform.OS === 'android' ? '启动时也会自动检查' : '仅 Android 支持'}</Text>
           </View>
-          {checkingUpdate ? <ActivityIndicator color={colors.life} size="small" /> : <SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} size={18} tintColor={colors.inkFaint} type="hierarchical" />}
+          {checking ? <ActivityIndicator color={colors.life} size="small" /> : <SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} size={18} tintColor={colors.inkFaint} type="hierarchical" />}
         </Pressable>
         <View style={styles.separator} />
-        </>}
         <Pressable accessibilityRole="button" onPress={() => router.push('/privacy-policy' as RelativePathString)} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
           <View style={styles.linkIcon}><SymbolView name={{ android: 'shield', ios: 'checkmark.shield', web: 'shield' }} size={20} tintColor={colors.life} type="hierarchical" /></View>
           <View style={styles.linkCopy}><Text style={styles.linkText}>隐私协议</Text></View>

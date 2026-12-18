@@ -59,10 +59,9 @@ export default function PeopleScreen() {
     const value = name.trim();
     if (!value) return;
     try {
-      const person = await createPerson(value);
+      await createPerson(value);
       setName('');
       setCreating(false);
-      router.push(`/person/${person.id}`);
     } catch (cause: unknown) {
       feedback.alert('创建失败', cause instanceof Error ? cause.message : '请稍后重试。');
     }

@@ -11,7 +11,8 @@ import type { Media } from '@still-alive/types';
 import { colors, spacing, typography } from '@still-alive/tokens';
 import MarkdownView from './markdown-view.dom';
 import VoicePlayer from '../../shared/components/voice-player';
-import { previewRouteParams, toSelectedPreviewFile } from '../files/file-preview.types';
+import { toSelectedPreviewFile } from '../files/file-preview.types';
+import { openFilePreview } from '../files/open-file-preview';
 import { useAppState } from '../../application/state/app-state';
 import { useAi } from '../../application/ai/ai-provider';
 import { createThemedStyles, editorTheme, floatingShadow, TABULAR_NUMS } from '../../shared/theme/app-theme';
@@ -138,7 +139,7 @@ export default function PostDetailScreen() {
             <PostBody
               markdown={post.bodyMarkdown}
               mediaById={mediaById}
-              onImagePress={(item) => router.push({ pathname: '/file-preview', params: previewRouteParams(extractMediaItems(post.bodyMarkdown, mediaById).map(toSelectedPreviewFile), extractMediaItems(post.bodyMarkdown, mediaById).findIndex((candidate) => candidate.id === item.id)) })}
+              onImagePress={(item) => openFilePreview(router, extractMediaItems(post.bodyMarkdown, mediaById).map(toSelectedPreviewFile), extractMediaItems(post.bodyMarkdown, mediaById).findIndex((candidate) => candidate.id === item.id))}
               onReady={handleContentReady}
               readingSource={readingSource}
             />

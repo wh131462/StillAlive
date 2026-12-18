@@ -20,7 +20,8 @@ import type { DateParts } from '../people/date-time-picker';
 import MarkdownView from '../journal/markdown-view.dom';
 import { StyledName } from '../people/styled-name';
 import { personDisplayName } from '../people/person-profile';
-import { previewRouteParams, toSelectedPreviewFile } from '../files/file-preview.types';
+import { toSelectedPreviewFile } from '../files/file-preview.types';
+import { openFilePreview } from '../files/open-file-preview';
 import { TabPageHeader } from '../../shared/components/tab-page-header';
 import { extractAudioEmbeds, formatAudioDuration } from '../journal/embedded-media';
 import { birthdayForCalendar, birthdayFromDateString, nextBirthday } from '../people/person-profile';
@@ -374,7 +375,7 @@ export default function SpaceScreen() {
               mediaById={mediaById}
               nameStyle={preferences.selfNameStyle}
               onComment={(comment) => openComment(item.post.id, comment)}
-              onImagePress={(imageIndex, images) => router.push({ pathname: '/file-preview', params: previewRouteParams(images.map(toSelectedPreviewFile), imageIndex) })}
+              onImagePress={(imageIndex, images) => openFilePreview(router, images.map(toSelectedPreviewFile), imageIndex)}
               onPress={() => router.push(`/post/${item.post.id}`)}
               post={item.post}
               readingSource={readingNoteSources.find((source) => source.postId === item.post.id) ?? null}

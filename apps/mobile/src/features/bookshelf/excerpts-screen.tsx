@@ -21,7 +21,7 @@ interface ExcerptGroup {
   items: BookExcerpt[];
 }
 
-export default function ExcerptsScreen() {
+export function ExcerptsContent({ showIntro = true }: { showIntro?: boolean }) {
   const router = useRouter();
   const { bookExcerpts, books, deleteBookExcerpt, ready, updateBookExcerpt } = useAppState();
   const [query, setQuery] = useState('');
@@ -113,12 +113,10 @@ export default function ExcerptsScreen() {
     router.push({ pathname: '/reader', params: { id: excerpt.bookId, excerptId: excerpt.id } });
   };
 
-  return <SafeAreaView style={styles.safeArea}>
-    <ToolPageHeader onBack={() => router.back()} title="全部书摘" />
-    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-      <View style={styles.intro}>
-        <Text style={styles.subtitle}>摘抄按书籍归拢。原书删除后，书摘和引用快照仍会保留。</Text>
-      </View>
+  return <>
+    {showIntro ? <View style={styles.intro}>
+      <Text style={styles.subtitle}>摘抄按书籍归拢。原书删除后，书摘和引用快照仍会保留。</Text>
+    </View> : null}
       <View accessibilityRole="search" style={styles.searchField}>
         <SymbolView name={{ android: 'search', ios: 'magnifyingglass', web: 'search' }} size={17} tintColor={colors.inkFaint} type="hierarchical" />
         <TextInput accessibilityLabel="搜索书摘" autoCorrect={false} onChangeText={setQuery} placeholder="搜索书摘、书名或备注" placeholderTextColor={colors.inkFaint} returnKeyType="search" style={styles.searchInput} value={query} />
@@ -143,8 +141,17 @@ export default function ExcerptsScreen() {
           </View>
         </Pressable>)}
       </View>)}
-    </ScrollView>
     <AiResultSheet actionLabel="写入备注" error={aiSheet.error} hint="基于这条摘抄生成。" loading={aiSheet.loading} onAction={saveAiExplanation} onClose={() => setAiSheet((current) => ({ ...current, open: false }))} open={aiSheet.open} text={aiSheet.text} title="AI 解读" />
+  </>;
+}
+
+export default function ExcerptsScreen() {
+  const router = useRouter();
+  return <SafeAreaView style={styles.safeArea}>
+    <ToolPageHeader onBack={() => router.back()} title="全部书摘" />
+    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <ExcerptsContent />
+    </ScrollView>
   </SafeAreaView>;
 }
 

@@ -77,7 +77,8 @@ const DesktopEpubReader = forwardRef<ReaderSurfaceHandle, BookReaderProps>(funct
     let book: EpubBook | null = null;
     let rendition: Rendition | null = null;
     let readySent = false;
-    let unsubscribe: (() => void) | null = null;
+    const contentCleanups: Array<() => void> = [];
+    let lastWheelAt = 0;
     const notifyReady = () => {
       if (readySent || disposed) return;
       readySent = true;
@@ -148,9 +149,23 @@ const DesktopEpubReader = forwardRef<ReaderSurfaceHandle, BookReaderProps>(funct
             if (contents.window.getSelection()?.toString().trim()) return;
             latestPropsRef.current.onSingleTap();
           };
+          const onWheel = (event: WheelEvent) => {
+            if (scrolled) return;
+            const delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+            if (Math.abs(delta) < 4) return;
+            event.preventDefault();
+            const now = Date.now();
+            if (now - lastWheelAt < 260) return;
+            lastWheelAt = now;
+            if (delta > 0) void rendition?.next();
+            else void rendition?.prev();
+          };
           document.addEventListener('click', onTap);
-          const cleanup = () => document.removeEventListener('click', onTap);
-          unsubscribe = cleanup;
+          document.addEventListener('wheel', onWheel, { passive: false });
+          contentCleanups.push(() => {
+            document.removeEventListener('click', onTap);
+            document.removeEventListener('wheel', onWheel);
+          });
         });
 
         rendition.on('selected', (cfiRange: string, contents: Contents) => {
@@ -209,7 +224,7 @@ const DesktopEpubReader = forwardRef<ReaderSurfaceHandle, BookReaderProps>(funct
 
     return () => {
       disposed = true;
-      unsubscribe?.();
+      for (const cleanup of contentCleanups) cleanup();
       try { rendition?.destroy(); } catch { /* ignore reader cleanup errors */ }
       try { book?.destroy(); } catch { /* ignore reader cleanup errors */ }
       renditionRef.current = null;
@@ -385,6 +400,28 @@ const DesktopPdfReader = forwardRef<ReaderSurfaceHandle, BookReaderProps>(functi
       canvas.remove();
     };
   }, [pdf, pageNumber, layout.width, layout.height, props.preferences]);
+
+  useEffect(() => {
+    const host = hostRef.current as unknown as HTMLElement | null;
+    if (!pdf || !host) return;
+    let lastWheelAt = 0;
+    const onWheel = (event: WheelEvent) => {
+      if (Math.abs(event.deltaY) < 4) return;
+      event.preventDefault();
+      const now = Date.now();
+      if (now - lastWheelAt < 260) return;
+      lastWheelAt = now;
+      if (event.deltaY > 0) setPageNumber((page) => Math.min(pageCountRef.current, page + 1));
+      else setPageNumber((page) => Math.max(1, page - 1));
+    };
+    const onClick = () => latestPropsRef.current.onSingleTap();
+    host.addEventListener('wheel', onWheel, { passive: false });
+    host.addEventListener('click', onClick);
+    return () => {
+      host.removeEventListener('wheel', onWheel);
+      host.removeEventListener('click', onClick);
+    };
+  }, [pdf]);
 
   useImperativeHandle(ref, () => ({
     previous: () => setPageNumber((page) => Math.max(1, page - 1)),

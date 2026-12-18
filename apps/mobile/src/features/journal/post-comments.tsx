@@ -11,7 +11,8 @@ import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { MediaThumbnail } from '../../shared/components/media-thumbnail';
 import { pickMediaFromLibrary } from '../../infrastructure/platform/media-picker';
 import { persistPickedImage } from '../../infrastructure/files/local-media';
-import { previewRouteParams, toSelectedPreviewFile } from '../files/file-preview.types';
+import { toSelectedPreviewFile } from '../files/file-preview.types';
+import { openFilePreview } from '../files/open-file-preview';
 import { PostActionButton } from './post-actions';
 
 export function PostCommentMenu({ onComment }: { onComment(): void }) {
@@ -62,7 +63,7 @@ export function PostComments({ post, onEdit, preview = false }: { post: Post; on
           event.stopPropagation();
           if (!item) { feedback.alert('图片无法打开', '本地图片文件不存在。'); return; }
           const available = images.filter((image): image is Media => Boolean(image));
-          router.push({ pathname: '/file-preview', params: previewRouteParams(available.map(toSelectedPreviewFile), available.findIndex((image) => image.id === item.id)) });
+          openFilePreview(router, available.map(toSelectedPreviewFile), available.findIndex((image) => image.id === item.id));
         }}><MediaThumbnail item={item} style={[styles.image, images.length === 1 && styles.singleImage]} />{preview && index === 2 && images.length > 3 ? <View pointerEvents="none" style={styles.imageCount}><Text style={styles.imageCountText}>+{images.length - 3}</Text></View> : null}</Pressable>)}</View> : null}
         {!preview && comment.updatedAt !== comment.createdAt ? <View style={styles.editedBadge}><Text style={styles.editedBadgeText}>已编辑</Text></View> : null}
       </Pressable>;

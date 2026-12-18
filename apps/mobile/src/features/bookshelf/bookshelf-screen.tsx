@@ -16,16 +16,17 @@ import { pageFromBookLocation } from './book-reader';
 import { classifyReflowError, clearReflowBookCache, isReflowBookFormat, probeReflowBook, reflowErrorMessage } from './book-reflow-cache';
 import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
-import { ToolPageHeader, ToolPageHeaderAction } from '../../shared/components/tool-page-header';
+import { ToolPageHeader, ToolPageHeaderAction, ToolPageHeaderTextAction } from '../../shared/components/tool-page-header';
 import { BookListCover } from './book-list-cover';
 import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
-import { desktopContentStyle } from '../../shared/theme/desktop-layout';
+import { ExcerptsContent } from './excerpts-screen';
 
 type SortMode = 'reading' | 'imported' | 'title';
 
 export default function BookshelfScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const desktop = isDesktopShell();
   const { bookExcerpts, bookListEntries, bookLists, books, createBook, createBookList, deleteBook, discardMedia, media, saveMedia, updateBook } = useAppState();
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<SortMode>('reading');
@@ -53,6 +54,8 @@ export default function BookshelfScreen() {
   const pendingCoverRef = useRef<Media | null>(null);
   const discardMediaRef = useRef(discardMedia);
   const [coverBackfillTick, setCoverBackfillTick] = useState(0);
+  const [desktopGridWidth, setDesktopGridWidth] = useState(0);
+  const [desktopSection, setDesktopSection] = useState<'books' | 'excerpts'>('books');
 
   booksRef.current = books;
   discardMediaRef.current = discardMedia;
@@ -123,10 +126,9 @@ export default function BookshelfScreen() {
   const createList = async () => {
     if (!listName.trim()) return;
     try {
-      const list = await createBookList(listName);
+      await createBookList(listName);
       setListName('');
       setCreateListVisible(false);
-      router.push({ pathname: '/book-list', params: { id: list.id } } as never);
     } catch (cause) {
       feedback.alert('创建失败', cause instanceof Error ? cause.message : '请稍后重试。');
     }
@@ -421,17 +423,97 @@ export default function BookshelfScreen() {
     <View style={styles.listHeader}><View style={styles.listTitleRow}><Text style={styles.listTitle}>{search ? '搜索结果' : '全部书籍'}</Text><Text style={styles.listCount}>{visible.length} 本</Text></View><Text style={styles.listHint}>{sortLabel(sort)}</Text></View>
   </>;
 
+  const desktopBookGap = spacing.lg;
+  const desktopGridAvailable = desktopGridWidth || 900;
+  const desktopBookColumns = Math.max(2, Math.floor((desktopGridAvailable + desktopBookGap) / (150 + desktopBookGap)));
+  const desktopBookWidth = (desktopGridAvailable - desktopBookGap * (desktopBookColumns - 1)) / desktopBookColumns;
+
   return <SafeAreaView style={styles.safe}>
     <ToolPageHeader
       onBack={() => router.back()}
-      right={<ToolPageHeaderAction accessibilityLabel={importing ? '正在导入书籍' : '导入书籍'} disabled={importing} onPress={() => setImportOptionsVisible(true)}>{importing ? <ActivityIndicator color={colors.life} size="small" /> : <SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={20} tintColor={colors.life} type="hierarchical" />}</ToolPageHeaderAction>}
+      right={desktop ? (
+        <View style={styles.headerActions}>
+          <ToolPageHeaderTextAction accessibilityLabel={importing ? '正在导入书籍' : '导入书籍'} disabled={importing} label={importing ? '正在导入…' : '导入书籍'} onPress={() => setImportOptionsVisible(true)} />
+        </View>
+      ) : <ToolPageHeaderAction accessibilityLabel={importing ? '正在导入书籍' : '导入书籍'} disabled={importing} onPress={() => setImportOptionsVisible(true)}>{importing ? <ActivityIndicator color={colors.life} size="small" /> : <SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={20} tintColor={colors.life} type="hierarchical" />}</ToolPageHeaderAction>}
       title="我的书架"
     />
+    {desktop ? (
+      <View style={styles.desktopBody}>
+        <ScrollView contentContainerStyle={styles.desktopRailContent} showsVerticalScrollIndicator={false} style={styles.desktopRail}>
+          <Text style={styles.desktopRailCap}>书库</Text>
+          <Pressable accessibilityRole="button" accessibilityState={{ selected: desktopSection === 'books' }} onPress={() => setDesktopSection('books')} style={({ pressed }) => [styles.desktopRailItem, desktopSection === 'books' && styles.desktopRailItemActive, pressed && styles.pressed]}>
+            <View style={styles.desktopRailIcon}><SymbolView name={{ android: 'menu_book', ios: 'books.vertical', web: 'menu_book' }} size={17} tintColor={desktopSection === 'books' ? colors.life : colors.inkFaint} type="hierarchical" /></View>
+            <Text style={desktopSection === 'books' ? styles.desktopRailLabel : styles.desktopRailLabelMuted}>全部书籍</Text>
+            <Text style={styles.desktopRailCount}>{books.length}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="查看全部书摘" accessibilityState={{ selected: desktopSection === 'excerpts' }} onPress={() => setDesktopSection('excerpts')} style={({ pressed }) => [styles.desktopRailItem, desktopSection === 'excerpts' && styles.desktopRailItemActive, pressed && styles.pressed]}>
+            <View style={styles.desktopRailIcon}><SymbolView name={{ android: 'format_quote', ios: 'quote.bubble', web: 'format_quote' }} size={17} tintColor={desktopSection === 'excerpts' ? colors.life : colors.inkFaint} type="hierarchical" /></View>
+            <Text style={desktopSection === 'excerpts' ? styles.desktopRailLabel : styles.desktopRailLabelMuted}>全部书摘</Text>
+            <Text style={styles.desktopRailCount}>{bookExcerpts.length}</Text>
+          </Pressable>
+          <View style={styles.desktopRailHead}>
+            <Text style={styles.desktopRailCap}>书单</Text>
+            <Pressable accessibilityLabel="创建书单" accessibilityRole="button" onPress={() => setCreateListVisible(true)} style={({ pressed }) => [styles.desktopRailAdd, pressed && styles.pressed]}><SymbolView name={{ android: 'playlist_add', ios: 'text.badge.plus', web: 'playlist_add' }} size={17} tintColor={colors.life} type="hierarchical" /></Pressable>
+          </View>
+          {bookLists.map((list) => {
+            const count = bookListEntries.filter((entry) => entry.listId === list.id).length;
+            return <Pressable accessibilityRole="button" key={list.id} onPress={() => openList(list)} style={({ pressed }) => [styles.desktopRailItem, pressed && styles.pressed]}>
+              <View style={styles.desktopRailIcon}><SymbolView name={{ android: 'bookmark_border', ios: 'bookmark', web: 'bookmark_border' }} size={16} tintColor={colors.inkFaint} type="hierarchical" /></View>
+              <Text numberOfLines={1} style={styles.desktopRailLabelMuted}>{list.name}</Text>
+              <Text style={styles.desktopRailCount}>{count}</Text>
+            </Pressable>;
+          })}
+          {!bookLists.length ? <Text style={styles.desktopRailEmpty}>还没有书单</Text> : null}
+          <Pressable accessibilityRole="button" onPress={() => setCreateListVisible(true)} style={({ pressed }) => [styles.desktopRailCreate, pressed && styles.pressed]}><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={15} tintColor={colors.life} type="hierarchical" /><Text style={styles.desktopRailCreateText}>新建书单</Text></Pressable>
+        </ScrollView>
+        {desktopSection === 'excerpts' ? (
+          <ScrollView contentContainerStyle={styles.desktopMainContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} style={styles.desktopMainScroll}>
+            <View style={styles.desktopMainHead}>
+              <View style={styles.desktopMainTitleCopy}>
+                <Text style={styles.desktopMainTitle}>全部书摘</Text>
+                <Text style={styles.desktopMainMeta}>{bookExcerpts.length} 条</Text>
+              </View>
+            </View>
+            <View style={styles.desktopExcerptsBody}><ExcerptsContent showIntro={false} /></View>
+          </ScrollView>
+        ) : (
+        <ScrollView contentContainerStyle={styles.desktopMainContent} showsVerticalScrollIndicator={false} style={styles.desktopMainScroll}>
+          <View style={styles.desktopMainHead}>
+            <View style={styles.desktopMainTitleCopy}>
+              <Text style={styles.desktopMainTitle}>{search ? '搜索结果' : '全部书籍'}</Text>
+              <Text style={styles.desktopMainMeta}>{visible.length} 本</Text>
+            </View>
+            <View style={styles.desktopToolbar}>
+              <View accessibilityRole="search" style={styles.desktopSearch}>
+                <SymbolView name={{ android: 'search', ios: 'magnifyingglass', web: 'search' }} size={15} tintColor={colors.inkFaint} type="hierarchical" />
+                <TextInput accessibilityLabel="搜索书名或作者" onChangeText={setSearch} placeholder="搜索书名或作者" placeholderTextColor={colors.inkFaint} style={styles.desktopSearchInput} value={search} />
+                {search ? <Pressable accessibilityLabel="清除书架搜索" onPress={() => setSearch('')} style={styles.desktopSearchClear}><SymbolView name={{ android: 'cancel', ios: 'xmark.circle.fill', web: 'cancel' }} size={15} tintColor={colors.inkFaint} type="hierarchical" /></Pressable> : null}
+              </View>
+              <View style={styles.desktopSort}>
+                {(['reading', 'imported', 'title'] as SortMode[]).map((mode) => <Pressable accessibilityRole="button" accessibilityState={{ selected: sort === mode }} key={mode} onPress={() => setSort(mode)} style={[styles.desktopSortItem, sort === mode && styles.desktopSortItemActive]}><Text style={[styles.desktopSortText, sort === mode && styles.desktopSortTextActive]}>{sortLabel(mode)}</Text></Pressable>)}
+              </View>
+            </View>
+          </View>
+          {importProgress ? <View style={styles.importProgress}><ActivityIndicator color={colors.life} size="small" /><View style={styles.importProgressCopy}><Text style={styles.importProgressTitle}>正在导入 {importProgress.current} / {importProgress.total}</Text><View style={styles.importProgressTrack}><View style={[styles.importProgressFill, { width: `${Math.round(importProgress.current / importProgress.total * 100)}%` }]} /></View></View></View> : null}
+          {continueBook ? <Pressable accessibilityRole="button" onPress={() => openBook(continueBook)} style={({ pressed }) => [styles.desktopContinue, pressed && styles.pressed]}>
+            <BookCover book={continueBook} media={media} size="medium" />
+            <View style={styles.desktopContinueCopy}>
+              <Text style={styles.desktopContinueEyebrow}>继续阅读</Text>
+              <Text numberOfLines={1} style={styles.desktopContinueTitle}>{continueBook.title}</Text>
+              <Text numberOfLines={1} style={styles.desktopContinueMeta}>{continueBook.author || '作者未知'}{continueBook.chapterTitle ? ` · ${continueBook.chapterTitle}` : ''}</Text>
+              <ProgressBar book={continueBook} />
+            </View>
+            <Text style={styles.desktopContinueProgress}>{progressLabel(continueBook)}</Text>
+            <SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} size={18} tintColor={colors.inkFaint} type="hierarchical" />
+          </Pressable> : null}
+          {visible.length ? <View onLayout={(event) => setDesktopGridWidth(event.nativeEvent.layout.width)} style={styles.desktopBookGrid}>{visible.map((book) => <View key={book.id} style={[styles.desktopBookCell, { width: desktopBookWidth }]}><DesktopBookCard book={book} media={media} onMore={() => setActionBook(book)} onPress={() => openBook(book)} /></View>)}</View> : <EmptyState hasBooks={books.length > 0} onImport={() => setImportOptionsVisible(true)} />}
+        </ScrollView>
+        )}
+      </View>
+    ) : (
     <FlatList
-      key={isDesktopShell() ? 'books-grid' : 'books-list'}
-      numColumns={isDesktopShell() ? 2 : 1}
-      columnWrapperStyle={isDesktopShell() ? styles.bookGridRow : undefined}
-      contentContainerStyle={[styles.content, isDesktopShell() && desktopContentStyle]}
+      contentContainerStyle={styles.content}
       data={visible}
       initialNumToRender={12}
       keyboardDismissMode="on-drag"
@@ -439,10 +521,11 @@ export default function BookshelfScreen() {
       keyExtractor={(book) => book.id}
       ListEmptyComponent={<EmptyState hasBooks={books.length > 0} onImport={() => setImportOptionsVisible(true)} />}
       ListHeaderComponent={listHeader}
-      renderItem={({ item }) => <View style={isDesktopShell() ? styles.bookGridCell : undefined}><BookRow book={item} media={media} onMore={() => setActionBook(item)} onPress={() => openBook(item)} /></View>}
+      renderItem={({ item }) => <BookRow book={item} media={media} onMore={() => setActionBook(item)} onPress={() => openBook(item)} />}
       showsVerticalScrollIndicator={false}
       windowSize={7}
     />
+    )}
 
     <DraggableBottomSheet accessibilityLabel="选择导入方式，向下拖动关闭" accessibilityRole="menu" onClose={() => setImportOptionsVisible(false)} open={importOptionsVisible} sheetStyle={[styles.actionSheet, { paddingBottom: Math.max(spacing.xl, insets.bottom + spacing.md) }]}>
       <SheetTitle title="导入书籍" subtitle="原始文件会复制到应用沙盒，不会被重编码。" />
@@ -528,9 +611,26 @@ function BookRow({ book, media, onMore, onPress }: { book: Book; media: Media[];
   </View>;
 }
 
-function BookCover({ book, media, size }: { book: Book; media: Media[]; size: 'small' | 'medium' | 'large' }) {
+function DesktopBookCard({ book, media, onMore, onPress }: { book: Book; media: Media[]; onMore(): void; onPress(): void }) {
+  const readable = book.parseStatus === 'ready';
+  return <View style={styles.desktopBookCard}>
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.desktopBookMain, pressed && styles.pressed]}>
+      <BookCover book={book} media={media} size="grid" />
+      <Text numberOfLines={2} style={styles.desktopBookTitle}>{book.title}</Text>
+      <Text numberOfLines={1} style={styles.desktopBookAuthor}>{book.author || '作者未知'}</Text>
+      <View style={styles.desktopBookMeta}>
+        <Text style={styles.formatTag}>{formatLabel(book.format)}</Text>
+        <Text style={styles.desktopBookProgress}>{readable ? progressPercentage(book) : statusLabel(book)}</Text>
+      </View>
+      {readable ? <ProgressBar book={book} /> : null}
+    </Pressable>
+    <Pressable accessibilityLabel={`管理 ${book.title}`} accessibilityRole="button" onPress={onMore} style={({ pressed }) => [styles.desktopBookMore, pressed && styles.pressed]}><SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} size={18} tintColor={colors.inkFaint} type="hierarchical" /></Pressable>
+  </View>;
+}
+
+function BookCover({ book, media, size }: { book: Book; media: Media[]; size: 'small' | 'medium' | 'large' | 'grid' }) {
   const cover = book.coverMediaId ? media.find((item) => item.id === book.coverMediaId) : undefined;
-  const style = size === 'large' ? styles.coverLarge : size === 'small' ? styles.coverSmall : styles.coverMedium;
+  const style = size === 'grid' ? styles.coverGrid : size === 'large' ? styles.coverLarge : size === 'small' ? styles.coverSmall : styles.coverMedium;
   return <View style={[styles.cover, style, { backgroundColor: coverColor(book) }]}>{cover ? <Image accessibilityLabel={`${book.title} 封面`} resizeMode="cover" source={{ uri: cover.localPath }} style={styles.coverImage} /> : <><Text style={styles.coverFormat}>{formatLabel(book.format)}</Text><Text numberOfLines={3} style={styles.coverInitial}>{book.title.trim().slice(0, 1) || '书'}</Text></>}</View>;
 }
 
@@ -701,4 +801,52 @@ const styles = createThemedStyles(() => ({
   saveButtonText: { color: colors.onLife, fontSize: 13, fontWeight: '700' },
   disabled: { opacity: 0.4 },
   pressed: { opacity: 0.66 },
+  headerActions: { flexDirection: 'row', alignItems: 'center' },
+  desktopBody: { flex: 1, minHeight: 0, flexDirection: 'row' },
+  desktopRail: { width: 220, flexGrow: 0, flexShrink: 0, borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: colors.line },
+  desktopRailContent: { paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.md },
+  desktopRailCap: { paddingHorizontal: spacing.sm, marginBottom: spacing.xs, color: colors.inkFaint, fontSize: typography.size.meta, fontWeight: '700', letterSpacing: 1 },
+  desktopRailItem: { minHeight: 36, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: 8 },
+  desktopRailItemActive: { backgroundColor: colors.lifeLight },
+  desktopRailIcon: { width: 20, alignItems: 'center' },
+  desktopRailLabel: { flex: 1, minWidth: 0, color: colors.lifeDeep, fontSize: typography.size.caption, fontWeight: '700' },
+  desktopRailLabelMuted: { flex: 1, minWidth: 0, color: colors.inkSoft, fontSize: typography.size.caption, fontWeight: '600' },
+  desktopRailCount: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: typography.size.meta, ...TABULAR_NUMS },
+  desktopRailHead: { marginTop: spacing.lg, marginBottom: spacing.xs, minHeight: 28, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  desktopRailAdd: { width: 26, height: 26, alignItems: 'center', justifyContent: 'center', borderRadius: 6 },
+  desktopRailEmpty: { paddingHorizontal: spacing.sm, paddingVertical: spacing.sm, color: colors.inkFaint, fontSize: typography.size.meta },
+  desktopRailCreate: { minHeight: 34, marginTop: spacing.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderColor: colors.line, borderRadius: 8, backgroundColor: colors.sheet },
+  desktopRailCreateText: { color: colors.life, fontSize: typography.size.meta, fontWeight: '700' },
+  desktopMainScroll: { flex: 1, minWidth: 0, minHeight: 0 },
+  desktopMainContent: { paddingHorizontal: 24, paddingTop: spacing.md, paddingBottom: spacing.xxl + 96 },
+  desktopMainHead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.md },
+  desktopExcerptsBody: { marginTop: spacing.lg, maxWidth: 880, width: '100%' },
+  desktopMainTitleCopy: { minWidth: 0 },
+  desktopMainTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 26 },
+  desktopMainMeta: { marginTop: 2, color: colors.inkFaint, fontSize: typography.size.meta, ...TABULAR_NUMS },
+  desktopToolbar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  desktopSearch: { width: 240, height: 32, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, borderWidth: 1, borderColor: colors.line, borderRadius: 8, backgroundColor: colors.sheet },
+  desktopSearchInput: { flex: 1, minWidth: 0, height: 30, padding: 0, color: colors.ink, fontSize: typography.size.caption },
+  desktopSearchClear: { padding: 2 },
+  desktopSort: { padding: 2, flexDirection: 'row', gap: 2, borderWidth: 1, borderColor: colors.line, borderRadius: 8, backgroundColor: colors.sheet },
+  desktopSortItem: { minHeight: 28, paddingHorizontal: spacing.sm, alignItems: 'center', justifyContent: 'center', borderRadius: 6 },
+  desktopSortItemActive: { backgroundColor: colors.lifeLight },
+  desktopSortText: { color: colors.inkFaint, fontSize: typography.size.meta },
+  desktopSortTextActive: { color: colors.life, fontWeight: '700' },
+  desktopContinue: { marginTop: spacing.lg, padding: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 12, backgroundColor: colors.lifeLight },
+  desktopContinueCopy: { flex: 1, minWidth: 0 },
+  desktopContinueEyebrow: { color: colors.life, fontFamily: typography.mono, fontSize: typography.size.meta, letterSpacing: 1 },
+  desktopContinueTitle: { marginTop: 3, color: colors.ink, fontFamily: typography.display, fontSize: 16 },
+  desktopContinueMeta: { marginTop: 3, color: colors.inkSoft, fontSize: typography.size.meta },
+  desktopContinueProgress: { color: colors.lifeDeep, fontFamily: typography.mono, fontSize: typography.size.meta, ...TABULAR_NUMS },
+  desktopBookGrid: { marginTop: spacing.lg, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg },
+  desktopBookCell: { minWidth: 0 },
+  desktopBookCard: { position: 'relative' },
+  desktopBookMain: { minWidth: 0 },
+  desktopBookMore: { position: 'absolute', top: 6, right: 6, width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
+  desktopBookTitle: { marginTop: spacing.sm, color: colors.ink, fontFamily: typography.display, fontSize: 14, lineHeight: 19 },
+  desktopBookAuthor: { marginTop: 2, color: colors.inkFaint, fontSize: typography.size.meta },
+  desktopBookMeta: { marginTop: 6, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  desktopBookProgress: { marginLeft: 'auto', color: colors.inkFaint, fontFamily: typography.mono, fontSize: typography.size.meta, ...TABULAR_NUMS },
+  coverGrid: { width: '100%', aspectRatio: 0.72 },
 }));

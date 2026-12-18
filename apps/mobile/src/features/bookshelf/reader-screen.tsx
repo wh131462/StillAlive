@@ -16,7 +16,7 @@ import { useAppState } from '../../application/state/app-state';
 import { createThemedStyles } from '../../shared/theme/app-theme';
 import type { BookLocator, ReaderLocationEvent, ReaderSelection, ReaderSurfaceHandle } from './book-reader';
 import { createEpubLocator, createPdfLocator, createReflowLocator, detectReaderCapability, locatorFromBook, pageFromBookLocation, ReaderSessionController, readingPreferencesForBook, serializeBookLocator, updateDefaultReadingPreferencesJson, updateReadingPreferencesJson } from './book-reader';
-import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
+import { getDesktopBridge, isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
 
 type ReaderSheet = 'library' | 'display' | 'font' | 'jump' | 'info' | null;
 type LibraryTab = 'toc' | 'excerpts' | 'notes';
@@ -33,6 +33,10 @@ const READER_LOCATION_WRITE_DELAY_MS = 800;
 export default function ReaderScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const desktop = isDesktopShell();
+  const desktopPlatform = getDesktopBridge()?.app.platform ?? '';
+  const desktopTopInset = desktop && desktopPlatform === 'darwin' ? 30 : 0;
+  const desktopWindowControlsInset = desktop && (desktopPlatform === 'win32' || desktopPlatform === 'linux') ? 138 : 0;
   const { id, excerptId } = useLocalSearchParams<{ id: string; excerptId?: string }>();
   const { books, bookExcerpts, createBookExcerpt, deleteBookExcerpt, media, preferences, updateBook, updatePreferences } = useAppState();
   const book = books.find((item) => item.id === id);
@@ -47,6 +51,8 @@ export default function ReaderScreen() {
   const lastLightThemeRef = useRef<ReaderTheme>('paper');
   const controlsProgress = useRef(new Animated.Value(0)).current;
   const [controlsVisible, setControlsVisible] = useState(false);
+  const [desktopPanel, setDesktopPanel] = useState<LibraryTab | null>(null);
+  const [fullscreen, setFullscreen] = useState(false);
   const [sheet, setSheet] = useState<ReaderSheet>(null);
   const [libraryTab, setLibraryTab] = useState<LibraryTab>('toc');
   const [toc, setToc] = useState<ReaderTocItem[]>(book?.chapterCache ?? []);
@@ -70,8 +76,9 @@ export default function ReaderScreen() {
     if (!excerpts.some((excerpt) => excerpt.id === excerptId)) return;
     openedExcerptRef.current = excerptId;
     setLibraryTab('excerpts');
-    setSheet('library');
-  }, [excerptId, excerpts]);
+    if (desktop) setDesktopPanel('excerpts');
+    else setSheet('library');
+  }, [desktop, excerptId, excerpts]);
 
   useEffect(() => {
     if (sheet !== 'font' || fontsLoaded) return;
@@ -143,9 +150,16 @@ export default function ReaderScreen() {
   }, [controlsProgress, controlsVisible]);
 
   useEffect(() => {
-    if (!isDesktopShell()) return;
+    if (!desktop) return;
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key === 'Escape') {
+        if (sheet !== null) return;
+        event.preventDefault();
+        if (desktopPanel) setDesktopPanel(null);
+        else setControlsVisible((visible) => !visible);
+        return;
+      }
       if (sheet !== null || !book || !readingPreferences || readingPreferences.flow === 'scrolled') return;
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
@@ -159,14 +173,21 @@ export default function ReaderScreen() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [book, readingPreferences, sheet]);
+  }, [book, desktop, desktopPanel, readingPreferences, sheet]);
+
+  useEffect(() => {
+    if (!desktop) return;
+    const onChange = (): void => setFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, [desktop]);
 
   if (!book || !readingPreferences) return <SafeAreaView style={styles.missingSafe}><Text style={styles.missing}>书籍不存在。</Text></SafeAreaView>;
 
   const session = new ReaderSessionController(book);
   const capability = detectReaderCapability(book);
   const readable = capability.status === 'ready' && Boolean(file) && !runtimeError;
-  const immersive = readable && !controlsVisible && sheet === null;
+  const immersive = readable && !controlsVisible && sheet === null && desktopPanel === null;
   const currentPdfTocItem = book.format === 'pdf' && location?.type === 'pdf-page' ? pdfTocItemAtPage(toc, location.page) : null;
   const currentChapterTitle = currentPdfTocItem?.label ?? chapterTitleFromLocator(location) ?? (book.chapterTitle?.trim() || null);
   const immersiveChapterTitle = currentChapterTitle ?? book.title;
@@ -174,10 +195,9 @@ export default function ReaderScreen() {
   // 阅读控制栏是浮层，不参与正文布局。固定安全区可以避免展开/收起时
   // EPUB 重新分页或 PDF 可视区域变化，导致正文跳动；顶部与 48pt 顶栏对齐，
   // 顶栏展开时不会切断第一行正文。
-  const readerContentPadding = {
-    top: insets.top + 48,
-    bottom: insets.bottom + 44,
-  };
+  const readerContentPadding = desktop
+    ? { top: 56 + desktopTopInset, bottom: 32 }
+    : { top: insets.top + 48, bottom: insets.bottom + 44 };
 
   const persistLocation = (event: ReaderLocationEvent) => {
     const key = readerLocationEventKey(book.id, event);
@@ -201,7 +221,26 @@ export default function ReaderScreen() {
 
   const openLibrary = (tab: LibraryTab) => {
     setLibraryTab(tab);
-    setSheet('library');
+    if (desktop) {
+      setSheet(null);
+      setControlsVisible(true);
+      setDesktopPanel(tab);
+    } else {
+      setSheet('library');
+    }
+  };
+
+  const toggleLibraryPanel = (tab: LibraryTab) => {
+    if (!desktop) return;
+    setSheet(null);
+    setLibraryTab(tab);
+    setDesktopPanel((current) => current === tab ? null : tab);
+  };
+
+  const toggleFullscreen = () => {
+    if (!desktop) return;
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+    else void document.documentElement.requestFullscreen().catch(() => undefined);
   };
 
   // 底部进度行：PDF 打开页码跳转，其他格式打开目录；不额外造一个「假滑块」。
@@ -309,6 +348,14 @@ export default function ReaderScreen() {
     ?? (readingPreferences.fontFamily === 'serif' ? '默认衬线' : '默认无衬线');
   const nightMode = readingPreferences.theme === 'night';
 
+  const handleSingleTap = () => {
+    if (desktop && desktopPanel) {
+      setDesktopPanel(null);
+      return;
+    }
+    setControlsVisible((visible) => !visible);
+  };
+
       const readerSurface = (
       <View style={[styles.readerSurface, { backgroundColor: palette.background }]}>
         {readable && file ? (
@@ -329,7 +376,7 @@ export default function ReaderScreen() {
             }}
             onMetadata={handleMetadata}
             onError={(message) => setRuntimeError(message || '书籍无法打开')}
-            onSingleTap={() => setControlsVisible((visible) => !visible)}
+            onSingleTap={handleSingleTap}
           />
         ) : (
           <ReaderError palette={palette} status={runtimeError ? (isProtectedReaderError(runtimeError) ? 'protected' : 'failed') : capability.status} message={runtimeError || capability.message || (file ? null : '书籍文件不存在')} onBack={() => router.back()} />
@@ -384,6 +431,87 @@ export default function ReaderScreen() {
     <SafeAreaView edges={[]} style={[styles.safe, { backgroundColor: palette.background }]}>
       <StatusBar animated hidden={readable && !readingPreferences.showStatusBar} hideTransitionAnimation="fade" style={readingPreferences.theme === 'night' ? 'light' : 'dark'} />
 
+      {desktop ? (
+        <View style={styles.desktopReaderRoot}>
+          {readable ? (
+            <View style={styles.desktopReaderRow}>
+              {desktopPanel === 'toc' ? (
+                <View testID="desktop-reader-toc" style={[styles.desktopReaderSidebar, styles.desktopReaderTocSidebar, { paddingTop: 56 + desktopTopInset, borderRightColor: palette.line, backgroundColor: palette.surface }]}>
+                  <Text style={[styles.desktopReaderSideTitle, { color: palette.muted }]}>目录</Text>
+                  <TocPanel currentHref={currentTocHref} items={toc} onSelect={(item) => {
+                    const locator = tocItemLocator(book, location, item);
+                    if (locator) readerRef.current?.goTo(locator);
+                  }} palette={palette} />
+                </View>
+              ) : null}
+              <View style={styles.desktopReaderMain}>
+                <View style={[styles.desktopReaderMeasure, book.format === 'pdf' && styles.desktopReaderMeasureWide]}>{readerSurface}</View>
+              </View>
+              {desktopPanel === 'excerpts' ? (
+                <View testID="desktop-reader-notes" style={[styles.desktopReaderSidebar, styles.desktopReaderNotes, { paddingTop: 56 + desktopTopInset, borderLeftColor: palette.line, backgroundColor: palette.surface }]}>
+                  <Text style={[styles.desktopReaderSideTitle, { color: palette.muted }]}>书摘</Text>
+                  <ExcerptPanel draft={excerptDraft} excerpts={excerpts} highlights={session.capabilities.highlights} manual={!session.capabilities.selection || !pendingSelection} onChangeDraft={setExcerptDraft} onDelete={removeExcerpt} onSave={() => void saveExcerpt()} onWrite={writeNote} palette={palette} />
+                  <Pressable accessibilityRole="button" onPress={() => writeNote()} style={({ pressed }) => [styles.desktopReaderNoteAction, { borderColor: palette.line }, pressed && styles.pressed]}>
+                    <Text style={[styles.desktopReaderNoteActionText, { color: palette.text }]}>写读书笔记</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+              {desktopPanel === 'notes' ? (
+                <View testID="desktop-reader-notes-panel" style={[styles.desktopReaderSidebar, styles.desktopReaderNotes, { paddingTop: 56 + desktopTopInset, borderLeftColor: palette.line, backgroundColor: palette.surface }]}>
+                  <Text style={[styles.desktopReaderSideTitle, { color: palette.muted }]}>笔记</Text>
+                  <Text style={[styles.desktopReaderNoteTitle, { color: palette.text }]}>关于《{book.title}》</Text>
+                  <Text style={[styles.desktopReaderNoteText, { color: palette.muted }]}>笔记会进入时间线，并保留当前书籍来源。</Text>
+                  <Pressable accessibilityRole="button" onPress={() => writeNote()} style={({ pressed }) => [styles.desktopReaderNoteAction, { borderColor: palette.line }, pressed && styles.pressed]}>
+                    <Text style={[styles.desktopReaderNoteActionText, { color: palette.text }]}>写读书笔记</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+            </View>
+          ) : <View style={styles.desktopReaderMain}>{readerSurface}</View>}
+          {readable ? (
+            <>
+              <Animated.View
+                testID="desktop-reader-topbar"
+                accessibilityElementsHidden={!controlsVisible}
+                importantForAccessibility={controlsVisible ? 'auto' : 'no-hide-descendants'}
+                pointerEvents={controlsVisible ? 'auto' : 'none'}
+                style={[
+                  styles.desktopReaderTopbar,
+                  {
+                    minHeight: 56 + desktopTopInset,
+                    paddingTop: desktopTopInset,
+                    paddingRight: 20 + desktopWindowControlsInset,
+                    backgroundColor: palette.chrome,
+                    borderBottomColor: palette.line,
+                    opacity: controlBarOpacity,
+                    transform: [{ translateY: controlsProgress.interpolate({ inputRange: [0, 1], outputRange: [-12, 0] }) }],
+                  },
+                ]}
+              >
+                <Pressable accessibilityLabel="退出阅读" accessibilityRole="button" onPress={() => { flushLocation(); if (router.canGoBack()) router.back(); else router.replace('/bookshelf' as never); }} style={({ pressed }) => [styles.desktopReaderExit, pressed && styles.pressed]}>
+                  <SymbolView name={{ android: 'chevron_left', ios: 'chevron.left', web: 'chevron_left' }} size={18} tintColor={palette.muted} type="hierarchical" />
+                  <Text style={[styles.desktopReaderExitText, { color: palette.muted }]}>书架</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel={`阅读进度 ${locationLabel}，打开进度信息`} onPress={openProgress} style={({ pressed }) => [styles.desktopReaderTitleBlock, pressed && styles.pressed]}>
+                  <Text numberOfLines={1} style={[styles.desktopReaderTopbarTitle, { color: palette.text }]}>{book.title}</Text>
+                  <Text numberOfLines={1} style={[styles.desktopReaderTopbarMeta, { color: palette.muted }]}>{immersiveChapterTitle} · {locationLabel}</Text>
+                </Pressable>
+                <View style={styles.desktopReaderActions}>
+                  <DesktopReaderAction active={desktopPanel === 'toc'} disabled={!session.capabilities.toc} label="目录" onPress={() => toggleLibraryPanel('toc')} palette={palette} />
+                  <DesktopReaderAction active={desktopPanel === 'excerpts'} label={excerpts.length ? `书摘 ${excerpts.length}` : '书摘'} onPress={() => toggleLibraryPanel('excerpts')} palette={palette} />
+                  <DesktopReaderAction active={desktopPanel === 'notes'} label="笔记" onPress={() => toggleLibraryPanel('notes')} palette={palette} />
+                  <DesktopReaderAction accessibilityLabel={nightMode ? '切换到浅色主题' : '切换到夜间主题'} icon={nightMode ? { android: 'light_mode', ios: 'sun.max', web: 'light_mode' } : { android: 'dark_mode', ios: 'moon', web: 'dark_mode' }} onPress={toggleNightTheme} palette={palette} />
+                  <DesktopReaderAction accessibilityLabel="阅读设置" icon={{ android: 'text_fields', ios: 'textformat', web: 'text_fields' }} onPress={() => setSheet('display')} palette={palette} />
+                  <DesktopReaderAction accessibilityLabel={fullscreen ? '退出全屏' : '全屏阅读'} icon={fullscreen ? { android: 'fullscreen_exit', ios: 'arrow.down.right.and.arrow.up.left', web: 'fullscreen_exit' } : { android: 'fullscreen', ios: 'arrow.up.left.and.arrow.down.right', web: 'fullscreen' }} onPress={toggleFullscreen} palette={palette} />
+                  <DesktopReaderAction accessibilityLabel="查看阅读信息" icon={{ android: 'info', ios: 'info.circle', web: 'info' }} onPress={() => setSheet('info')} palette={palette} />
+                </View>
+              </Animated.View>
+              {controlsVisible ? null : <View pointerEvents="auto" testID="desktop-reader-drag" style={styles.desktopReaderDragStrip} />}
+            </>
+          ) : null}
+        </View>
+      ) : (
+        <>
       <Animated.View
         accessibilityElementsHidden={!controlsVisible}
         importantForAccessibility={controlsVisible ? 'auto' : 'no-hide-descendants'}
@@ -400,7 +528,7 @@ export default function ReaderScreen() {
           },
         ]}
       >
-        <IconButton label="返回书架" name={{ android: 'chevron_left', ios: 'chevron.left', web: 'chevron_left' }} onPress={() => { flushLocation(); router.back(); }} tint={palette.text} />
+        {isDesktopShell() ? null : <IconButton label="返回书架" name={{ android: 'chevron_left', ios: 'chevron.left', web: 'chevron_left' }} onPress={() => { flushLocation(); router.back(); }} tint={palette.text} />}
         <View style={styles.headerCopy}>
           <Text ellipsizeMode="tail" numberOfLines={1} style={[styles.headerTitle, { color: palette.text }]}>{book.title}</Text>
           {currentChapterTitle ? <Text ellipsizeMode="tail" numberOfLines={1} style={[styles.headerChapter, { color: palette.muted }]}>{currentChapterTitle}</Text> : null}
@@ -409,42 +537,7 @@ export default function ReaderScreen() {
       </Animated.View>
 
 
-      {isDesktopShell() && readable ? (
-        <View style={styles.desktopReaderRow}>
-          <View testID="desktop-reader-toc" style={[styles.desktopReaderSidebar, { borderRightColor: palette.line, backgroundColor: palette.surface }]}>
-            <Text style={[styles.desktopReaderSideTitle, { color: palette.muted }]}>目录</Text>
-            <TocPanel
-              currentHref={currentTocHref}
-              items={toc}
-              onSelect={(item) => {
-                const locator = tocItemLocator(book, location, item);
-                if (locator) readerRef.current?.goTo(locator);
-                setSheet(null);
-              }}
-              palette={palette}
-            />
-          </View>
-          <View style={styles.desktopReaderMain}>{readerSurface}</View>
-          <View testID="desktop-reader-notes" style={[styles.desktopReaderSidebar, styles.desktopReaderNotes, { borderLeftColor: palette.line, backgroundColor: palette.surface }]}>
-            <Text style={[styles.desktopReaderSideTitle, { color: palette.muted }]}>书摘</Text>
-            <ExcerptPanel
-              draft={excerptDraft}
-              excerpts={excerpts}
-              highlights={session.capabilities.highlights}
-              manual={!session.capabilities.selection || !pendingSelection}
-              onChangeDraft={setExcerptDraft}
-              onDelete={removeExcerpt}
-              onSave={() => void saveExcerpt()}
-              onWrite={writeNote}
-              palette={palette}
-            />
-            <Pressable accessibilityRole="button" onPress={() => writeNote()} style={({ pressed }) => [styles.desktopReaderNoteAction, { borderColor: palette.line }, pressed && styles.pressed]}>
-              <Text style={[styles.desktopReaderNoteActionText, { color: palette.text }]}>写读书笔记</Text>
-            </Pressable>
-          </View>
-        </View>
-      ) : readerSurface}
-
+        {readerSurface}
       <Animated.View
         accessibilityElementsHidden={!controlsVisible}
         importantForAccessibility={controlsVisible ? 'auto' : 'no-hide-descendants'}
@@ -481,6 +574,9 @@ export default function ReaderScreen() {
           <ReaderTool icon={{ android: 'text_fields', ios: 'textformat', web: 'text_fields' }} label="设置" onPress={() => setSheet('display')} tint={palette.muted} />
         </View>
       </Animated.View>
+
+        </>
+      )}
 
       <ReaderSheetShell onClose={() => setSheet(null)} open={sheet === 'jump'} palette={palette} paddingBottom={Math.max(spacing.lg, insets.bottom + spacing.md)} title="跳转页码">
         {location?.type === 'pdf-page' && location.pageCount ? <Text style={[styles.sheetHint, { color: palette.muted }]}>全书共 {location.pageCount} 页</Text> : null}
@@ -612,6 +708,11 @@ function ExcerptPanel({ draft, excerpts, highlights, manual, onChangeDraft, onDe
       ? '已从阅读器选区取得文字，保存后会恢复高亮。'
       : '已从阅读器选区取得文字，保存后会作为摘抄保留；当前格式不支持高亮回显。';
   return <View style={styles.excerptPanel}><Text style={[styles.sheetHint, { color: palette.muted }]}>{hint}</Text><TextInput maxLength={20_000} multiline onChangeText={onChangeDraft} placeholder="输入摘抄内容" placeholderTextColor={palette.muted} style={[styles.excerptInput, { backgroundColor: palette.background, color: palette.text }]} textAlignVertical="top" value={draft} /><Pressable disabled={!draft.trim()} onPress={onSave} style={({ pressed }) => [styles.primaryAction, { backgroundColor: palette.accent }, !draft.trim() && styles.disabled, pressed && styles.pressed]}><Text style={styles.primaryActionText}>保存书摘</Text></Pressable><ScrollView contentContainerStyle={styles.toolList} keyboardShouldPersistTaps="handled" style={styles.excerptScroll}>{excerpts.map((excerpt) => <View key={excerpt.id} style={[styles.excerpt, { borderTopColor: palette.line }]}><Text numberOfLines={5} style={[styles.quote, { color: palette.text }]}>{excerpt.text}</Text><View style={styles.excerptFooter}><Text style={[styles.excerptLocation, { color: palette.muted }]}>{formatExcerptLocation(excerpt)}</Text><View style={styles.excerptActions}><IconButton label="引用书摘写观后感" name={{ android: 'edit_note', ios: 'square.and.pencil', web: 'edit_note' }} onPress={() => onWrite(excerpt.id)} tint={palette.accent} /><IconButton label="删除书摘" name={{ android: 'delete_outline', ios: 'trash', web: 'delete_outline' }} onPress={() => onDelete(excerpt.id)} tint={colors.danger} /></View></View></View>)}{excerpts.length === 0 ? <Text style={[styles.emptyText, { color: palette.muted }]}>还没有书摘</Text> : null}</ScrollView></View>;
+}
+
+function DesktopReaderAction({ accessibilityLabel, active = false, disabled = false, icon, label, onPress, palette }: { accessibilityLabel?: string; active?: boolean; disabled?: boolean; icon?: ComponentProps<typeof SymbolView>['name']; label?: string; onPress(): void; palette: ReturnType<typeof readerPalette> }) {
+  const color = active ? palette.accent : palette.muted;
+  return <Pressable accessibilityLabel={accessibilityLabel ?? label} accessibilityRole="button" accessibilityState={{ selected: active, disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.desktopReaderAction, active && { backgroundColor: palette.accentSoft }, disabled && styles.disabled, pressed && styles.pressed]}>{icon ? <SymbolView name={icon} size={16} tintColor={color} type="hierarchical" /> : null}{label ? <Text numberOfLines={1} style={[styles.desktopReaderActionText, { color }]}>{label}</Text> : null}</Pressable>;
 }
 
 function ReaderTool({ accessibilityLabel, icon, label, onPress, tint, disabled = false }: { accessibilityLabel?: string; icon: ComponentProps<typeof SymbolView>['name']; label: string; onPress(): void; tint: string; disabled?: boolean }) {
@@ -831,7 +932,7 @@ const styles = createThemedStyles(() => ({
   desktopReaderRow: { flex: 1, minHeight: 0, flexDirection: 'row' },
   desktopReaderMain: { flex: 1, minWidth: 0, minHeight: 0 },
   desktopReaderSidebar: { width: 190, minHeight: 0, paddingTop: spacing.md, paddingHorizontal: spacing.md, borderRightWidth: StyleSheet.hairlineWidth },
-  desktopReaderNotes: { width: 230, borderRightWidth: 0, borderLeftWidth: StyleSheet.hairlineWidth },
+  desktopReaderNotes: { width: 300, borderRightWidth: 0, borderLeftWidth: StyleSheet.hairlineWidth },
   desktopReaderSideTitle: { marginBottom: spacing.sm, fontSize: 11, fontWeight: '800', letterSpacing: 0.6 },
   desktopReaderNoteAction: { minHeight: 38, marginTop: spacing.sm, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 10 },
   desktopReaderNoteActionText: { fontSize: typography.size.caption, fontWeight: '700' },
@@ -933,4 +1034,20 @@ const styles = createThemedStyles(() => ({
   segmented: { minHeight: 38, padding: 2, flexDirection: 'row', borderRadius: 10 },
   segment: { flex: 1, minWidth: 0, minHeight: 34, paddingHorizontal: spacing.xs, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
   segmentText: { fontSize: 11, fontWeight: '600' },
+  desktopReaderRoot: { flex: 1, minHeight: 0 },
+  desktopReaderTocSidebar: { width: 260 },
+  desktopReaderMeasure: { flex: 1, width: '100%', maxWidth: 780, alignSelf: 'center' },
+  desktopReaderMeasureWide: { maxWidth: 1280 },
+  desktopReaderTopbar: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 30, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth },
+  desktopReaderExit: { minHeight: 32, paddingHorizontal: spacing.xs, flexDirection: 'row', alignItems: 'center', gap: 2, borderRadius: 6 },
+  desktopReaderExitText: { fontSize: typography.size.caption, fontWeight: '600' },
+  desktopReaderTitleBlock: { flex: 1, minWidth: 0, alignItems: 'center', paddingVertical: spacing.xs },
+  desktopReaderTopbarTitle: { maxWidth: '100%', fontFamily: typography.display, fontSize: 15 },
+  desktopReaderTopbarMeta: { maxWidth: '100%', marginTop: 1, fontSize: typography.size.meta },
+  desktopReaderActions: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  desktopReaderAction: { minHeight: 30, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 6 },
+  desktopReaderActionText: { fontSize: typography.size.meta, fontWeight: '600' },
+  desktopReaderDragStrip: { position: 'absolute', top: 0, left: 0, right: 0, height: 30, zIndex: 25 },
+  desktopReaderNoteTitle: { fontFamily: typography.display, fontSize: 18, lineHeight: 25 },
+  desktopReaderNoteText: { marginTop: spacing.sm, fontSize: typography.size.caption, lineHeight: 19 },
 }));

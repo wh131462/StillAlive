@@ -16,6 +16,7 @@ import { ToolPageHeader, ToolPageHeaderAction } from '../../shared/components/to
 import { createThemedStyles, floatingShadow, nameTextStyle, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { personDisplayName } from './person-profile';
 import { StyledName } from './styled-name';
+import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
 
 const SELF_KEY = 'self';
 const NODE_WIDTH = 100;
@@ -64,6 +65,7 @@ interface TreeGraphLayout {
 
 export default function RelationshipTreeScreen() {
   const router = useRouter();
+  const desktop = isDesktopShell();
   const { width: windowWidth } = useWindowDimensions();
   const { bindPersonRelationshipNode, createPerson, createPersonRelationshipNode, deletePersonRelationship, deletePersonRelationshipNode, getPostsByPerson, media, people, personRelationshipNodes, personRelationships, preferences, savePersonRelationship } = useAppState();
   const [selectedMember, setSelectedMember] = useState<TreeMember | null>(null);
@@ -341,16 +343,17 @@ export default function RelationshipTreeScreen() {
         </View>
       </View>
 
-      <DraggableBottomSheet onClose={() => setSelectedMember(null)} open={Boolean(selectedMember)} sheetStyle={styles.memberSheet}>
+      <DraggableBottomSheet desktopSheetStyle={desktop ? styles.memberSheetDesktop : undefined} onClose={() => setSelectedMember(null)} open={Boolean(selectedMember)} sheetStyle={styles.memberSheet}>
         {selectedMember ? (
           <ScrollView bounces={false} nestedScrollEnabled showsVerticalScrollIndicator={false} style={styles.memberScroll}>
             <View style={styles.memberIdentity}>
-              <PersonAvatar media={media} placeholder={selectedMember.node.kind === 'placeholder'} person={selectedMember.person} profileAvatarUri={selectedMember.key === SELF_KEY ? profileAvatar?.localPath ?? null : null} size={58} />
+              <PersonAvatar media={media} placeholder={selectedMember.node.kind === 'placeholder'} person={selectedMember.person} profileAvatarUri={selectedMember.key === SELF_KEY ? profileAvatar?.localPath ?? null : null} size={desktop ? 44 : 58} />
               <View style={styles.memberIdentityCopy}>
-                {selectedMember.person ? <StyledName numberOfLines={1} style={styles.memberName} value={memberDisplayName(selectedMember, preferences)} variant={preferences.friendNameStyle} /> : <Text numberOfLines={1} style={styles.memberName}>{memberDisplayName(selectedMember, preferences)}</Text>}
+                {selectedMember.person ? <StyledName numberOfLines={1} style={[styles.memberName, desktop && styles.memberNameDesktop]} value={memberDisplayName(selectedMember, preferences)} variant={preferences.friendNameStyle} /> : <Text numberOfLines={1} style={[styles.memberName, desktop && styles.memberNameDesktop]}>{memberDisplayName(selectedMember, preferences)}</Text>}
                 <Text style={styles.memberRelation}>{selectedMember.relationLabel}</Text>
               </View>
               {selectedMember.person ? <View style={styles.memoryCount}><Text style={styles.memoryCountValue}>{selectedPostCount}</Text><Text style={styles.memoryCountLabel}>共同记录</Text></View> : null}
+              {desktop ? <Pressable accessibilityLabel="关闭成员信息" accessibilityRole="button" onPress={() => setSelectedMember(null)} style={({ pressed }) => [styles.memberClose, pressed && styles.pressed]}><SymbolView name={{ android: 'close', ios: 'xmark', web: 'close' }} size={18} tintColor={colors.inkFaint} type="hierarchical" /></Pressable> : null}
             </View>
             {selectedMember.directRelationships.length ? <View style={styles.directRelations}>
               <View style={styles.directRelationsHeader}><Text style={styles.directRelationsTitle}>直接关系</Text></View>
@@ -372,13 +375,13 @@ export default function RelationshipTreeScreen() {
                 </View>;
               })}
             </View> : null}
-            {selectedMember.key === SELF_KEY ? <Pressable accessibilityRole="button" onPress={() => openNewRelationship(selectedMember.node.id)} style={({ pressed }) => [styles.primaryAction, pressed && styles.pressed]}><Text style={styles.primaryActionText}>建立关系</Text><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={17} tintColor={colors.onLife} /></Pressable> : selectedMember.person ? (
+            {selectedMember.key === SELF_KEY ? <Pressable accessibilityRole="button" onPress={() => openNewRelationship(selectedMember.node.id)} style={({ pressed }) => [styles.primaryAction, desktop && styles.memberActionDesktop, pressed && styles.pressed]}><Text style={styles.primaryActionText}>建立关系</Text><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={17} tintColor={colors.onLife} /></Pressable> : selectedMember.person ? (
               <>
-                <Pressable accessibilityRole="button" onPress={() => { setSelectedMember(null); router.push({ pathname: '/person/[id]', params: { id: selectedMember.person!.id } }); }} style={({ pressed }) => [styles.primaryAction, pressed && styles.pressed]}><Text style={styles.primaryActionText}>进入人物页</Text><SymbolView name={{ android: 'arrow_forward', ios: 'arrow.right', web: 'arrow_forward' }} size={17} tintColor={colors.onLife} /></Pressable>
-                <Pressable accessibilityRole="button" onPress={() => openNewRelationship(selectedMember.node.id)} style={({ pressed }) => [styles.secondaryAction, styles.singleSecondaryAction, pressed && styles.pressed]}><Text style={styles.secondaryActionText}>建立关系</Text><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={15} tintColor={colors.life} /></Pressable>
-                <Pressable accessibilityRole="button" onPress={() => confirmUnbind(selectedMember)} style={({ pressed }) => [styles.tertiaryAction, pressed && styles.pressed]}><Text style={styles.secondaryActionText}>解除人物绑定</Text></Pressable>
+                <Pressable accessibilityRole="button" onPress={() => { setSelectedMember(null); router.push({ pathname: '/person/[id]', params: { id: selectedMember.person!.id } }); }} style={({ pressed }) => [styles.primaryAction, desktop && styles.memberActionDesktop, pressed && styles.pressed]}><Text style={styles.primaryActionText}>进入人物页</Text><SymbolView name={{ android: 'arrow_forward', ios: 'arrow.right', web: 'arrow_forward' }} size={17} tintColor={colors.onLife} /></Pressable>
+                <Pressable accessibilityRole="button" onPress={() => openNewRelationship(selectedMember.node.id)} style={({ pressed }) => [styles.secondaryAction, styles.singleSecondaryAction, desktop && styles.memberActionDesktop, pressed && styles.pressed]}><Text style={styles.secondaryActionText}>建立关系</Text><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={15} tintColor={colors.life} /></Pressable>
+                <Pressable accessibilityRole="button" onPress={() => confirmUnbind(selectedMember)} style={({ pressed }) => [styles.tertiaryAction, desktop && styles.memberActionDesktop, pressed && styles.pressed]}><Text style={styles.secondaryActionText}>解除人物绑定</Text></Pressable>
               </>
-            ) : <><Pressable accessibilityRole="button" onPress={() => openNewRelationship(selectedMember.node.id)} style={({ pressed }) => [styles.primaryAction, pressed && styles.pressed]}><Text style={styles.primaryActionText}>建立关系</Text><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={17} tintColor={colors.onLife} /></Pressable><Text style={styles.memberActionLabel}>补全这个节点</Text><View style={styles.memberSecondaryActions}><Pressable accessibilityRole="button" onPress={() => { setBindingNodeId(selectedMember.node.id); setSelectedMember(null); }} style={({ pressed }) => [styles.secondaryAction, pressed && styles.pressed]}><Text style={styles.secondaryActionText}>选择人物资料</Text></Pressable><Pressable accessibilityRole="button" onPress={() => createAndBindPerson(selectedMember.node)} style={({ pressed }) => [styles.secondaryAction, pressed && styles.pressed]}><Text style={styles.secondaryActionText}>新建人物资料</Text></Pressable></View></>}
+            ) : <><Pressable accessibilityRole="button" onPress={() => openNewRelationship(selectedMember.node.id)} style={({ pressed }) => [styles.primaryAction, desktop && styles.memberActionDesktop, pressed && styles.pressed]}><Text style={styles.primaryActionText}>建立关系</Text><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={17} tintColor={colors.onLife} /></Pressable><Text style={styles.memberActionLabel}>补全这个节点</Text><View style={styles.memberSecondaryActions}><Pressable accessibilityRole="button" onPress={() => { setBindingNodeId(selectedMember.node.id); setSelectedMember(null); }} style={({ pressed }) => [styles.secondaryAction, desktop && styles.memberActionDesktop, pressed && styles.pressed]}><Text style={styles.secondaryActionText}>选择人物资料</Text></Pressable><Pressable accessibilityRole="button" onPress={() => createAndBindPerson(selectedMember.node)} style={({ pressed }) => [styles.secondaryAction, desktop && styles.memberActionDesktop, pressed && styles.pressed]}><Text style={styles.secondaryActionText}>新建人物资料</Text></Pressable></View></>}
           </ScrollView>
         ) : null}
       </DraggableBottomSheet>
@@ -840,4 +843,8 @@ const styles = createThemedStyles(() => ({
   saveButton: { minHeight: 52, marginTop: spacing.lg, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.life },
   saveButtonText: { color: colors.onLife, fontSize: 12, fontWeight: '700' },
   removeRelationshipButton: { minHeight: 42, marginTop: spacing.sm, alignItems: 'center', justifyContent: 'center' },
+  memberSheetDesktop: { maxWidth: 460 },
+  memberClose: { width: 30, height: 30, marginLeft: spacing.sm, alignItems: 'center', justifyContent: 'center', borderRadius: 6 },
+  memberNameDesktop: { fontSize: 20 },
+  memberActionDesktop: { alignSelf: 'flex-end', flexGrow: 0, flexShrink: 0, flexBasis: 'auto', width: 'auto', minHeight: 36, marginTop: spacing.md, paddingHorizontal: spacing.lg, borderRadius: 8 },
 }));

@@ -20,7 +20,6 @@ import { LEDGER_CATEGORIES } from './domain/ledger-categories';
 import { DatePickerField } from '../people/date-time-picker';
 import type { DateParts } from '../people/date-time-picker';
 import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
-import { desktopContentStyle } from '../../shared/theme/desktop-layout';
 
 
 const AMOUNT_KEYPAD_ROWS = [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['0', '.']] as const;
@@ -36,6 +35,7 @@ export default function LedgerScreen() {
   const { createLedgerTransaction, deleteLedgerTransaction, ledgerTransactions, today, updateLedgerTransaction } = useAppState();
   const [activeMonth, setActiveMonth] = useState(today.slice(0, 7));
   const [filter, setFilter] = useState<Filter>('all');
+  const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<LedgerTransaction | null>(null);
   const [actionTransaction, setActionTransaction] = useState<LedgerTransaction | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -59,7 +59,14 @@ export default function LedgerScreen() {
   }, [editId, ledgerTransactions]);
 
   const monthTransactions = useMemo(() => ledgerTransactions.filter((item) => item.dayKey.startsWith(activeMonth)), [activeMonth, ledgerTransactions]);
-  const visibleTransactions = useMemo(() => monthTransactions.filter((item) => filter === 'all' || item.type === filter), [filter, monthTransactions]);
+  const visibleTransactions = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase();
+    return monthTransactions.filter((item) => {
+      if (filter !== 'all' && item.type !== filter) return false;
+      if (!query) return true;
+      return `${item.category} ${item.note ?? ''} ${item.dayKey} ${(item.amountCents / 100).toFixed(2)}`.toLocaleLowerCase().includes(query);
+    });
+  }, [filter, monthTransactions, search]);
   const summary = useMemo(() => ({
     expense: monthTransactions.filter((item) => item.type === 'expense').reduce((sum, item) => sum + item.amountCents, 0),
     income: monthTransactions.filter((item) => item.type === 'income').reduce((sum, item) => sum + item.amountCents, 0),
@@ -125,8 +132,62 @@ export default function LedgerScreen() {
   const moveMonth = (offset: number) => setActiveMonth(shiftMonth(activeMonth, offset));
 
   return <SafeAreaView edges={['top']} style={styles.safeArea}>
-    <ToolPageHeader onBack={() => router.back()} right={<ToolPageHeaderTextAction accessibilityLabel="查看账本汇总" label="汇总" onPress={() => router.push('/ledger-summary')} />} title="账本" />
-    <ScrollView contentContainerStyle={[styles.content, desktop && desktopContentStyle]} showsVerticalScrollIndicator={false}>
+    <ToolPageHeader
+      onBack={() => router.back()}
+      right={desktop ? (
+        <View style={styles.headerActions}>
+          {ai.enabled ? <ToolPageHeaderTextAction label="一句话记账" onPress={() => setAiEntryOpen(true)} /> : null}
+          <ToolPageHeaderTextAction accessibilityLabel="查看账本汇总" label="汇总" onPress={() => router.push('/ledger-summary')} />
+          <ToolPageHeaderTextAction emphasized label="记一笔" onPress={openCreate} />
+        </View>
+      ) : <ToolPageHeaderTextAction accessibilityLabel="查看账本汇总" label="汇总" onPress={() => router.push('/ledger-summary')} />}
+      title="账本"
+    />
+    {desktop ? (
+      <ScrollView contentContainerStyle={styles.desktopContent} showsVerticalScrollIndicator={false}>
+        <View style={styles.desktopStats}>
+          <LedgerStat label="本月支出" note={`${monthTransactions.filter((item) => item.type === 'expense').length} 笔`} value={summary.expense} />
+          <LedgerStat label="本月收入" note={`${monthTransactions.filter((item) => item.type === 'income').length} 笔`} tone="income" value={summary.income} />
+          <LedgerStat label="本月结余" tone="balance" value={summary.income - summary.expense} />
+        </View>
+        <View style={styles.desktopToolbar}>
+          <View style={styles.monthSwitcher}>
+            <Pressable accessibilityLabel="上个月" accessibilityRole="button" onPress={() => moveMonth(-1)} style={({ pressed }) => [styles.monthArrow, pressed && styles.pressed]}><SymbolView name={{ android: 'chevron_left', ios: 'chevron.left', web: 'chevron_left' }} pointerEvents="none" size={18} tintColor={colors.inkSoft} type="hierarchical" /></Pressable>
+            <Text style={styles.desktopMonthTitle}>{formatMonth(activeMonth)}</Text>
+            <Pressable accessibilityLabel="下个月" accessibilityRole="button" onPress={() => moveMonth(1)} style={({ pressed }) => [styles.monthArrow, pressed && styles.pressed]}><SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} pointerEvents="none" size={18} tintColor={colors.inkSoft} type="hierarchical" /></Pressable>
+            {activeMonth !== today.slice(0, 7) ? <Pressable accessibilityRole="button" onPress={() => setActiveMonth(today.slice(0, 7))} style={({ pressed }) => [styles.monthReset, pressed && styles.pressed]}><Text style={styles.monthResetText}>回到本月</Text></Pressable> : null}
+          </View>
+          <View style={styles.desktopToolbarSpacer} />
+          <View accessibilityRole="search" style={styles.desktopSearch}>
+            <SymbolView name={{ android: 'search', ios: 'magnifyingglass', web: 'search' }} size={15} tintColor={colors.inkFaint} type="hierarchical" />
+            <TextInput onChangeText={setSearch} placeholder="搜索分类、备注或金额" placeholderTextColor={colors.inkFaint} style={styles.desktopSearchInput} value={search} />
+            {search ? <Pressable accessibilityLabel="清除搜索" accessibilityRole="button" onPress={() => setSearch('')} style={styles.searchClear}><SymbolView name={{ android: 'cancel', ios: 'xmark.circle.fill', web: 'cancel' }} size={15} tintColor={colors.inkFaint} type="hierarchical" /></Pressable> : null}
+          </View>
+          <View style={styles.desktopFilters}>{(['all', 'expense', 'income'] as const).map((item) => <Pressable accessibilityRole="button" accessibilityState={{ selected: filter === item }} key={item} onPress={() => setFilter(item)} style={[styles.desktopFilter, filter === item && styles.desktopFilterActive]}><Text style={[styles.desktopFilterText, filter === item && styles.desktopFilterTextActive]}>{item === 'all' ? '全部' : item === 'expense' ? '支出' : '收入'}</Text></Pressable>)}</View>
+        </View>
+        <View style={styles.desktopGrid}>
+          <DesktopLedgerTable items={visibleTransactions} hasMonthTransactions={monthTransactions.length > 0} onMore={setActionTransaction} onPress={openEdit} />
+          <View style={styles.desktopAside}>
+            <View style={styles.desktopAsideHead}>
+              <Text style={styles.desktopAsideTitle}>支出构成</Text>
+              <Text style={styles.desktopAsideTotal}>{formatMoney(summary.expense)}</Text>
+            </View>
+            {categoryTotals.items.length ? categoryTotals.items.slice(0, 8).map(([name, value]) => {
+              const percent = summary.expense ? value / summary.expense : 0;
+              return <View key={name} style={styles.desktopCategory}>
+                <View style={styles.desktopCategoryTop}>
+                  <Text numberOfLines={1} style={styles.desktopCategoryName}>{name}</Text>
+                  <Text style={styles.desktopCategoryPercent}>{Math.round(percent * 100)}%</Text>
+                  <Text style={styles.desktopCategoryValue}>{formatMoney(value)}</Text>
+                </View>
+                <View style={styles.desktopCategoryTrack}><View style={[styles.desktopCategoryFill, { width: `${Math.max(5, percent * 100)}%` }]} /></View>
+              </View>;
+            }) : <Text style={styles.desktopAsideEmpty}>本月还没有支出。</Text>}
+          </View>
+        </View>
+      </ScrollView>
+    ) : (
+    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.summaryCard}>
         <View style={styles.summaryHeader}><Text style={styles.summaryTitle}>{formatMoney(summary.expense)}</Text><Text style={styles.summaryLabel}>本月支出</Text></View>
         <View style={styles.summaryStats}><SummaryStat label="收入" value={summary.income} /><View style={styles.summaryDivider} /><SummaryStat label="结余" value={summary.income - summary.expense} /></View>
@@ -143,13 +204,10 @@ export default function LedgerScreen() {
 
       {categoryTotals.items.length ? <View style={styles.categorySummary}><Text style={styles.categorySummaryTitle}>本月支出构成</Text>{categoryTotals.items.slice(0, 6).map(([name, value]) => <View key={name} style={styles.categorySummaryRow}><View style={styles.categorySummaryMeta}><Text style={styles.categorySummaryName}>{name}</Text><Text style={styles.categorySummaryValue}>{formatMoney(value)}</Text></View><View style={styles.categoryBar}><View style={[styles.categoryBarFill, { width: `${Math.max(8, (value / categoryTotals.max) * 100)}%` }]} /></View></View>)}</View> : null}
 
-      {desktop ? (
-        <DesktopLedgerTable items={visibleTransactions} hasMonthTransactions={monthTransactions.length > 0} onMore={setActionTransaction} onPress={openEdit} />
-      ) : (
-        groups.length ? groups.map(([dayKey, items]) => <View key={dayKey} style={styles.dayGroup}><Text style={styles.dayTitle}>{formatDay(dayKey)}</Text>{items.map((item) => <TransactionRow key={item.id} item={item} onMore={() => setActionTransaction(item)} onPress={() => openEdit(item)} />)}</View>) : <View style={styles.empty}><Text style={styles.emptyTitle}>{monthTransactions.length ? '没有符合条件的账单' : '还没有账单'}</Text>{monthTransactions.length ? <Text style={styles.emptyText}>换一个筛选条件试试。</Text> : null}</View>
-      )}
+      {groups.length ? groups.map(([dayKey, items]) => <View key={dayKey} style={styles.dayGroup}><Text style={styles.dayTitle}>{formatDay(dayKey)}</Text>{items.map((item) => <TransactionRow key={item.id} item={item} onMore={() => setActionTransaction(item)} onPress={() => openEdit(item)} />)}</View>) : <View style={styles.empty}><Text style={styles.emptyTitle}>{monthTransactions.length ? '没有符合条件的账单' : '还没有账单'}</Text>{monthTransactions.length ? <Text style={styles.emptyText}>换一个筛选条件试试。</Text> : null}</View>}
     </ScrollView>
-    <Pressable accessibilityLabel="记一笔" accessibilityRole="button" onPress={openCreate} style={({ pressed }) => [styles.floatingAdd, pressed && styles.pressed]}><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} pointerEvents="none" size={16} tintColor={colors.onLife} type="hierarchical" /><Text style={styles.floatingAddText}>记一笔</Text></Pressable>
+    )}
+    {desktop ? null : <Pressable accessibilityLabel="记一笔" accessibilityRole="button" onPress={openCreate} style={({ pressed }) => [styles.floatingAdd, pressed && styles.pressed]}><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} pointerEvents="none" size={16} tintColor={colors.onLife} type="hierarchical" /><Text style={styles.floatingAddText}>记一笔</Text></Pressable>}
     <DraggableBottomSheet accessibilityLabel="账单操作，向下拖动关闭" accessibilityRole="menu" onClose={() => setActionTransaction(null)} open={Boolean(actionTransaction)} sheetStyle={styles.actionSheet}>
       <View style={styles.actionHeader}><Text style={styles.actionLabel}>账本</Text><Text numberOfLines={1} style={styles.actionTitle}>{actionTransaction?.category ?? '账单操作'}</Text><Text style={styles.actionMeta}>{actionTransaction ? `${actionTransaction.type === 'expense' ? '支出' : '收入'} ${formatMoney(actionTransaction.amountCents)}` : ''}</Text></View>
       <LedgerActionOption icon={{ android: 'edit', ios: 'pencil', web: 'edit' }} label="编辑" onPress={editActionTransaction} />
@@ -176,34 +234,55 @@ export default function LedgerScreen() {
 
 function SummaryStat({ label, value }: { label: string; value: number }) { return <View style={styles.summaryStat}><Text style={styles.summaryStatValue}>{formatMoney(value)}</Text><Text style={styles.summaryStatLabel}>{label}</Text></View>; }
 
+function LedgerStat({ label, note, tone = 'default', value }: { label: string; note?: string; tone?: 'default' | 'income' | 'balance'; value: number }) {
+  return <View style={styles.desktopStat}>
+    <Text style={styles.desktopStatLabel}>{label}</Text>
+    <Text style={[styles.desktopStatValue, tone === 'income' && styles.desktopStatValueIncome, tone === 'balance' && styles.desktopStatValueBalance]}>{formatMoney(value)}</Text>
+    {note ? <Text style={styles.desktopStatNote}>{note}</Text> : null}
+  </View>;
+}
+
 function DesktopLedgerTable({ items, hasMonthTransactions, onMore, onPress }: { items: LedgerTransaction[]; hasMonthTransactions: boolean; onMore(item: LedgerTransaction): void; onPress(item: LedgerTransaction): void }) {
-  if (!items.length) {
-    return <View style={styles.empty}><Text style={styles.emptyTitle}>{hasMonthTransactions ? '没有符合条件的账单' : '还没有账单'}</Text>{hasMonthTransactions ? <Text style={styles.emptyText}>换一个筛选条件试试。</Text> : null}</View>;
-  }
   return (
     <View style={styles.ledgerTable}>
-      <View style={styles.ledgerTableHeader}>
-        <Text style={[styles.ledgerTableCell, styles.ledgerTableDate]}>日期</Text>
-        <Text style={[styles.ledgerTableCell, styles.ledgerTableType]}>类型</Text>
-        <Text style={[styles.ledgerTableCell, styles.ledgerTableCategory]}>分类</Text>
-        <Text style={[styles.ledgerTableCell, styles.ledgerTableNote]}>备注</Text>
-        <Text style={[styles.ledgerTableCell, styles.ledgerTableAmount]}>金额</Text>
-        <View style={styles.ledgerTableMore} />
+      <View style={styles.ledgerTableTitleRow}>
+        <Text style={styles.ledgerTableTitle}>本月账单</Text>
+        <Text style={styles.ledgerTableCount}>{items.length} 笔</Text>
       </View>
-      {items.map((item) => (
-        <View key={item.id} style={styles.ledgerTableRow}>
-          <Pressable accessibilityLabel={`${item.type === 'expense' ? '支出' : '收入'} ${formatMoney(item.amountCents)}，${item.category}`} accessibilityRole="button" onPress={() => onPress(item)} style={({ pressed }) => [styles.ledgerTableMain, pressed && styles.pressed]}>
-            <Text style={[styles.ledgerTableCell, styles.ledgerTableDate]}>{item.dayKey.slice(5).replace('-', '/')}</Text>
-            <Text style={[styles.ledgerTableCell, styles.ledgerTableType, item.type === 'income' && styles.ledgerTableIncome]}>{item.type === 'expense' ? '支出' : '收入'}</Text>
-            <Text style={[styles.ledgerTableCell, styles.ledgerTableCategory]}>{item.category}</Text>
-            <Text style={[styles.ledgerTableCell, styles.ledgerTableNote]}>{item.note || '—'}</Text>
-            <Text style={[styles.ledgerTableCell, styles.ledgerTableAmount, item.type === 'income' && styles.ledgerTableIncome]}>{item.type === 'expense' ? '-' : '+'}{formatMoney(item.amountCents)}</Text>
-          </Pressable>
-          <Pressable accessibilityLabel={`更多账单操作：${item.category}`} accessibilityRole="button" onPress={() => onMore(item)} style={({ pressed }) => [styles.ledgerTableMore, pressed && styles.pressed]}>
-            <SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} size={20} tintColor={colors.inkFaint} type="hierarchical" />
-          </Pressable>
+      {!items.length ? (
+        <View style={styles.ledgerTableEmpty}>
+          <Text style={styles.emptyTitle}>{hasMonthTransactions ? '没有符合条件的账单' : '还没有账单'}</Text>
+          <Text style={styles.emptyText}>{hasMonthTransactions ? '换一个筛选条件试试。' : '点击右上角「记一笔」开始记录。'}</Text>
         </View>
-      ))}
+      ) : <>
+        <View style={styles.ledgerTableHeader}>
+          <Text style={[styles.ledgerTableCell, styles.ledgerTableDate]}>日期</Text>
+          <Text style={[styles.ledgerTableCell, styles.ledgerTableType]}>类型</Text>
+          <Text style={[styles.ledgerTableCell, styles.ledgerTableCategory]}>分类</Text>
+          <Text style={[styles.ledgerTableCell, styles.ledgerTableNote]}>备注</Text>
+          <Text style={[styles.ledgerTableCell, styles.ledgerTableAmount]}>金额</Text>
+          <View style={styles.ledgerTableMore} />
+        </View>
+        {items.map((item) => <DesktopLedgerRow item={item} key={item.id} onMore={() => onMore(item)} onPress={() => onPress(item)} />)}
+      </>}
+    </View>
+  );
+}
+
+function DesktopLedgerRow({ item, onMore, onPress }: { item: LedgerTransaction; onMore(): void; onPress(): void }) {
+  const [hovered, setHovered] = useState(false);
+  return (
+    <View style={[styles.ledgerTableRow, hovered && styles.ledgerTableRowHover]}>
+      <Pressable accessibilityLabel={`${item.type === 'expense' ? '支出' : '收入'} ${formatMoney(item.amountCents)}，${item.category}`} accessibilityRole="button" onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)} onPress={onPress} style={({ pressed }) => [styles.ledgerTableMain, pressed && styles.pressed]}>
+        <Text style={[styles.ledgerTableCell, styles.ledgerTableDate]}>{item.dayKey.slice(5).replace('-', '/')}</Text>
+        <Text style={[styles.ledgerTableCell, styles.ledgerTableType, item.type === 'income' && styles.ledgerTableIncome]}>{item.type === 'expense' ? '支出' : '收入'}</Text>
+        <Text style={[styles.ledgerTableCell, styles.ledgerTableCategory]}>{item.category}</Text>
+        <Text numberOfLines={1} style={[styles.ledgerTableCell, styles.ledgerTableNote]}>{item.note || '—'}</Text>
+        <Text style={[styles.ledgerTableCell, styles.ledgerTableAmount, item.type === 'income' && styles.ledgerTableIncome]}>{item.type === 'expense' ? '-' : '+'}{formatMoney(item.amountCents)}</Text>
+      </Pressable>
+      <Pressable accessibilityLabel={`更多账单操作：${item.category}`} accessibilityRole="button" onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)} onPress={onMore} style={({ pressed }) => [styles.ledgerTableMore, pressed && styles.pressed]}>
+        <SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} size={20} tintColor={colors.inkFaint} type="hierarchical" />
+      </Pressable>
     </View>
   );
 }
@@ -245,6 +324,38 @@ function TransactionSheet({ draft, editing, open, onClose, onCreate, onUpdate, t
     const transaction: LedgerTransaction = { id: editing?.id ?? `ledger_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`, type, amountCents: cents, category, dayKey: dayKey as DayKey, note: note.trim() || null, createdAt: editing?.createdAt ?? now, updatedAt: now };
     try { if (editing) await onUpdate(transaction); else await onCreate(transaction); onClose(); } catch (cause) { feedback.alert('保存失败', cause instanceof Error ? cause.message : '请稍后重试。'); }
   };
+  if (desktop) return <DraggableBottomSheet accessibilityLabel="编辑账单，向下拖动关闭" keyboardAvoiding onClose={onClose} open={open} sheetStyle={styles.desktopSheet}>
+    <View style={sheetLayoutStyles.desktopSheetContent}>
+      <Text style={sheetLayoutStyles.desktopSheetTitle}>{editing ? '编辑账单' : '记一笔'}</Text>
+      <View style={sheetLayoutStyles.desktopTopRow}>
+        <View style={sheetLayoutStyles.typeRow}>{(['expense', 'income'] as const).map((item) => <Pressable accessibilityRole="button" accessibilityState={{ selected: type === item }} key={item} onPress={() => { if (item === type) return; setType(item); setCategory(LEDGER_CATEGORIES[item][0]); }} style={[sheetLayoutStyles.typeButton, type === item && sheetLayoutStyles.typeButtonActive]}><Text style={[sheetLayoutStyles.typeButtonText, type === item && sheetLayoutStyles.typeButtonTextActive]}>{item === 'expense' ? '支出' : '收入'}</Text></Pressable>)}</View>
+        <DatePickerField fieldStyle={[sheetLayoutStyles.compactDateField, sheetLayoutStyles.desktopDateField]} formatValue={(value) => `${value.month} 月 ${value.day} 日`} label="日期" maximumDate={new Date(2100, 11, 31)} onChange={setDayParts} value={dayParts} />
+      </View>
+      <Text style={sheetLayoutStyles.desktopFieldLabel}>金额</Text>
+      <View style={sheetLayoutStyles.desktopAmountField}>
+        <Text style={sheetLayoutStyles.desktopCurrency}>¥</Text>
+        <TextInput
+          accessibilityLabel="账单金额"
+          autoFocus
+          keyboardType="decimal-pad"
+          maxLength={16}
+          onChangeText={setAmount}
+          onSubmitEditing={() => void save()}
+          placeholder="0.00"
+          placeholderTextColor={colors.inkFaint}
+          style={sheetLayoutStyles.desktopAmountFieldInput}
+          value={amount}
+        />
+      </View>
+      <Text style={sheetLayoutStyles.desktopFieldLabel}>分类</Text>
+      <View accessibilityLabel={`选择${type === 'expense' ? '支出' : '收入'}分类`} style={sheetLayoutStyles.desktopCategoryGrid}>{LEDGER_CATEGORIES[type].map((item) => <Pressable accessibilityRole="button" accessibilityState={{ selected: category === item }} key={item} onPress={() => setCategory(item)} style={[sheetLayoutStyles.desktopCategoryButton, category === item && sheetLayoutStyles.desktopCategoryButtonActive]}><Text style={[sheetLayoutStyles.desktopCategoryButtonText, category === item && sheetLayoutStyles.desktopCategoryButtonTextActive]}>{item}</Text></Pressable>)}</View>
+      <TextInput accessibilityLabel="备注" maxLength={200} onChangeText={setNote} onSubmitEditing={() => Keyboard.dismiss()} placeholder="添加备注（可选）" placeholderTextColor={colors.inkFaint} returnKeyType="done" style={sheetLayoutStyles.desktopNoteInput} value={note} />
+      <View style={sheetLayoutStyles.desktopFormActions}>
+        <Pressable accessibilityRole="button" onPress={onClose} style={({ pressed }) => [sheetLayoutStyles.desktopCancelButton, pressed && styles.pressed]}><Text style={sheetLayoutStyles.desktopCancelText}>取消</Text></Pressable>
+        <Pressable accessibilityLabel={editing ? '确认修改账单' : '确认保存账单'} accessibilityRole="button" onPress={() => void save()} style={({ pressed }) => [sheetLayoutStyles.desktopSaveButton, pressed && styles.pressed]}><Text style={sheetLayoutStyles.desktopSaveText}>{editing ? '保存修改' : '保存账单'}</Text></Pressable>
+      </View>
+    </View>
+  </DraggableBottomSheet>;
   return <DraggableBottomSheet accessibilityLabel="编辑账单，向下拖动关闭" keyboardAvoiding onClose={onClose} open={open} sheetStyle={styles.sheet}>
     <View style={sheetLayoutStyles.sheetContent}>
       <View style={sheetLayoutStyles.sheetHeader}><Text style={sheetLayoutStyles.sheetTitle}>{editing ? '编辑账单' : '记一笔'}</Text></View>
@@ -257,31 +368,10 @@ function TransactionSheet({ draft, editing, open, onClose, onCreate, onUpdate, t
       <View accessibilityLabel={`选择${type === 'expense' ? '支出' : '收入'}分类`} style={sheetLayoutStyles.categoryGrid}>{LEDGER_CATEGORIES[type].map((item) => <Pressable accessibilityRole="button" accessibilityState={{ selected: category === item }} key={item} onPress={() => setCategory(item)} style={sheetLayoutStyles.categoryButton}><View style={[sheetLayoutStyles.categoryIcon, category === item && sheetLayoutStyles.categoryIconActive]}><Text style={[sheetLayoutStyles.categoryIconText, category === item && sheetLayoutStyles.categoryIconTextActive]}>{item.slice(0, 1)}</Text></View><Text style={[sheetLayoutStyles.categoryButtonText, category === item && sheetLayoutStyles.categoryButtonTextActive]}>{item}</Text></Pressable>)}</View>
       <TextInput accessibilityLabel="备注" maxLength={200} onChangeText={setNote} onSubmitEditing={() => Keyboard.dismiss()} placeholder="添加备注（可选）" placeholderTextColor={colors.inkFaint} returnKeyType="done" style={sheetLayoutStyles.noteInput} value={note} />
       <View style={sheetLayoutStyles.spacer} />
-      {desktop ? (
-        <View style={sheetLayoutStyles.desktopAmountEditor}>
-          <TextInput
-            accessibilityLabel="账单金额"
-            autoFocus
-            editable={!open ? false : true}
-            keyboardType="decimal-pad"
-            maxLength={16}
-            onChangeText={setAmount}
-            onSubmitEditing={() => void save()}
-            placeholder="0.00"
-            placeholderTextColor={colors.inkFaint}
-            style={sheetLayoutStyles.desktopAmountInput}
-            value={amount}
-          />
-          <Pressable accessibilityLabel={editing ? '确认修改账单' : '确认保存账单'} accessibilityRole="button" onPress={() => void save()} style={({ pressed }) => [sheetLayoutStyles.desktopConfirmKey, pressed && styles.pressed]}>
-            <Text style={sheetLayoutStyles.confirmKeyText}>确认</Text>
-          </Pressable>
-        </View>
-      ) : (
       <View accessibilityLabel="金额键盘" style={sheetLayoutStyles.keypadAndConfirm}>
         <View style={sheetLayoutStyles.keypad}>{AMOUNT_KEYPAD_ROWS.map((row, rowIndex) => <View key={`amount_row_${rowIndex}`} style={sheetLayoutStyles.keypadRow}>{row.map((key) => <Pressable accessibilityLabel={key === '.' ? '小数点' : `数字 ${key}`} accessibilityRole="button" key={key} onPress={() => setAmount((current) => key === '.' ? appendAmountDecimal(current) : appendAmountDigit(current, key))} style={({ pressed }) => [sheetLayoutStyles.keypadKey, key === '0' && sheetLayoutStyles.keypadZeroKey, pressed && styles.pressed]}><Text style={sheetLayoutStyles.keypadKeyText}>{key}</Text></Pressable>)}</View>)}</View>
         <View style={sheetLayoutStyles.keypadActions}><Pressable accessibilityHint="长按连续删除" accessibilityLabel="删除最后一位" accessibilityRole="button" delayLongPress={360} onLongPress={() => { deleteLongPressedRef.current = true; setAmount(deleteAmountDigit); deleteRepeatRef.current = setInterval(() => setAmount(deleteAmountDigit), 80); }} onPress={() => { if (!deleteLongPressedRef.current) setAmount(deleteAmountDigit); deleteLongPressedRef.current = false; }} onPressIn={() => { deleteLongPressedRef.current = false; }} onPressOut={() => { if (deleteRepeatRef.current) clearInterval(deleteRepeatRef.current); deleteRepeatRef.current = null; }} style={({ pressed }) => [sheetLayoutStyles.deleteKey, pressed && styles.pressed]}><Text style={sheetLayoutStyles.deleteKeyText}>⌫</Text></Pressable><Pressable accessibilityLabel={editing ? '确认修改账单' : '确认保存账单'} accessibilityRole="button" onPress={() => void save()} style={({ pressed }) => [sheetLayoutStyles.confirmKey, pressed && styles.pressed]}><Text style={sheetLayoutStyles.confirmKeyText}>确认</Text></Pressable></View>
       </View>
-      )}
     </View>
   </DraggableBottomSheet>;
 }
@@ -327,9 +417,6 @@ const sheetLayoutStyles = createThemedStyles(() => ({
   noteInput: { minHeight: 40, paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line, color: colors.ink, fontSize: 12, textAlignVertical: 'center' },
   spacer: { minHeight: spacing.xs, flex: 1 },
   keypadAndConfirm: { height: KEYPAD_HEIGHT, marginTop: spacing.xs, flexDirection: 'row', gap: spacing.xs, overflow: 'hidden', borderRadius: 12, backgroundColor: colors.paper },
-  desktopAmountEditor: { marginTop: spacing.sm, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, gap: spacing.sm },
-  desktopAmountInput: { minHeight: 46, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 10, color: colors.ink, backgroundColor: colors.paper, fontSize: 18, ...TABULAR_NUMS },
-  desktopConfirmKey: { minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: colors.life },
   keypad: { flex: 3, gap: spacing.xs },
   keypadRow: { flex: 1, flexDirection: 'row', gap: spacing.xs },
   keypadKey: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: colors.sheet },
@@ -340,20 +427,40 @@ const sheetLayoutStyles = createThemedStyles(() => ({
   deleteKeyText: { color: colors.life, fontSize: 21 },
   confirmKey: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: colors.life },
   confirmKeyText: { color: colors.onLife, fontSize: 13, fontWeight: '800', lineHeight: 21, textAlign: 'center' },
+  desktopSheetContent: { padding: spacing.xl },
+  desktopSheetTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 22 },
+  desktopTopRow: { marginTop: spacing.md, flexDirection: 'row', gap: spacing.sm },
+  desktopDateField: { flex: 0.8, minHeight: 42, marginTop: 0, paddingHorizontal: spacing.sm },
+  desktopFieldLabel: { marginTop: spacing.md, color: colors.inkFaint, fontSize: typography.size.meta, fontWeight: '600' },
+  desktopAmountField: { marginTop: spacing.xs, height: 64, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.paper },
+  desktopCurrency: { color: colors.inkSoft, fontFamily: typography.display, fontSize: 24 },
+  desktopAmountFieldInput: { flex: 1, minWidth: 0, height: 60, padding: 0, color: colors.ink, fontFamily: typography.display, fontSize: 34, ...TABULAR_NUMS },
+  desktopCategoryGrid: { marginTop: spacing.xs, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  desktopCategoryButton: { minHeight: 34, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 8, backgroundColor: colors.sheet },
+  desktopCategoryButtonActive: { borderColor: colors.life, backgroundColor: colors.lifeLight },
+  desktopCategoryButtonText: { color: colors.inkSoft, fontSize: typography.size.caption },
+  desktopCategoryButtonTextActive: { color: colors.lifeDeep, fontWeight: '700' },
+  desktopNoteInput: { minHeight: 40, marginTop: spacing.md, paddingHorizontal: spacing.sm, borderWidth: 1, borderColor: colors.line, borderRadius: 8, color: colors.ink, backgroundColor: colors.paper, fontSize: typography.size.caption },
+  desktopFormActions: { marginTop: spacing.lg, flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm },
+  desktopCancelButton: { minWidth: 72, minHeight: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: colors.sheetSubtle },
+  desktopCancelText: { color: colors.inkSoft, fontSize: typography.size.caption, fontWeight: '700' },
+  desktopSaveButton: { minWidth: 116, minHeight: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: colors.life },
+  desktopSaveText: { color: colors.onLife, fontSize: typography.size.caption, fontWeight: '800' },
 }));
 
 const styles = createThemedStyles(() => ({
   safeArea: { flex: 1, backgroundColor: colors.paper }, content: { padding: spacing.lg, paddingBottom: 120 },
-  ledgerTable: { marginTop: spacing.lg, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet, overflow: 'hidden' },
+  desktopSheet: { padding: 0, backgroundColor: colors.paper },
+  ledgerTable: { flex: 1, minWidth: 0, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet, overflow: 'hidden' },
   ledgerTableHeader: { minHeight: 38, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.sheetSubtle, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   ledgerTableRow: { minHeight: 50, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
   ledgerTableMain: { flex: 1, minWidth: 0, minHeight: 50, flexDirection: 'row', alignItems: 'center' },
   ledgerTableCell: { fontSize: typography.size.meta, color: colors.inkSoft },
-  ledgerTableDate: { width: 62, ...TABULAR_NUMS },
-  ledgerTableType: { width: 46 },
-  ledgerTableCategory: { width: 74 },
+  ledgerTableDate: { width: 72, ...TABULAR_NUMS },
+  ledgerTableType: { width: 56 },
+  ledgerTableCategory: { width: 86 },
   ledgerTableNote: { flex: 1, minWidth: 0, paddingRight: spacing.sm },
-  ledgerTableAmount: { width: 100, textAlign: 'right', fontFamily: typography.mono, ...TABULAR_NUMS },
+  ledgerTableAmount: { width: 110, textAlign: 'right', fontFamily: typography.mono, ...TABULAR_NUMS },
   ledgerTableIncome: { color: colors.life },
   ledgerTableMore: { width: 38, height: 50, alignItems: 'center', justifyContent: 'center' }, headerAdd: { minHeight: 38, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: colors.lifeLight }, headerAddText: { color: colors.life, fontSize: 11, fontWeight: '800' }, summaryCard: { overflow: 'hidden', borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 14, backgroundColor: colors.life }, summaryHeader: { padding: spacing.lg }, summaryTitle: { marginTop: spacing.sm, color: colors.onLife, fontFamily: typography.display, fontSize: 38, ...TABULAR_NUMS }, summaryLabel: { marginTop: 2, color: colors.onLife, fontSize: 11, opacity: 0.85 }, summaryStats: { minHeight: 68, paddingHorizontal: spacing.lg, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.lifeDeep }, summaryStat: { flex: 1 }, summaryStatValue: { color: colors.onLife, fontFamily: typography.mono, fontSize: 16, ...TABULAR_NUMS }, summaryStatLabel: { marginTop: 3, color: colors.onLife, fontSize: 11, opacity: 0.8 }, summaryDivider: { width: StyleSheet.hairlineWidth, height: 32, marginHorizontal: spacing.md, backgroundColor: colors.onLife, opacity: 0.3 }, monthRow: { marginTop: spacing.xl, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, monthTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 22, ...TABULAR_NUMS }, monthButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 20, backgroundColor: colors.sheet }, filters: { marginTop: spacing.md, padding: 3, flexDirection: 'row', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet }, filter: { flex: 1, minHeight: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 9 }, filterActive: { backgroundColor: colors.lifeLight }, filterText: { color: colors.inkFaint, fontSize: 12 }, filterTextActive: { color: colors.life, fontWeight: '700' }, categorySummary: { marginTop: spacing.lg, padding: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet }, categorySummaryTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 17 }, categorySummaryRow: { marginTop: spacing.md }, categorySummaryMeta: { flexDirection: 'row', justifyContent: 'space-between' }, categorySummaryName: { color: colors.inkSoft, fontSize: 11 }, categorySummaryValue: { color: colors.ink, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS }, categoryBar: { height: 6, marginTop: 5, overflow: 'hidden', borderRadius: 3, backgroundColor: colors.lifeLight }, categoryBarFill: { height: '100%', borderRadius: 3, backgroundColor: colors.life }, dayGroup: { marginTop: spacing.xl }, dayTitle: { marginBottom: spacing.sm, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, letterSpacing: 0.6, ...TABULAR_NUMS }, transactionRow: { minHeight: 68, marginBottom: spacing.sm, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet }, transactionMain: { flex: 1, minWidth: 0, minHeight: 68, flexDirection: 'row', alignItems: 'center' }, categoryDot: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 19, backgroundColor: colors.lifeLight }, categoryDotIncome: { backgroundColor: colors.sunLight }, categoryDotText: { color: colors.life, fontFamily: typography.display, fontSize: 16 }, transactionCopy: { minWidth: 0, flex: 1, marginLeft: spacing.md }, transactionCategory: { color: colors.ink, fontFamily: typography.display, fontSize: 16 }, transactionNote: { marginTop: 3, color: colors.inkFaint, fontSize: 11 }, transactionAmount: { color: colors.danger, fontFamily: typography.mono, fontSize: 14, fontWeight: '600', ...TABULAR_NUMS }, transactionAmountIncome: { color: colors.life }, moreButton: { width: 42, height: 54, alignItems: 'center', justifyContent: 'center' }, actionSheet: { padding: spacing.lg, paddingBottom: spacing.xxl, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, backgroundColor: colors.sheet }, actionHeader: { minHeight: 72, paddingBottom: spacing.md, justifyContent: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line }, actionLabel: { color: colors.life, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1 }, actionTitle: { marginTop: 3, color: colors.ink, fontFamily: typography.display, fontSize: 18 }, actionMeta: { marginTop: 3, color: colors.inkFaint, fontSize: 11, ...TABULAR_NUMS }, actionOption: { minHeight: 54, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft }, actionOptionText: { color: colors.ink, fontSize: 13 }, actionOptionDanger: { color: colors.danger }, actionCancel: { minHeight: 48, marginTop: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.sheetSubtle }, actionCancelText: { color: colors.inkSoft, fontSize: 12, fontWeight: '600' }, empty: { marginTop: spacing.xxl, padding: spacing.xl, alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet }, emptyTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 20 }, emptyText: { marginTop: spacing.sm, color: colors.inkFaint, fontSize: 12, lineHeight: 18, textAlign: 'center' }, emptyAction: { minHeight: 44, marginTop: spacing.lg, paddingHorizontal: spacing.lg, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.life }, emptyActionText: { color: colors.onLife, fontSize: 12, fontWeight: '700' }, floatingAdd: { position: 'absolute', right: spacing.lg, bottom: spacing.lg, minHeight: 48, paddingHorizontal: spacing.lg, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: colors.life, ...floatingShadow(), shadowColor: colors.life, shadowOpacity: 0.22 }, floatingAddText: { color: colors.onLife, fontSize: 13, fontWeight: '700' }, sheet: { width: '100%', height: '92%', maxHeight: 590, paddingHorizontal: spacing.lg, paddingBottom: spacing.xl, backgroundColor: colors.paper }, pressed: { opacity: 0.68, transform: [{ scale: 0.985 }] },
   aiDisabled: { opacity: 0.5 },
@@ -374,4 +481,46 @@ const styles = createThemedStyles(() => ({
   aiCancelText: { color: colors.inkSoft, fontSize: typography.size.caption, fontWeight: '700' },
   aiConfirm: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.life },
   aiConfirmText: { color: colors.onLife, fontSize: typography.size.caption, fontWeight: '800' },
+  headerActions: { flexDirection: 'row', alignItems: 'center' },
+  desktopContent: { paddingHorizontal: 24, paddingTop: spacing.lg, paddingBottom: spacing.xxl },
+  desktopStats: { flexDirection: 'row', gap: spacing.md },
+  desktopStat: { flex: 1, minWidth: 0, padding: spacing.lg, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
+  desktopStatLabel: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: typography.size.meta, letterSpacing: 0.8 },
+  desktopStatValue: { marginTop: 6, color: colors.ink, fontFamily: typography.display, fontSize: 30, ...TABULAR_NUMS },
+  desktopStatValueIncome: { color: colors.life },
+  desktopStatValueBalance: { color: colors.lifeDeep },
+  desktopStatNote: { marginTop: 2, color: colors.inkFaint, fontSize: typography.size.meta, ...TABULAR_NUMS },
+  desktopToolbar: { marginTop: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  monthSwitcher: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  monthArrow: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 8, backgroundColor: colors.sheet },
+  desktopMonthTitle: { minWidth: 118, textAlign: 'center', color: colors.ink, fontFamily: typography.display, fontSize: 19, ...TABULAR_NUMS },
+  monthReset: { marginLeft: spacing.sm, minHeight: 28, paddingHorizontal: spacing.sm, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: colors.lifeLight },
+  monthResetText: { color: colors.life, fontSize: typography.size.meta, fontWeight: '700' },
+  desktopToolbarSpacer: { flex: 1 },
+  desktopSearch: { width: 240, height: 32, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, borderWidth: 1, borderColor: colors.line, borderRadius: 8, backgroundColor: colors.sheet },
+  desktopSearchInput: { flex: 1, minWidth: 0, height: 30, padding: 0, color: colors.ink, fontSize: typography.size.caption },
+  searchClear: { padding: 2 },
+  desktopFilters: { padding: 2, flexDirection: 'row', gap: 2, borderWidth: 1, borderColor: colors.line, borderRadius: 8, backgroundColor: colors.sheet },
+  desktopFilter: { minWidth: 48, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 6 },
+  desktopFilterActive: { backgroundColor: colors.lifeLight },
+  desktopFilterText: { color: colors.inkFaint, fontSize: typography.size.meta },
+  desktopFilterTextActive: { color: colors.life, fontWeight: '800' },
+  desktopGrid: { marginTop: spacing.lg, flexDirection: 'row', alignItems: 'flex-start', gap: spacing.lg },
+  desktopAside: { width: 270, padding: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
+  desktopAsideHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+  desktopAsideTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 16 },
+  desktopAsideTotal: { color: colors.inkSoft, fontFamily: typography.mono, fontSize: typography.size.meta, ...TABULAR_NUMS },
+  desktopCategory: { marginTop: spacing.md },
+  desktopCategoryTop: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs },
+  desktopCategoryName: { flex: 1, minWidth: 0, color: colors.inkSoft, fontSize: typography.size.caption },
+  desktopCategoryPercent: { width: 32, textAlign: 'right', color: colors.inkFaint, fontFamily: typography.mono, fontSize: typography.size.meta, ...TABULAR_NUMS },
+  desktopCategoryValue: { width: 70, textAlign: 'right', color: colors.ink, fontFamily: typography.mono, fontSize: typography.size.meta, ...TABULAR_NUMS },
+  desktopCategoryTrack: { height: 4, marginTop: 6, overflow: 'hidden', borderRadius: 2, backgroundColor: colors.paper },
+  desktopCategoryFill: { height: '100%', borderRadius: 2, backgroundColor: colors.life },
+  desktopAsideEmpty: { marginTop: spacing.md, color: colors.inkFaint, fontSize: typography.size.caption },
+  ledgerTableTitleRow: { minHeight: 42, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  ledgerTableTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 15 },
+  ledgerTableCount: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: typography.size.meta, ...TABULAR_NUMS },
+  ledgerTableEmpty: { minHeight: 180, alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
+  ledgerTableRowHover: { backgroundColor: colors.sheetSubtle },
 }));

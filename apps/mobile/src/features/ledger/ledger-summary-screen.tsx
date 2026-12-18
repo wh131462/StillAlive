@@ -9,6 +9,8 @@ import { useAppState } from '../../application/state/app-state';
 import { ToolPageHeader } from '../../shared/components/tool-page-header';
 import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { toDayKey } from '../../shared/core/day-key';
+import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
+import { desktopContentStyle } from '../../shared/theme/desktop-layout';
 import { DatePickerField } from '../people/date-time-picker';
 import type { DateParts } from '../people/date-time-picker';
 
@@ -27,6 +29,7 @@ const PIE_COLORS = [colors.life, colors.sun, colors.danger, colors.inkSoft, colo
 
 export default function LedgerSummaryScreen() {
   const router = useRouter();
+  const desktop = isDesktopShell();
   const { ledgerTransactions, today } = useAppState();
   const [preset, setPreset] = useState<RangePreset>('month');
   const [summaryType, setSummaryType] = useState<LedgerTransaction['type']>('expense');
@@ -44,7 +47,7 @@ export default function LedgerSummaryScreen() {
 
   return <SafeAreaView edges={['top']} style={styles.safeArea}>
     <ToolPageHeader onBack={() => router.back()} title="账本汇总" />
-    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <ScrollView contentContainerStyle={[styles.content, desktop && desktopContentStyle]} showsVerticalScrollIndicator={false}>
       <Text style={styles.rangeLabel}>{formatRange(range)}</Text>
 
       <View style={styles.rangeTabs}>{RANGE_OPTIONS.map((option) => <Pressable accessibilityRole="button" accessibilityState={{ selected: preset === option.key }} key={option.key} onPress={() => setPreset(option.key)} style={[styles.rangeTab, preset === option.key && styles.rangeTabActive]}><Text style={[styles.rangeTabText, preset === option.key && styles.rangeTabTextActive]}>{option.label}</Text></Pressable>)}</View>

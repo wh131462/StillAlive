@@ -25,7 +25,7 @@ import type { PreparedAiAction } from '../../features/ai/domain/app-actions';
 import { personDisplayName } from '../people/person-profile';
 import type { LedgerTransaction } from '@still-alive/types';
 import MarkdownView from '../journal/markdown-view.dom';
-import { ToolPageHeader, ToolPageHeaderAction } from '../../shared/components/tool-page-header';
+import { ToolPageHeader, ToolPageHeaderAction, ToolPageHeaderTextAction } from '../../shared/components/tool-page-header';
 import { AppKeyboardAvoidingView } from '../../shared/components/app-keyboard-avoiding-view';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
 import { feedback } from '../../shared/feedback';
@@ -201,6 +201,7 @@ export default function AiChatScreen() {
   const [showScrollToBottom, setShowScrollToBottom] = useState(false);
   const [failure, setFailure] = useState<FailureState | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyCollapsed, setHistoryCollapsed] = useState(false);
   const [effortOpen, setEffortOpen] = useState(false);
   const [effortOverride, setEffortOverride] = useState<AiReasoningEffort | null>(null);
   const [pendingMemoryBatch, setPendingMemoryBatch] = useState<number | null>(null);
@@ -616,7 +617,7 @@ export default function AiChatScreen() {
   const lastMessage = chat.messages[chat.messages.length - 1];
   const showEmpty = !chat.messages.length && !thinking && !failure;
   const emptyTopOffset = Math.min(104, Math.max(36, Math.round(windowHeight * 0.12)));
-  const recentConversations = chat.conversations.slice(0, 2);
+  const recentConversations = desktop ? [] : chat.conversations.slice(0, 2);
   const citationSnippet = useMemo(() => {
     if (!citationPreview?.source) return null;
     if (citationPreview.source.snippet?.trim()) return citationPreview.source.snippet.slice(0, 260);
@@ -638,21 +639,25 @@ export default function AiChatScreen() {
   return <SafeAreaView style={styles.safeArea}>
     <ToolPageHeader
       onBack={() => router.back()}
-      right={<View style={styles.headerActions}>
+      right={desktop ? <View style={styles.headerActions}>
+        <ToolPageHeaderAction accessibilityLabel={historyCollapsed ? '显示历史对话' : '收起历史对话'} active={!historyCollapsed} onPress={() => setHistoryCollapsed((current) => !current)}>
+          <SymbolView name={{ android: 'view_sidebar', ios: 'sidebar.left', web: 'view_sidebar' }} size={20} tintColor={colors.inkSoft} type="hierarchical" />
+        </ToolPageHeaderAction>
+        <ToolPageHeaderTextAction label="新对话" onPress={startNewConversation} />
+      </View> : <View style={styles.headerActions}>
         <ToolPageHeaderAction accessibilityLabel="历史对话" onPress={() => setHistoryOpen(true)}><SymbolView name={{ android: 'history', ios: 'clock', web: 'history' }} size={20} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction>
         <ToolPageHeaderAction accessibilityLabel="新对话" onPress={startNewConversation}><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={20} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction>
       </View>}
       title={chat.activeConversation?.title ?? 'AI 问答'}
     />
     <View style={[styles.flex, desktop && styles.desktopChatBody]}>
-      {desktop ? (
+      {desktop && !historyCollapsed ? (
         <DesktopAiHistorySidebar
           activeConversationId={chat.activeConversation?.id ?? null}
           conversations={chat.conversations}
           groups={groups}
           onActions={showConversationActions}
           onClear={clearHistory}
-          onNew={startNewConversation}
           onSelect={(conversationId) => {
             autoFollowRef.current = true;
             setShowScrollToBottom(false);
@@ -893,7 +898,7 @@ export default function AiChatScreen() {
       ) : null}
     </DraggableBottomSheet>
 
-    <DraggableBottomSheet accessibilityLabel="历史对话" onClose={() => setHistoryOpen(false)} open={historyOpen} sheetStyle={styles.sheet}>
+    {desktop ? null : <DraggableBottomSheet accessibilityLabel="历史对话" onClose={() => setHistoryOpen(false)} open={historyOpen} sheetStyle={styles.sheet}>
       <Text style={styles.sheetTitle}>历史对话</Text>
       <ScrollView nestedScrollEnabled style={styles.sheetList} showsVerticalScrollIndicator={false}>
         {groups.map(([label, items]) => <View key={label}>
@@ -916,7 +921,7 @@ export default function AiChatScreen() {
         <Text style={styles.sheetNote}>对话只保存在本机，不会随备份导出。对话变长后较早的内容会自动压缩成摘要，用量里记为「对话压缩」。</Text>
         {chat.conversations.length ? <Pressable accessibilityRole="button" onPress={clearHistory} style={({ pressed }) => [styles.sheetDangerRow, pressed && styles.pressed]}><Text style={styles.sheetDanger}>清空历史对话</Text></Pressable> : null}
       </View>
-    </DraggableBottomSheet>
+    </DraggableBottomSheet>}
   </SafeAreaView>;
 }
 
@@ -926,7 +931,6 @@ function DesktopAiHistorySidebar({
   groups,
   onActions,
   onClear,
-  onNew,
   onSelect
 }: {
   activeConversationId: string | null;
@@ -934,16 +938,12 @@ function DesktopAiHistorySidebar({
   groups: Array<[string, AiConversation[]]>;
   onActions(conversationId: string, title: string): void;
   onClear(): void;
-  onNew(): void;
   onSelect(conversationId: string): void;
 }) {
   return (
     <View testID="desktop-ai-history" style={styles.desktopHistorySidebar}>
       <View style={styles.desktopHistoryHeader}>
         <Text style={styles.desktopHistoryTitle}>历史对话</Text>
-        <Pressable accessibilityLabel="侧栏新对话" accessibilityRole="button" onPress={onNew} style={({ pressed }) => [styles.desktopHistoryNew, pressed && styles.pressed]}>
-          <SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={18} tintColor={colors.life} type="hierarchical" />
-        </Pressable>
       </View>
       <ScrollView style={styles.desktopHistoryScroll} showsVerticalScrollIndicator={false}>
         {groups.map(([label, items]) => (
@@ -1298,7 +1298,6 @@ const styles = createThemedStyles(() => ({
   desktopHistorySidebar: { width: 260, minHeight: 0, paddingHorizontal: spacing.md, paddingTop: spacing.md, borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: colors.lineSoft, backgroundColor: colors.paper },
   desktopHistoryHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.sm },
   desktopHistoryTitle: { color: colors.ink, fontFamily: typography.display, fontSize: typography.size.bodyLarge },
-  desktopHistoryNew: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 15 },
   desktopHistoryScroll: { flex: 1 },
   desktopHistorySection: { marginTop: spacing.md, marginBottom: spacing.xs, color: colors.inkFaint, fontSize: typography.size.meta, fontWeight: '700' },
   desktopHistoryRow: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },

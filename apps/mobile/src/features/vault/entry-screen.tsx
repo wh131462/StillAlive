@@ -39,7 +39,7 @@ export default function PasswordVaultEntryScreen() {
   }, []);
 
   if (vault.phase !== 'unlocked') return null;
-  if (entryId && !entry) return <SafeAreaView style={styles.safeArea}><ToolPageHeader backAccessibilityLabel="返回密码本" onBack={() => router.back()} title="编辑密码记录" /><View style={styles.missing}><Text style={styles.missingTitle}>这条记录不存在</Text><Pressable onPress={() => router.replace('/vault')} style={styles.inlineButton}><Text style={styles.inlineButtonText}>返回密码本</Text></Pressable></View></SafeAreaView>;
+  if (entryId && !entry) return <SafeAreaView style={styles.safeArea}><ToolPageHeader backAccessibilityLabel="返回密码本" onBack={() => router.back()} showBackOnDesktop title="编辑密码记录" /><View style={styles.missing}><Text style={styles.missingTitle}>这条记录不存在</Text><Pressable onPress={() => router.replace('/vault')} style={styles.inlineButton}><Text style={styles.inlineButtonText}>返回密码本</Text></Pressable></View></SafeAreaView>;
 
   const save = async () => {
     try {
@@ -73,7 +73,7 @@ export default function PasswordVaultEntryScreen() {
   };
 
   return <SafeAreaView style={styles.safeArea}>
-    <ToolPageHeader backAccessibilityLabel="返回密码本" onBack={() => router.back()} right={<ToolPageHeaderTextAction accessibilityLabel="保存密码记录" disabled={busy} label={busy ? '保存中' : '保存'} onPress={() => void save()} />} title={entry ? '编辑密码记录' : '新建密码记录'} />
+    <ToolPageHeader backAccessibilityLabel="返回密码本" onBack={() => router.back()} right={<ToolPageHeaderTextAction accessibilityLabel="保存密码记录" disabled={busy} label={busy ? '保存中' : '保存'} onPress={() => void save()} />} showBackOnDesktop title={entry ? '编辑密码记录' : '新建密码记录'} />
     <AppKeyboardAvoidingView mode="system" style={styles.flex}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={styles.archiveHeader}><View style={styles.archiveNumber}><Text style={styles.archiveNumberText}>{entry ? 'EDIT' : 'NEW'}</Text></View><View style={styles.archiveCopy}><Text style={styles.archiveEyebrow}>PASSWORD ENTRY</Text><Text style={styles.archiveTitle}>密码记录</Text></View></View>
