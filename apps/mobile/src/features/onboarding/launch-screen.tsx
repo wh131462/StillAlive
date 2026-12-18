@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Image, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Image, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 const BRAND_GREEN = '#1E5C45';
 const BRAND_PAPER = '#FAF9F5';
@@ -54,27 +54,27 @@ export function LaunchScreen({ onFinish, ready }: LaunchScreenProps) {
           duration: 780,
           easing: Easing.out(Easing.cubic),
           toValue: 1,
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== 'web',
         }),
         Animated.parallel([
           Animated.timing(markOpacity, {
             duration: 430,
             easing: Easing.out(Easing.quad),
             toValue: 1,
-            useNativeDriver: true,
+            useNativeDriver: Platform.OS !== 'web',
           }),
           Animated.spring(markScale, {
             damping: 15,
             mass: 0.75,
             stiffness: 105,
             toValue: 1,
-            useNativeDriver: true,
+            useNativeDriver: Platform.OS !== 'web',
           }),
           Animated.timing(markRotation, {
             duration: 900,
             easing: Easing.out(Easing.cubic),
             toValue: 0,
-            useNativeDriver: true,
+            useNativeDriver: Platform.OS !== 'web',
           }),
         ]),
         Animated.sequence([
@@ -84,13 +84,13 @@ export function LaunchScreen({ onFinish, ready }: LaunchScreenProps) {
               duration: 440,
               easing: Easing.out(Easing.quad),
               toValue: 1,
-              useNativeDriver: true,
+              useNativeDriver: Platform.OS !== 'web',
             }),
             Animated.timing(copyLift, {
               duration: 520,
               easing: Easing.out(Easing.cubic),
               toValue: 0,
-              useNativeDriver: true,
+              useNativeDriver: Platform.OS !== 'web',
             }),
           ]),
         ]),
@@ -98,7 +98,7 @@ export function LaunchScreen({ onFinish, ready }: LaunchScreenProps) {
           duration: 1120,
           easing: Easing.inOut(Easing.cubic),
           toValue: 1,
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== 'web',
         }),
       ]);
 
@@ -109,13 +109,13 @@ export function LaunchScreen({ onFinish, ready }: LaunchScreenProps) {
             duration: 1150,
             easing: Easing.inOut(Easing.ease),
             toValue: 1.035,
-            useNativeDriver: true,
+            useNativeDriver: Platform.OS !== 'web',
           }),
           Animated.timing(markScale, {
             duration: 1150,
             easing: Easing.inOut(Easing.ease),
             toValue: 1,
-            useNativeDriver: true,
+            useNativeDriver: Platform.OS !== 'web',
           }),
         ]));
         pulseAnimation.current.start();
@@ -138,7 +138,7 @@ export function LaunchScreen({ onFinish, ready }: LaunchScreenProps) {
         duration: reduceMotion ? 120 : EXIT_DURATION_MS,
         easing: Easing.in(Easing.cubic),
         toValue: 0,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== 'web',
       }).start(({ finished }) => {
         if (finished) onFinish();
       });
@@ -153,10 +153,9 @@ export function LaunchScreen({ onFinish, ready }: LaunchScreenProps) {
       accessibilityRole="summary"
       accessible
       importantForAccessibility="yes"
-      pointerEvents="auto"
-      style={[styles.screen, { opacity: screenOpacity }]}
+     style={[[styles.screen, { opacity: screenOpacity }], { pointerEvents: 'auto' }]}
     >
-      <View pointerEvents="none" style={styles.backdrop}>
+      <View style={[styles.backdrop, { pointerEvents: 'none' }]}>
         <View style={styles.edgeLine} />
         <View style={[styles.edgeTick, styles.edgeTickTop]} />
         <View style={[styles.edgeTick, styles.edgeTickMiddle]} />
@@ -173,7 +172,7 @@ export function LaunchScreen({ onFinish, ready }: LaunchScreenProps) {
           <Animated.View style={[styles.markStage, { opacity: orbitOpacity }]}>
             <View style={[styles.orbit, styles.outerOrbit, { height: outerOrbitSize, width: outerOrbitSize }]} />
             <View
-              style={[
+             style={[
                 styles.orbit,
                 styles.innerOrbit,
                 { height: innerOrbitSize, left: innerOrbitInset, top: innerOrbitInset, width: innerOrbitSize },
@@ -183,7 +182,7 @@ export function LaunchScreen({ onFinish, ready }: LaunchScreenProps) {
           </Animated.View>
 
           <Animated.View
-            style={{
+           style={{
               opacity: markOpacity,
               transform: [
                 { rotate: markRotation.interpolate({ inputRange: [-18, 0], outputRange: ['-18deg', '0deg'] }) },
@@ -195,7 +194,7 @@ export function LaunchScreen({ onFinish, ready }: LaunchScreenProps) {
               accessibilityIgnoresInvertColors
               resizeMode="contain"
               source={require('../../../assets/splash-icon.png')}
-              style={{ height: markSize, width: markSize }}
+             style={{ height: markSize, width: markSize }}
             />
           </Animated.View>
         </View>
@@ -208,7 +207,7 @@ export function LaunchScreen({ onFinish, ready }: LaunchScreenProps) {
         </Animated.View>
       </View>
 
-      <View pointerEvents="none" style={styles.loadingArea}>
+      <View style={[styles.loadingArea, { pointerEvents: 'none' }]}>
         <View style={styles.loadingTrack}>
           <Animated.View style={[styles.loadingProgress, { transform: [{ scaleX: progress }] }]} />
         </View>
