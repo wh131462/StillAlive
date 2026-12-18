@@ -2,6 +2,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 import type { BookFormat, Media } from '@still-alive/types';
+import { isDesktopShell, requireDesktopBridge } from '../platform/desktop/desktop-bridge';
 import { writePersistentError, writePersistentLog } from '../platform/persistent-log';
 import { unlockMusicFile } from './music-unlocker';
 
@@ -17,6 +18,7 @@ const BOOK_EXTENSIONS = new Map<string, BookFormat>([
   ['.htm', 'html'],
   ['.fb2', 'fb2'],
 ]);
+const BOOK_FILE_FILTERS = [{ name: '书籍', extensions: [...new Set([...BOOK_EXTENSIONS.keys()].map((extension) => extension.slice(1)))] }];
 const MAX_AUDIO_BYTES = 512 * 1024 * 1024;
 let assetPickerInProgress = false;
 
@@ -115,6 +117,19 @@ export async function probeAudioFile(file: File): Promise<LocalAudioFormat | nul
 export function isSupportedBookName(name: string): boolean { return BOOK_EXTENSIONS.has(extensionOf(name)); }
 export function bookFormatFromName(name: string): BookFormat | null {
   return BOOK_EXTENSIONS.get(extensionOf(name)) ?? null;
+}
+
+function bookMimeTypeForName(name: string): string {
+  switch (extensionOf(name)) {
+    case '.pdf': return 'application/pdf';
+    case '.epub': return 'application/epub+zip';
+    case '.mobi': return 'application/x-mobipocket-ebook';
+    case '.txt': return 'text/plain';
+    case '.html':
+    case '.htm': return 'text/html';
+    case '.fb2': return 'application/xml';
+    default: return 'application/octet-stream';
+  }
 }
 
 async function copyLocalAssets(kind: ImportedAssetKind, sources: LocalAssetSource[]): Promise<Media[]> {
@@ -304,6 +319,29 @@ export async function pickLocalBooksFromDirectory(): Promise<Media[]> {
   if (assetPickerInProgress) return [];
   assetPickerInProgress = true;
   try {
+    if (isDesktopShell()) {
+      const result = await requireDesktopBridge().dialog.pickDirectory({
+        title: '选择书籍所在文件夹',
+        filters: BOOK_FILE_FILTERS
+      });
+      if (result.canceled) {
+        writePersistentLog('INFO', 'asset.directory.pick.cancelled', { kind: 'book' });
+        return [];
+      }
+      const sources = result.files.map((file) => ({ file: new File(file.uri), name: file.name, mimeType: bookMimeTypeForName(file.name) }));
+      if (!sources.length) throw new Error('所选目录中没有可导入的书籍');
+      try {
+        return await copyLocalAssets('book', sources);
+      } finally {
+        for (const source of sources) {
+          try {
+            if (source.file.uri.startsWith(Paths.cache.uri) && source.file.exists) source.file.delete();
+          } catch {
+            // 系统可在应用退出后回收无法立即删除的 picker 缓存。
+          }
+        }
+      }
+    }
     const directory = await Directory.pickDirectoryAsync();
     const files = listBookFiles(directory);
     if (!files.length) throw new Error('所选目录中没有可导入的书籍');
