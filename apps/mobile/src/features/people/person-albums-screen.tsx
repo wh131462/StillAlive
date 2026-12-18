@@ -25,6 +25,15 @@ export default function PersonAlbumsScreen() {
   const [managing, setManaging] = useState(false);
   const [name, setName] = useState('');
   const [desktopAlbumId, setDesktopAlbumId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!desktopAlbumId) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('[aria-modal="true"]')) return;
+      setDesktopAlbumId(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [desktopAlbumId]);
   const desktop = isDesktopShell();
   const { width: windowWidth } = useWindowDimensions();
   const [gridWidth, setGridWidth] = useState(0);
@@ -64,7 +73,7 @@ export default function PersonAlbumsScreen() {
 
   if (personId && !person) return <SafeAreaView style={styles.safeArea}><ToolPageHeader onBack={() => router.back()} title="人物相册" /><Text style={styles.missing}>人物不存在或已删除。</Text></SafeAreaView>;
   return <SafeAreaView style={styles.safeArea}>
-    <ToolPageHeader
+    {desktopAlbum ? null : <ToolPageHeader
       onBack={() => router.back()}
       right={desktopAlbum ? undefined : desktop ? (
         <View style={styles.headerActions}>
@@ -73,8 +82,8 @@ export default function PersonAlbumsScreen() {
         </View>
       ) : <><ToolPageHeaderAction accessibilityLabel={managing ? '完成整理' : '整理相册'} active={managing} onPress={() => setManaging((value) => !value)}><SymbolView name={{ android: managing ? 'done' : 'swap_vert', ios: managing ? 'checkmark' : 'arrow.up.arrow.down', web: managing ? 'done' : 'swap_vert' }} size={20} tintColor={colors.life} type="hierarchical" /></ToolPageHeaderAction><ToolPageHeaderAction accessibilityLabel="新建相册" onPress={() => setCreating(true)}><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={20} tintColor={colors.life} type="hierarchical" /></ToolPageHeaderAction></>}
       showBackOnDesktop={Boolean(personId)}
-      title={person ? `${displayName}的相册` : '我的相册'}
-    />
+      title={person ? `${displayName}的相册` : '相册'}
+    />}
     {desktopAlbum ? (
       <AlbumDetail albumId={desktopAlbum.id} embedded onClose={() => setDesktopAlbumId(null)} />
     ) : (
@@ -83,7 +92,7 @@ export default function PersonAlbumsScreen() {
         const relations = albumMedia.filter((item) => item.albumId === album.id).sort((a, b) => a.sortOrder - b.sortOrder);
         const coverId = album.coverMediaId ?? relations[0]?.mediaId;
         const cover = media.find((item) => item.id === coverId);
-        return <Pressable accessibilityLabel={`${album.name}，${relations.length} 个媒体`} accessibilityRole="button" key={album.id} onPress={() => openAlbum(album.id)} style={({ pressed }) => [styles.album, desktop && { width: albumWidth }, pressed && styles.pressed]}>
+        return <Pressable accessibilityLabel={`${album.name}，${relations.length} 个媒体`} accessibilityRole={managing ? undefined : 'button'} disabled={managing} key={album.id} onPress={() => openAlbum(album.id)} style={({ pressed }) => [styles.album, desktop && { width: albumWidth }, pressed && styles.pressed]}>
           <View><AlbumCover uri={cover?.localPath} />{managing ? <View style={styles.sortOverlay}><Pressable accessibilityLabel="上移相册" accessibilityRole="button" disabled={index === 0} onPress={(event) => { event.stopPropagation(); void move(index, -1); }} style={[styles.sortButton, index === 0 && styles.disabled]}><SymbolView name={{ android: 'arrow_back', ios: 'arrow.left', web: 'arrow_back' }} size={17} tintColor={colors.life} type="hierarchical" /></Pressable><View style={styles.sortDivider} /><Pressable accessibilityLabel="下移相册" accessibilityRole="button" disabled={index === ownerAlbums.length - 1} onPress={(event) => { event.stopPropagation(); void move(index, 1); }} style={[styles.sortButton, index === ownerAlbums.length - 1 && styles.disabled]}><SymbolView name={{ android: 'arrow_forward', ios: 'arrow.right', web: 'arrow_forward' }} size={17} tintColor={colors.life} type="hierarchical" /></Pressable></View> : null}</View>
           <View style={styles.albumCopy}><Text numberOfLines={1} style={styles.albumName}>{album.name}</Text><Text style={styles.albumMeta}>{relations.length} 个媒体</Text></View>
         </Pressable>;

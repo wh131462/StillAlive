@@ -24,7 +24,7 @@ export function GenderPickerField({ onChange, value }: { onChange(value: Gender 
               accessibilityRole="button"
               accessibilityState={{ selected }}
               onPress={() => onChange(selected ? null : option.value)}
-              style={[styles.segment, selected && styles.segmentActive]}
+             style={[styles.segment, selected && styles.segmentActive]}
             >
               <SymbolView fallback={<Text style={[styles.symbolFallback, selected && styles.segmentTextActive]}>{option.glyph}</Text>} name={option.icon} size={15} tintColor={selected ? colors.life : colors.inkFaint} type="hierarchical" />
               <Text style={[styles.segmentText, selected && styles.segmentTextActive]}>{option.label}</Text>

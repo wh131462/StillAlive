@@ -36,7 +36,7 @@ export function DesktopPeoplePane({ activePersonId }: { activePersonId?: string 
         onChangeText={setQuery}
         placeholder="筛选人物"
         placeholderTextColor={colors.inkFaint}
-        style={styles.search}
+       style={styles.search}
         value={query}
       />
       <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -50,10 +50,11 @@ export function DesktopPeoplePane({ activePersonId }: { activePersonId?: string 
               accessibilityLabel={`人物列表：${displayName}`}
               accessibilityRole="link"
               accessibilityState={{ selected: active }}
+              {...(active ? { 'aria-current': 'page' as const } : {})}
               key={person.id}
               onPress={() => router.push(`/person/${person.id}` as RelativePathString)}
               testID={`desktop-person-row:${person.id}`}
-              style={({ pressed }) => [styles.row, active && styles.rowActive, pressed && styles.rowPressed]}
+             style={({ pressed }) => [styles.row, active && styles.rowActive, pressed && styles.rowPressed]}
             >
               <InitialAvatar imageLabel={`${displayName}的头像`} label={displayName} seed={person.id} size={30} uri={avatar?.localPath} />
               <View style={styles.rowCopy}>
@@ -68,7 +69,7 @@ export function DesktopPeoplePane({ activePersonId }: { activePersonId?: string 
         accessibilityLabel="打开关系树"
         accessibilityRole="link"
         onPress={() => router.push('/relationship-tree' as RelativePathString)}
-        style={({ pressed }) => [styles.treeLink, pressed && styles.rowPressed]}
+       style={({ pressed }) => [styles.treeLink, pressed && styles.rowPressed]}
       >
         <Text style={styles.treeLinkTitle}>我的关系树</Text>
         <Text style={styles.treeLinkMeta}>{personRelationships.length} 条关系 →</Text>

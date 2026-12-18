@@ -12,6 +12,8 @@ import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { MBTI_TYPES } from './person-profile';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
 import { ToolPageHeader } from '../../shared/components/tool-page-header';
+import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
+import { desktopContentStyle } from '../../shared/theme/desktop-layout';
 
 const BUILT_IN_OPTIONS: Record<Exclude<BuiltInTagSystem, 'custom'>, readonly string[]> = {
   mbti: MBTI_TYPES,
@@ -65,7 +67,7 @@ export default function TagManagementScreen() {
   return <SafeAreaView style={styles.safeArea}>
     <ToolPageHeader onBack={() => router.back()} title="标签管理" />
     <AppKeyboardAvoidingView style={styles.flex}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.content, isDesktopShell() && desktopContentStyle]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       <View style={styles.typeGuide}><View style={styles.typeItem}><View style={styles.typeIcon}><SymbolView name={{ android: 'label', ios: 'tag', web: 'label' }} size={18} tintColor={colors.life} type="hierarchical" /></View><View><Text style={styles.typeTitle}>单条标签</Text><Text style={styles.typeHint}>可同时选择多个</Text></View></View><View style={styles.typeDivider} /><View style={styles.typeItem}><View style={styles.typeIcon}><SymbolView name={{ android: 'folder_open', ios: 'folder', web: 'folder_open' }} size={18} tintColor={colors.life} type="hierarchical" /></View><View><Text style={styles.typeTitle}>标签组</Text><Text style={styles.typeHint}>同组只能选择一个</Text></View></View></View>
 
       <Text style={styles.eyebrow}>SINGLE TAGS</Text><Text style={styles.sectionTitle}>单条标签</Text>
@@ -77,7 +79,7 @@ export default function TagManagementScreen() {
       <View style={styles.list}>{orderedSystems.map((setting, index) => {
         const system = setting.system as Exclude<BuiltInTagSystem, 'custom'>;
         const options = BUILT_IN_OPTIONS[system];
-        return <View key={system} style={[styles.builtInRow, index > 0 && styles.rowBorder]}><View style={styles.groupCopy}><View style={styles.groupTitleRow}><Text style={styles.rowTitle}>{systemLabel(system)}</Text><View style={styles.fixedBadge}><Text style={styles.fixedBadgeText}>固定选项</Text></View></View><Text style={styles.rowHint}>{options.length} 个选项 / {options.slice(0, 4).join('、')}{options.length > 4 ? '…' : ''}</Text></View><View style={styles.orderActions}><Pressable accessibilityLabel="上移" disabled={index === 0} onPress={() => moveSystem(index, -1)} style={[styles.iconButton, index === 0 && styles.disabled]}><SymbolView name={{ android: 'arrow_upward', ios: 'arrow.up', web: 'arrow_upward' }} size={16} tintColor={colors.life} type="hierarchical" /></Pressable><Pressable accessibilityLabel="下移" disabled={index === orderedSystems.length - 1} onPress={() => moveSystem(index, 1)} style={[styles.iconButton, index === orderedSystems.length - 1 && styles.disabled]}><SymbolView name={{ android: 'arrow_downward', ios: 'arrow.down', web: 'arrow_downward' }} size={16} tintColor={colors.life} type="hierarchical" /></Pressable></View><Pressable accessibilityRole="switch" accessibilityState={{ checked: setting.enabled }} onPress={() => toggleSystem(system)} style={[styles.switchTrack, setting.enabled && styles.switchTrackOn]}><View style={[styles.switchThumb, setting.enabled && styles.switchThumbOn]} /></Pressable></View>;
+        return <View key={system} style={[styles.builtInRow, index > 0 && styles.rowBorder]}><View style={styles.groupCopy}><View style={styles.groupTitleRow}><Text style={styles.rowTitle}>{systemLabel(system)}</Text><View style={styles.fixedBadge}><Text style={styles.fixedBadgeText}>固定选项</Text></View></View><Text style={styles.rowHint}>{options.length} 个选项 / {options.slice(0, 4).join('、')}{options.length > 4 ? '…' : ''}</Text></View><View style={styles.orderActions}><Pressable accessibilityLabel="上移" disabled={index === 0} onPress={() => moveSystem(index, -1)} style={[styles.iconButton, index === 0 && styles.disabled]}><SymbolView name={{ android: 'arrow_upward', ios: 'arrow.up', web: 'arrow_upward' }} size={16} tintColor={colors.life} type="hierarchical" /></Pressable><Pressable accessibilityLabel="下移" disabled={index === orderedSystems.length - 1} onPress={() => moveSystem(index, 1)} style={[styles.iconButton, index === orderedSystems.length - 1 && styles.disabled]}><SymbolView name={{ android: 'arrow_downward', ios: 'arrow.down', web: 'arrow_downward' }} size={16} tintColor={colors.life} type="hierarchical" /></Pressable></View><Pressable accessibilityLabel={`${systemLabel(system)}标签组`} accessibilityRole="switch" accessibilityState={{ checked: setting.enabled }} hitSlop={8} onPress={() => toggleSystem(system)} style={[styles.switchTrack, setting.enabled && styles.switchTrackOn]}><View style={[styles.switchThumb, setting.enabled && styles.switchThumbOn]} /></Pressable></View>;
       })}</View>
 
       <Text style={styles.subheading}>自定义标签组</Text>

@@ -68,7 +68,7 @@ function CalendarDatePickerField({ calendar = 'solar', isLeapMonth = false, labe
     <DraggableBottomSheet onClose={() => setOpen(false)} open={open} sheetStyle={styles.sheet}>
           <View style={styles.header}><Pressable onPress={() => setOpen(false)} style={styles.headerAction}><Text style={styles.cancel}>取消</Text></Pressable><Text style={styles.title}>{label}</Text><Pressable onPress={() => { onChange(draft, calendar === 'lunar' && draftIsLeapMonth); setOpen(false); }} style={styles.headerAction}><Text style={styles.confirm}>完成</Text></Pressable></View>
           <View style={styles.picker}>
-            <View pointerEvents="none" style={styles.selection} />
+            <View style={[styles.selection, { pointerEvents: 'none' }]} />
             <WheelColumn accessibilityLabel="年份" items={years} selected={draft.year} suffix="年" onSelect={updateYear} />
             <WheelColumn accessibilityLabel="月份" formatItem={calendar === 'lunar' ? formatLunarMonth : undefined} items={months} selected={selectedMonth} suffix={calendar === 'solar' ? '月' : undefined} onSelect={updateMonth} />
             <WheelColumn accessibilityLabel="日期" formatItem={calendar === 'lunar' ? formatLunarDay : undefined} items={days} selected={draft.day} suffix={calendar === 'solar' ? '日' : undefined} onSelect={(day) => setDraft((current) => ({ ...current, day }))} />
@@ -93,7 +93,7 @@ export function TimePickerField({ label, hour, minute, onChange }: { label: stri
     <DraggableBottomSheet onClose={() => setOpen(false)} open={open} sheetStyle={styles.sheet}>
         <View style={styles.header}><Pressable onPress={() => setOpen(false)} style={styles.headerAction}><Text style={styles.cancel}>取消</Text></Pressable><Text style={styles.title}>{label}</Text><Pressable onPress={() => { onChange(draftHour, draftMinute); setOpen(false); }} style={styles.headerAction}><Text style={styles.confirm}>完成</Text></Pressable></View>
         <View style={[styles.picker, styles.timePicker]}>
-          <View pointerEvents="none" style={styles.selection} />
+          <View style={[styles.selection, { pointerEvents: 'none' }]} />
           <WheelColumn accessibilityLabel="小时" items={range(0, 23)} padValue selected={draftHour} suffix="时" onSelect={setDraftHour} />
           <WheelColumn accessibilityLabel="分钟" items={range(0, 59)} padValue selected={draftMinute} suffix="分" onSelect={setDraftMinute} />
         </View>
@@ -113,7 +113,7 @@ function WheelColumn({ accessibilityLabel, formatItem, items, selected, suffix, 
   return <FlatList
     ref={listRef}
     accessibilityLabel={accessibilityLabel}
-    style={styles.wheel}
+   style={styles.wheel}
     contentContainerStyle={styles.wheelContent}
     data={items}
     decelerationRate="fast"

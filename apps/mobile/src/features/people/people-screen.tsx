@@ -74,8 +74,8 @@ export default function PeopleScreen() {
         <TabPageHeader
           action={(
             <View style={styles.headerActions}>
-              <Pressable accessibilityLabel="导入对方填写的资料" accessibilityRole="button" onPress={() => router.push('/profile-collection/import')} style={({ pressed }) => [styles.addButton, pressed && styles.addButtonPressed]}><SymbolView name={{ android: 'move_to_inbox', ios: 'tray.and.arrow.down.fill', web: 'move_to_inbox' }} pointerEvents="none" size={20} tintColor={colors.life} type="hierarchical" /></Pressable>
-              <Pressable accessibilityLabel="添加人物" accessibilityRole="button" onPress={() => setCreating(true)} style={({ pressed }) => [styles.addButton, pressed && styles.addButtonPressed]}><SymbolView name={{ android: 'person_add', ios: 'person.badge.plus', web: 'person_add' }} pointerEvents="none" size={20} tintColor={colors.life} type="hierarchical" /></Pressable>
+              <Pressable accessibilityLabel="导入对方填写的资料" accessibilityRole="button" onPress={() => router.push('/profile-collection/import')} style={({ pressed }) => [styles.addButton, pressed && styles.addButtonPressed]}><SymbolView name={{ android: 'move_to_inbox', ios: 'tray.and.arrow.down.fill', web: 'move_to_inbox' }} style={{ pointerEvents: 'none' }} size={20} tintColor={colors.life} type="hierarchical" /></Pressable>
+              <Pressable accessibilityLabel="添加人物" accessibilityRole="button" onPress={() => setCreating(true)} style={({ pressed }) => [styles.addButton, pressed && styles.addButtonPressed]}><SymbolView name={{ android: 'person_add', ios: 'person.badge.plus', web: 'person_add' }} style={{ pointerEvents: 'none' }} size={20} tintColor={colors.life} type="hierarchical" /></Pressable>
             </View>
           )}
           eyebrow="PEOPLE"
@@ -94,7 +94,7 @@ export default function PeopleScreen() {
                 <Text style={styles.relationshipTreeTitle}>我的关系树</Text>
                 {personRelationships.length ? <Text style={styles.relationshipTreeHint}>已经建立 {personRelationships.length} 条人物关系</Text> : null}
               </View>
-              <View pointerEvents="none" style={styles.relationshipTreeMark}>
+              <View style={[styles.relationshipTreeMark, { pointerEvents: 'none' }]}>
                 <View style={[styles.relationshipTreeBranch, styles.relationshipTreeBranchTop]} />
                 <View style={[styles.relationshipTreeBranch, styles.relationshipTreeBranchBottom]} />
                 <View style={[styles.relationshipTreeDot, styles.relationshipTreeDotRoot]}><Text style={styles.relationshipTreeDotText}>我</Text></View>
@@ -103,12 +103,12 @@ export default function PeopleScreen() {
               </View>
               <View style={styles.relationshipTreeAction}>
                 <Text style={styles.relationshipTreeActionText}>进入图谱</Text>
-                <SymbolView name={{ android: 'arrow_forward', ios: 'arrow.right', web: 'arrow_forward' }} pointerEvents="none" size={14} tintColor={colors.onLife} type="hierarchical" />
+                <SymbolView name={{ android: 'arrow_forward', ios: 'arrow.right', web: 'arrow_forward' }} style={{ pointerEvents: 'none' }} size={14} tintColor={colors.onLife} type="hierarchical" />
               </View>
             </Pressable>
             <View style={styles.controls}>
               <View accessibilityRole="search" style={[styles.searchField, searchFocused && styles.searchFieldFocused]}>
-                <SymbolView name={{ android: 'search', ios: 'magnifyingglass', web: 'search' }} pointerEvents="none" size={18} tintColor={searchFocused ? colors.life : colors.inkFaint} type="hierarchical" />
+                <SymbolView name={{ android: 'search', ios: 'magnifyingglass', web: 'search' }} style={{ pointerEvents: 'none' }} size={18} tintColor={searchFocused ? colors.life : colors.inkFaint} type="hierarchical" />
                 <TextInput
                   accessibilityLabel="搜索人物、关系或印象"
                   autoCorrect={false}
@@ -118,12 +118,12 @@ export default function PeopleScreen() {
                   placeholder="搜索人物、关系或印象"
                   placeholderTextColor={colors.inkFaint}
                   returnKeyType="search"
-                  style={styles.searchInput}
+                 style={styles.searchInput}
                   value={query}
                 />
                 {query ? (
                   <Pressable accessibilityLabel="清除搜索" accessibilityRole="button" hitSlop={8} onPress={() => setQuery('')} style={({ pressed }) => [styles.clearButton, pressed && styles.clearButtonPressed]}>
-                    <SymbolView name={{ android: 'close', ios: 'xmark.circle.fill', web: 'close' }} pointerEvents="none" size={17} tintColor={colors.inkFaint} type="hierarchical" />
+                    <SymbolView name={{ android: 'close', ios: 'xmark.circle.fill', web: 'close' }} style={{ pointerEvents: 'none' }} size={17} tintColor={colors.inkFaint} type="hierarchical" />
                   </Pressable>
                 ) : null}
               </View>
@@ -164,7 +164,7 @@ export default function PeopleScreen() {
                     <Text style={styles.personStats}>{!summary ? '正在整理共同记录…' : '暂无共同记录'}</Text>
                   )}
                 </View>
-                <SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} pointerEvents="none" size={18} tintColor={colors.inkFaint} type="hierarchical" />
+                <SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} style={{ pointerEvents: 'none' }} size={18} tintColor={colors.inkFaint} type="hierarchical" />
               </Pressable>;
             })}
             </View> : <View style={styles.noResults}><Text style={styles.noResultsText}>没有找到匹配的人物。</Text></View>}

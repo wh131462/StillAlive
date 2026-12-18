@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentProps } from 'react';
 import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { Person, PersonRelationship, PersonRelationshipKind, PersonRelationshipNode } from '@still-alive/types';
@@ -134,9 +134,9 @@ export default function RelationshipTreeScreen() {
       return;
     }
     Animated.parallel([
-      Animated.timing(animatedScale, { duration: 220, easing: Easing.out(Easing.cubic), toValue: nextScale, useNativeDriver: true }),
-      Animated.timing(animatedTranslateX, { duration: 220, easing: Easing.out(Easing.cubic), toValue: position.x, useNativeDriver: true }),
-      Animated.timing(animatedTranslateY, { duration: 220, easing: Easing.out(Easing.cubic), toValue: position.y, useNativeDriver: true }),
+      Animated.timing(animatedScale, { duration: 220, easing: Easing.out(Easing.cubic), toValue: nextScale, useNativeDriver: Platform.OS !== 'web' }),
+      Animated.timing(animatedTranslateX, { duration: 220, easing: Easing.out(Easing.cubic), toValue: position.x, useNativeDriver: Platform.OS !== 'web' }),
+      Animated.timing(animatedTranslateY, { duration: 220, easing: Easing.out(Easing.cubic), toValue: position.y, useNativeDriver: Platform.OS !== 'web' }),
     ]).start();
   }, [animatedScale, animatedTranslateX, animatedTranslateY, constrainCanvasPosition]);
 
@@ -470,7 +470,7 @@ function RelationshipEdges({ focusedKey, layout, relationships, showLabels }: { 
     sameGenerationLaneIndexes.set(relationship.id, sameGenerationLaneCounts.get(laneKey) ?? 0);
     sameGenerationLaneCounts.set(laneKey, (sameGenerationLaneCounts.get(laneKey) ?? 0) + 1);
   });
-  return <View pointerEvents="none" style={StyleSheet.absoluteFill}>{relationships.filter((relationship) => !collapsed.has(relationship.id)).map((relationship) => {
+  return <View style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]}>{relationships.filter((relationship) => !collapsed.has(relationship.id)).map((relationship) => {
     const source = layout.positions.get(relationship.sourceNodeId);
     const target = layout.positions.get(relationship.targetNodeId);
     if (!source || !target) return null;

@@ -7,6 +7,8 @@ import { colors, spacing, typography } from '@still-alive/tokens';
 import { useAppState } from '../../application/state/app-state';
 import { personDisplayName } from './person-profile';
 import { createThemedStyles, nameTextStyle, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
+import { desktopFormStyle } from '../../shared/theme/desktop-layout';
 import { AppKeyboardAvoidingView } from '../../shared/components/app-keyboard-avoiding-view';
 import { ToolPageHeader, ToolPageHeaderTextAction } from '../../shared/components/tool-page-header';
 import { feedback } from '../../shared/feedback';
@@ -77,7 +79,7 @@ export default function PersonEventEditorScreen() {
   return <SafeAreaView style={styles.safeArea}>
     <ToolPageHeader backAccessibilityLabel="返回人物详情" onBack={handleBack} right={<ToolPageHeaderTextAction accessibilityLabel="保存经历" disabled={saving} emphasized label={saving ? '保存中' : '保存'} onPress={() => void save()} />} title={event ? '编辑经历' : '写一段经历'} />
     <AppKeyboardAvoidingView mode="active" style={styles.flex}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.content, isDesktopShell() && desktopFormStyle]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={styles.formCard}>
           <View style={styles.field}>
             <Text style={styles.fieldLabel}>这段经历是</Text>

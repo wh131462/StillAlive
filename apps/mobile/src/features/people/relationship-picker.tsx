@@ -38,7 +38,7 @@ export function RelationshipPicker({ onChange, value }: RelationshipPickerProps)
       <Text style={styles.label}>与我的关系</Text>
       <Pressable accessibilityLabel={`与我的关系，${normalizedValue || '未选择'}`} accessibilityRole="button" onPress={openPicker} style={({ pressed }) => [styles.selector, pressed && styles.selectorPressed]}>
         <Text numberOfLines={1} style={[styles.selectorText, !normalizedValue && styles.selectorPlaceholder]}>{normalizedValue || '选择或自定义关系'}</Text>
-        <SymbolView accessibilityElementsHidden name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} pointerEvents="none" size={18} tintColor={colors.life} type="hierarchical" />
+        <SymbolView accessibilityElementsHidden name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} style={{ pointerEvents: 'none' }} size={18} tintColor={colors.life} type="hierarchical" />
       </Pressable>
 
       <DraggableBottomSheet keyboardAvoiding onClose={() => setOpen(false)} open={open} sheetStyle={styles.sheet}>
@@ -53,7 +53,7 @@ export function RelationshipPicker({ onChange, value }: RelationshipPickerProps)
                       accessibilityRole="button"
                       accessibilityState={{ selected }}
                       onPress={() => selectValue(preset)}
-                      style={({ pressed }) => [styles.preset, selected && styles.presetSelected, pressed && styles.presetPressed]}
+                     style={({ pressed }) => [styles.preset, selected && styles.presetSelected, pressed && styles.presetPressed]}
                     >
                       <Text style={[styles.presetText, selected && styles.presetTextSelected]}>{preset}</Text>
                     </Pressable>
@@ -71,7 +71,7 @@ export function RelationshipPicker({ onChange, value }: RelationshipPickerProps)
                   placeholder="例如：室友、导师、旅行伙伴"
                   placeholderTextColor={colors.inkFaint}
                   returnKeyType="done"
-                  style={styles.customInput}
+                 style={styles.customInput}
                   value={customValue}
                 />
                 <Pressable accessibilityRole="button" disabled={!customValue.trim()} onPress={applyCustomValue} style={({ pressed }) => [styles.applyButton, !customValue.trim() && styles.applyButtonDisabled, pressed && styles.applyButtonPressed]}>

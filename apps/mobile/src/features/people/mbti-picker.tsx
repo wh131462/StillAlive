@@ -23,7 +23,7 @@ export function MbtiPickerField({ value, onChange }: { value: string; onChange(v
           <View style={styles.header}><Pressable onPress={() => setOpen(false)} style={styles.headerAction}><Text style={styles.cancel}>取消</Text></Pressable><Text style={styles.title}>选择 MBTI</Text><Pressable onPress={() => { onChange(result); setOpen(false); }} style={styles.headerAction}><Text style={styles.confirm}>完成</Text></Pressable></View>
           <View style={styles.result}><Text style={styles.resultText}>{result}</Text></View>
           <View style={styles.picker}>
-            <View pointerEvents="none" style={styles.selection} />
+            <View style={[styles.selection, { pointerEvents: 'none' }]} />
             {DIMENSIONS.map((items, index) => <LetterWheel key={index} accessibilityLabel={`MBTI 第 ${index + 1} 位`} items={[...items]} selected={draft[index]} onSelect={(letter) => setDraft((current) => { const next = [...current] as [string, string, string, string]; next[index] = letter; return next; })} />)}
           </View>
           {value ? <Pressable onPress={() => { onChange(''); setOpen(false); }} style={styles.clearButton}><Text style={styles.clearText}>清除 MBTI</Text></Pressable> : null}
@@ -55,7 +55,7 @@ function LetterWheel({ accessibilityLabel, items, selected, onSelect }: { access
     renderItem={({ item }) => <Pressable accessibilityRole="button" onPress={() => onSelect(item)} style={styles.wheelItem}><Text style={[styles.letter, item === selected && styles.letterSelected]}>{item}</Text></Pressable>}
     showsVerticalScrollIndicator={false}
     snapToInterval={ITEM_HEIGHT}
-    style={styles.wheel}
+   style={styles.wheel}
   />;
 }
 

@@ -304,17 +304,17 @@ export default function PersonScreen() {
             <View style={styles.featureCard}>
               <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/person/music', params: { personId: person.id } })} style={({ pressed }) => [styles.featureRow, pressed && styles.featureRowPressed]}>
                 <View style={styles.featureCopy}><Text style={styles.featureTitle}>喜欢的音乐</Text></View>
-                <View style={styles.featureMeta}><Text style={styles.albumCount}>{personMusicCount} 首</Text><SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} pointerEvents="none" size={16} tintColor={colors.inkFaint} type="hierarchical" /></View>
+                <View style={styles.featureMeta}><Text style={styles.albumCount}>{personMusicCount} 首</Text><SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} style={{ pointerEvents: 'none' }} size={16} tintColor={colors.inkFaint} type="hierarchical" /></View>
               </Pressable>
               <View style={styles.featureDivider} />
               <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/person/books', params: { personId: person.id } })} style={({ pressed }) => [styles.featureRow, pressed && styles.featureRowPressed]}>
                 <View style={styles.featureCopy}><Text style={styles.featureTitle}>喜欢的书籍</Text></View>
-                <View style={styles.featureMeta}><Text style={styles.albumCount}>{personBookCount} 本</Text><SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} pointerEvents="none" size={16} tintColor={colors.inkFaint} type="hierarchical" /></View>
+                <View style={styles.featureMeta}><Text style={styles.albumCount}>{personBookCount} 本</Text><SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} style={{ pointerEvents: 'none' }} size={16} tintColor={colors.inkFaint} type="hierarchical" /></View>
               </Pressable>
               <View style={styles.featureDivider} />
               <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/person/albums', params: { personId: person.id } })} style={({ pressed }) => [styles.featureRow, pressed && styles.featureRowPressed]}>
                 <View style={styles.featureCopy}><Text style={styles.featureTitle}>人物相册</Text></View>
-                <View style={styles.featureMeta}><Text style={styles.albumCount}>{albums.filter((album) => album.personId === person.id).length} 个</Text><SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} pointerEvents="none" size={16} tintColor={colors.inkFaint} type="hierarchical" /></View>
+                <View style={styles.featureMeta}><Text style={styles.albumCount}>{albums.filter((album) => album.personId === person.id).length} 个</Text><SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} style={{ pointerEvents: 'none' }} size={16} tintColor={colors.inkFaint} type="hierarchical" /></View>
               </Pressable>
               <View style={styles.featureDivider} />
               <Pressable accessibilityRole="switch" accessibilityState={{ checked: person.memoryEnabled }} onPress={() => void setPersonMemoryEnabled(person.id, !person.memoryEnabled)} style={({ pressed }) => [styles.featureRow, pressed && styles.featureRowPressed]}>
@@ -330,7 +330,7 @@ export default function PersonScreen() {
                   ? { pathname: '/profile-collection/invite', params: { personId: person.id, requestId: pendingInvite.id } }
                   : { pathname: '/profile-collection/invite', params: { personId: person.id } })} style={({ pressed }) => [styles.featureRow, pressed && styles.featureRowPressed]}>
                   <View style={styles.featureCopy}><Text style={styles.featureTitle}>邀请本人补充</Text><Text style={styles.featureHint}>{pendingInvite ? formatInviteRemaining(pendingInvite.expiresAt) : '由本人填写，7 天有效'}</Text></View>
-                  <View style={styles.featureMeta}><Text style={styles.albumCount}>{pendingInvite ? '待回信' : '生成'}</Text><SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} pointerEvents="none" size={16} tintColor={colors.inkFaint} type="hierarchical" /></View>
+                  <View style={styles.featureMeta}><Text style={styles.albumCount}>{pendingInvite ? '待回信' : '生成'}</Text><SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} style={{ pointerEvents: 'none' }} size={16} tintColor={colors.inkFaint} type="hierarchical" /></View>
                 </Pressable>
               </> : null}
               <View style={styles.featureDivider} />
@@ -354,12 +354,14 @@ export default function PersonScreen() {
               const readingSource = readingNoteSources.find((source) => source.postId === post.id) ?? null;
               const body = markdownToPlainText(withoutReadingSourceQuote(post.bodyMarkdown, readingSource));
               return (
-                <View key={post.id}>{groupChanged ? <Text style={styles.groupLabel}>{item.date}</Text> : null}<Pressable accessibilityRole="button" onPress={() => router.push(`/post/${post.id}`)} style={({ pressed }) => [styles.memory, pressed && styles.memoryPressed]}>
-                  <Text style={styles.date}>{post.dayKey.replaceAll('-', '.')}</Text>
-                  {image ? <MediaThumbnail accessibilityLabel="共同记忆媒体" item={image} style={styles.memoryImage} /> : null}
-                  <Text style={styles.body}>{body || (readingSource ? `读了《${readingSourceTitle(readingSource)}》` : extractMusicShares(post.bodyMarkdown)[0] ? `分享了《${extractMusicShares(post.bodyMarkdown)[0].title}》` : extractAudioEmbeds(post.bodyMarkdown).length ? `${extractAudioEmbeds(post.bodyMarkdown).length} 段语音` : image?.mimeType.startsWith('video/') ? '一段视频' : '一张照片')}</Text>
+                <View key={post.id}>{groupChanged ? <Text style={styles.groupLabel}>{item.date}</Text> : null}<View style={styles.memory}>
+                  <Pressable accessibilityRole="button" onPress={() => router.push(`/post/${post.id}`)} style={({ pressed }) => pressed && styles.memoryPressed}>
+                    <Text style={styles.date}>{post.dayKey.replaceAll('-', '.')}</Text>
+                    {image ? <MediaThumbnail accessibilityLabel="共同记忆媒体" item={image} style={styles.memoryImage} /> : null}
+                    <Text style={styles.body}>{body || (readingSource ? `读了《${readingSourceTitle(readingSource)}》` : extractMusicShares(post.bodyMarkdown)[0] ? `分享了《${extractMusicShares(post.bodyMarkdown)[0].title}》` : extractAudioEmbeds(post.bodyMarkdown).length ? `${extractAudioEmbeds(post.bodyMarkdown).length} 段语音` : image?.mimeType.startsWith('video/') ? '一段视频' : '一张照片')}</Text>
+                  </Pressable>
                   <PostCommentPreview post={post} />
-                </Pressable></View>
+                </View></View>
               );
             })}
           </>

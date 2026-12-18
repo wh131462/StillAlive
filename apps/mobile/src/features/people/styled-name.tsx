@@ -50,7 +50,7 @@ export function StyledName({ numberOfLines, style, value, variant }: StyledNameP
     const lines = numberOfLines ?? 1;
     return <View accessibilityLabel={value} accessibilityRole="text" accessible style={styles.iridescentName}>
       <Text accessible={false} numberOfLines={lines} onLayout={(event) => { const { width, height } = event.nativeEvent.layout; if (!maskSize || maskSize.width !== width || maskSize.height !== height) setMaskSize({ width, height }); }} style={[textStyle, styles.measureText]}>{value}</Text>
-      {maskSize ? <MaskedView accessible={false} pointerEvents="none" style={[styles.maskedText, maskSize]} maskElement={<Text accessible={false} numberOfLines={lines} style={[textStyle, styles.maskText]}>{value}</Text>}>
+      {maskSize ? <MaskedView accessible={false} style={[[styles.maskedText, maskSize], { pointerEvents: 'none' }]} maskElement={<Text accessible={false} numberOfLines={lines} style={[textStyle, styles.maskText]}>{value}</Text>}>
         <View style={styles.gradient}>{IRIDESCENT_COLORS[theme].map((color, index) => <View key={`${color}_${index}`} style={[styles.gradientBand, { backgroundColor: color }]} />)}</View>
       </MaskedView> : null}
     </View>;
