@@ -255,8 +255,8 @@ export default function BackupScreen() {
       <View style={styles.rule} />
       <Text style={styles.sectionTitle}>危险操作</Text>
       <View style={styles.dangerCard}>
-        <View style={styles.dangerHeading}><View style={styles.dangerIcon}><SymbolView name={{ android: 'warning', ios: 'exclamationmark.triangle', web: 'warning' }} pointerEvents="none" size={22} tintColor={colors.danger} type="hierarchical" /></View><View style={styles.dangerCopy}><Text style={styles.dangerHint}>不可撤销；建议先导出备份</Text></View></View>
-        <Pressable accessibilityRole="button" disabled={disabled} onPress={confirmDeleteAll} style={({ pressed }) => [styles.deleteButton, disabled && styles.disabled, pressed && styles.deletePressed]}><SymbolView name={{ android: 'delete_outline', ios: 'trash', web: 'delete_outline' }} pointerEvents="none" size={18} tintColor={colors.onLife} type="hierarchical" /><Text style={styles.deleteButtonText}>删除全部本地数据</Text></Pressable>
+        <View style={styles.dangerHeading}><View style={styles.dangerIcon}><SymbolView name={{ android: 'warning', ios: 'exclamationmark.triangle', web: 'warning' }} style={{ pointerEvents: 'none' }} size={22} tintColor={colors.danger} type="hierarchical" /></View><View style={styles.dangerCopy}><Text style={styles.dangerHint}>不可撤销；建议先导出备份</Text></View></View>
+        <Pressable accessibilityRole="button" disabled={disabled} onPress={confirmDeleteAll} style={({ pressed }) => [styles.deleteButton, disabled && styles.disabled, pressed && styles.deletePressed]}><SymbolView name={{ android: 'delete_outline', ios: 'trash', web: 'delete_outline' }} style={{ pointerEvents: 'none' }} size={18} tintColor={colors.onLife} type="hierarchical" /><Text style={styles.deleteButtonText}>删除全部本地数据</Text></Pressable>
       </View>
       </ScrollView>
     </AppKeyboardAvoidingView>
