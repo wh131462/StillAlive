@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PropsWithChildren } from 'react';
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SymbolView } from 'expo-symbols';
 import { colors, spacing, typography } from '@still-alive/tokens';
@@ -113,13 +113,13 @@ function QuietNotice({ request, onHide }: { request: FeedbackNoticeRequest | nul
     opacity.setValue(0);
     translateY.setValue(10);
     Animated.parallel([
-      Animated.timing(opacity, { toValue: 1, duration: 180, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-      Animated.timing(translateY, { toValue: 0, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      Animated.timing(opacity, { toValue: 1, duration: 180, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }),
+      Animated.timing(translateY, { toValue: 0, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }),
     ]).start();
     const timer = setTimeout(() => {
       Animated.parallel([
-        Animated.timing(opacity, { toValue: 0, duration: 180, easing: Easing.in(Easing.cubic), useNativeDriver: true }),
-        Animated.timing(translateY, { toValue: 8, duration: 200, easing: Easing.in(Easing.cubic), useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 0, duration: 180, easing: Easing.in(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }),
+        Animated.timing(translateY, { toValue: 8, duration: 200, easing: Easing.in(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }),
       ]).start(({ finished }) => {
         if (finished) onHide();
       });
@@ -133,7 +133,7 @@ function QuietNotice({ request, onHide }: { request: FeedbackNoticeRequest | nul
 
   if (!request) return null;
   return (
-    <View pointerEvents="none" style={[styles.noticeLayer, { bottom: insets.bottom + 88 }]}>
+    <View style={[[styles.noticeLayer, { bottom: insets.bottom + 88 }], { pointerEvents: 'none' }]}>
       <Animated.View accessibilityLabel={request.message} accessibilityLiveRegion="polite" accessible style={[styles.notice, { opacity, transform: [{ translateY }] }]}>
         <Text style={styles.noticeText}>{request.message}</Text>
       </Animated.View>

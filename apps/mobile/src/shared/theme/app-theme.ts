@@ -36,19 +36,23 @@ export const HERO_BOOK_RADIUS = {
   borderBottomLeftRadius: 24,
 } as const;
 
+export function withAlpha(color: string, alpha: number): string {
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color);
+  if (!hex) return color;
+  const value = hex[1].length === 3 ? hex[1].split('').map((part) => part + part).join('') : hex[1];
+  const red = Number.parseInt(value.slice(0, 2), 16);
+  const green = Number.parseInt(value.slice(2, 4), 16);
+  const blue = Number.parseInt(value.slice(4, 6), 16);
+  return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
+}
+
 export const FLOATING_SHADOW = {
-  shadowColor: '#1D2420',
-  shadowOffset: { width: 0, height: 4 },
-  shadowOpacity: 0.06,
-  shadowRadius: 16,
+  boxShadow: `0px 4px 16px ${withAlpha('#1D2420', 0.06)}`,
   elevation: 3,
 } as const;
 
 export const DARK_FLOATING_SHADOW = {
-  shadowColor: '#000000',
-  shadowOffset: { width: 0, height: 6 },
-  shadowOpacity: 0.34,
-  shadowRadius: 16,
+  boxShadow: `0px 6px 16px ${withAlpha('#000000', 0.34)}`,
   elevation: 6,
 } as const;
 

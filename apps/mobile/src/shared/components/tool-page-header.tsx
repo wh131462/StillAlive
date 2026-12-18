@@ -49,14 +49,15 @@ export function ToolPageHeader({ backAccessibilityLabel = '返回', backDisabled
   const pathname = usePathname();
   // 桌面端只有侧栏一级页面隐藏返回箭头；二级页面（书单、歌单、设置子页等）必须可返回。
   const showBack = !desktop || Boolean(backLabel) || showBackOnDesktop || !DESKTOP_PRIMARY_ROUTES.includes(pathname);
+  const desktopPrimary = desktop && !showBack;
   return (
-    <View style={[styles.header, desktop && styles.desktopHeader]}>
+    <View testID="desktop-page-header" style={[styles.header, desktop && styles.desktopHeader]}>
       {showBack ? <View style={[styles.headerSide, desktop && styles.desktopHeaderSide]}>
         <Pressable accessibilityLabel={backAccessibilityLabel} accessibilityRole="button" disabled={backDisabled} onPress={onBack} style={({ pressed }) => [backLabel ? styles.headerTextButton : styles.headerButton, desktop && (backLabel ? styles.desktopHeaderTextButton : styles.desktopHeaderButton), backDisabled && styles.disabled, pressed && styles.pressed]}>
           {backLabel ? <Text numberOfLines={1} style={styles.headerText}>{backLabel}</Text> : <SymbolView name={{ android: 'chevron_left', ios: 'chevron.left', web: 'chevron_left' }} size={desktop ? 18 : 22} tintColor={colors.inkSoft} type="hierarchical" />}
         </Pressable>
       </View> : null}
-      <View style={[styles.headerCopy, desktop && styles.desktopHeaderCopy]}><Text numberOfLines={1} style={[styles.headerTitle, desktop && styles.desktopHeaderTitle]}>{title}</Text>{subtitle ? <Text numberOfLines={1} style={[styles.headerSubtitle, desktop && styles.desktopHeaderSubtitle]}>{subtitle}</Text> : null}</View>
+      <View style={[styles.headerCopy, desktop && styles.desktopHeaderCopy]}>{desktopPrimary ? <View style={[styles.desktopHeaderAccent, { pointerEvents: 'none' }]} /> : null}<Text accessibilityRole="header" numberOfLines={1} style={[styles.headerTitle, desktop && styles.desktopHeaderTitle, desktopPrimary && styles.desktopHeaderTitlePrimary]}>{title}</Text>{subtitle ? <Text numberOfLines={1} style={[styles.headerSubtitle, desktop && styles.desktopHeaderSubtitle]}>{subtitle}</Text> : null}</View>
       <View style={[styles.headerRight, desktop && styles.desktopHeaderRight]}>{right}</View>
     </View>
   );
@@ -83,10 +84,10 @@ export function ToolPageHeaderTextAction({ accessibilityLabel, disabled = false,
 export function ToolPageOverview({ eyebrow, icon, subtitle, title, trailing }: ToolPageOverviewProps) {
   return (
     <View style={styles.overview}>
-      <View pointerEvents="none" style={styles.overviewIcon}>{icon}</View>
+      <View style={[styles.overviewIcon, { pointerEvents: 'none' }]}>{icon}</View>
       <View style={styles.overviewCopy}>
         <Text style={styles.overviewEyebrow}>{eyebrow}</Text>
-        <Text numberOfLines={1} style={styles.overviewTitle}>{title}</Text>
+        <Text accessibilityRole="header" numberOfLines={1} style={styles.overviewTitle}>{title}</Text>
         {subtitle ? <Text numberOfLines={2} style={styles.overviewSubtitle}>{subtitle}</Text> : null}
       </View>
       {trailing ? <View style={styles.overviewTrailing}>{trailing}</View> : null}
@@ -107,14 +108,16 @@ const styles = createThemedStyles(() => ({
   headerTextButtonEmphasized: { minWidth: 68, height: 44, backgroundColor: colors.life },
   headerText: { color: colors.life, fontSize: typography.size.caption, fontWeight: '800' },
   headerTextEmphasized: { color: colors.onLife },
-  desktopHeader: { minHeight: 44, paddingHorizontal: 24 },
+  desktopHeader: { minHeight: 50, paddingHorizontal: 24 },
   desktopHeaderSide: { width: 'auto', marginRight: 4 },
   desktopHeaderCopy: { minWidth: 0, flex: 1, alignItems: 'flex-start' },
-  desktopHeaderTitle: { maxWidth: '100%', fontSize: 17, textAlign: 'left' },
+  desktopHeaderAccent: { width: 18, height: 2, marginBottom: 4, borderRadius: 1, backgroundColor: colors.sun },
+  desktopHeaderTitle: { maxWidth: '100%', fontSize: 19, lineHeight: 25, textAlign: 'left' },
+  desktopHeaderTitlePrimary: { fontSize: 24, lineHeight: 30, letterSpacing: 0.5 },
   desktopHeaderSubtitle: { maxWidth: '100%', textAlign: 'left' },
   desktopHeaderRight: { width: 'auto', marginLeft: 'auto' },
-  desktopHeaderButton: { width: 30, height: 30, borderRadius: 6 },
-  desktopHeaderTextButton: { minWidth: 32, maxWidth: 160, height: 30, paddingHorizontal: 10, borderRadius: 8 },
+  desktopHeaderButton: { width: 30, height: 30, borderRadius: 10 },
+  desktopHeaderTextButton: { minWidth: 32, maxWidth: 160, height: 30, paddingHorizontal: 12, borderRadius: 999 },
   desktopHeaderTextButtonEmphasized: { minWidth: 56 },
   overview: { minHeight: 108, padding: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, backgroundColor: colors.sheet },
   overviewIcon: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: 10, backgroundColor: colors.lifeLight },

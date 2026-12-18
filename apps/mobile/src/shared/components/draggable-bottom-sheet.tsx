@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { Animated, Dimensions, Easing, Modal, PanResponder, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Dimensions, Easing, Modal, PanResponder, Platform, Pressable, StyleSheet, View } from 'react-native';
 import type { ComponentProps, ReactNode } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { colors, radius, spacing } from '@still-alive/tokens';
@@ -47,7 +47,7 @@ function MobileBottomSheet({ accessibilityLabel, accessibilityRole, backdropStyl
       toValue: 0,
       duration: ANIMATION_DURATION,
       easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== 'web',
     }).start();
   }, [entryOffset, open, translateY]);
 
@@ -59,7 +59,7 @@ function MobileBottomSheet({ accessibilityLabel, accessibilityRole, backdropStyl
       toValue: entryOffset,
       duration: ANIMATION_DURATION,
       easing: Easing.in(Easing.cubic),
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== 'web',
     }).start(({ finished }) => {
       if (finished) onClose();
     });
@@ -73,16 +73,16 @@ function MobileBottomSheet({ accessibilityLabel, accessibilityRole, backdropStyl
     onPanResponderMove: (_, gesture) => translateY.setValue(Math.max(0, gesture.dy)),
     onPanResponderRelease: (_, gesture) => {
       if (dismissDisabled) {
-        Animated.spring(translateY, { toValue: 0, damping: 22, stiffness: 260, mass: 0.8, useNativeDriver: true }).start();
+        Animated.spring(translateY, { toValue: 0, damping: 22, stiffness: 260, mass: 0.8, useNativeDriver: Platform.OS !== 'web' }).start();
         return;
       }
       if (gesture.dy > DISMISS_THRESHOLD || gesture.vy > DISMISS_VELOCITY) {
         dismiss();
         return;
       }
-      Animated.spring(translateY, { toValue: 0, damping: 22, stiffness: 260, mass: 0.8, useNativeDriver: true }).start();
+      Animated.spring(translateY, { toValue: 0, damping: 22, stiffness: 260, mass: 0.8, useNativeDriver: Platform.OS !== 'web' }).start();
     },
-    onPanResponderTerminate: () => Animated.spring(translateY, { toValue: 0, damping: 22, stiffness: 260, mass: 0.8, useNativeDriver: true }).start(),
+    onPanResponderTerminate: () => Animated.spring(translateY, { toValue: 0, damping: 22, stiffness: 260, mass: 0.8, useNativeDriver: Platform.OS !== 'web' }).start(),
   }), [dismiss, dismissDisabled, translateY]);
 
   const body = (

@@ -36,7 +36,7 @@ export function DesktopContextMenu({ items, onClose, x, y }: DesktopContextMenuP
   }, [onClose]);
 
   return (
-    <View pointerEvents="box-none" style={styles.overlay}>
+    <View style={[styles.overlay, { pointerEvents: 'box-none' }]}>
       <Pressable accessible={false} onPress={onClose} style={styles.dismiss} />
       <View accessibilityLabel="上下文菜单" accessibilityRole="menu" style={[styles.menu, { left, top }]}>
         {items.map((item) => (
@@ -47,7 +47,7 @@ export function DesktopContextMenu({ items, onClose, x, y }: DesktopContextMenuP
               onClose();
               item.onPress();
             }}
-            style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
+           style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
           >
             <Text style={[styles.itemText, item.destructive && styles.itemTextDestructive]}>{item.label}</Text>
           </Pressable>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, PanResponder, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, Easing, PanResponder, Platform, Pressable, type StyleProp, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { SymbolView } from 'expo-symbols';
 import { colors } from '@still-alive/tokens';
@@ -23,13 +23,13 @@ export function MediaVideo({ active = true, style, uri }: { active?: boolean; st
   const showControls = useCallback(() => {
     controlsOpacity.stopAnimation();
     setControlsVisible(true);
-    Animated.timing(controlsOpacity, { duration: 220, easing: Easing.out(Easing.quad), toValue: 1, useNativeDriver: true }).start();
+    Animated.timing(controlsOpacity, { duration: 220, easing: Easing.out(Easing.quad), toValue: 1, useNativeDriver: Platform.OS !== 'web' }).start();
   }, [controlsOpacity]);
 
   const hideControls = useCallback(() => {
     if (controlsHideTimerRef.current) clearTimeout(controlsHideTimerRef.current);
     controlsOpacity.stopAnimation();
-    Animated.timing(controlsOpacity, { duration: 420, easing: Easing.inOut(Easing.ease), toValue: 0, useNativeDriver: true }).start(({ finished }) => {
+    Animated.timing(controlsOpacity, { duration: 420, easing: Easing.inOut(Easing.ease), toValue: 0, useNativeDriver: Platform.OS !== 'web' }).start(({ finished }) => {
       if (finished) setControlsVisible(false);
     });
   }, [controlsOpacity]);
@@ -125,7 +125,7 @@ export function MediaVideo({ active = true, style, uri }: { active?: boolean; st
     <View style={[styles.container, style]}>
       <VideoView contentFit="contain" nativeControls={false} player={player} style={styles.video} surfaceType="textureView" useExoShutter={false} />
       <Pressable accessibilityLabel={controlsVisible ? '隐藏视频控制器' : '显示视频控制器'} accessibilityRole="button" onPress={toggleControls} style={styles.surfaceTap} />
-      <Animated.View pointerEvents={controlsVisible ? 'box-none' : 'none'} style={[styles.controls, { opacity: controlsOpacity }]}>
+      <Animated.View style={[[styles.controls, { opacity: controlsOpacity }], { pointerEvents: controlsVisible ? 'box-none' : 'none' }]}>
         <Pressable accessibilityLabel={playing ? '暂停视频' : '播放视频'} accessibilityRole="button" onPress={togglePlayback} style={({ pressed }) => [styles.playButton, pressed && styles.pressed]}>
           <SymbolView name={{ android: playing ? 'pause' : 'play_arrow', ios: playing ? 'pause.fill' : 'play.fill', web: playing ? 'pause' : 'play_arrow' }} size={20} tintColor="rgba(255, 255, 255, 0.94)" type="hierarchical" />
         </Pressable>

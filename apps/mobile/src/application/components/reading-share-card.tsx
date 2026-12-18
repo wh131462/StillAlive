@@ -33,7 +33,7 @@ export function ReadingShareCard({ compact = false, onRemove, source, variant = 
         event.stopPropagation();
         router.push({ pathname: '/reader', params: { id: interactive.id, ...(source.excerptIds[0] ? { excerptId: source.excerptIds[0] } : {}) } } as never);
       }}
-      style={({ pressed }) => [styles.card, variant === 'composer' && styles.cardComposer, variant === 'share' && styles.cardShare, pressed && styles.cardPressed]}
+     style={({ pressed }) => [styles.card, variant === 'composer' && styles.cardComposer, variant === 'share' && styles.cardShare, pressed && styles.cardPressed]}
     >
       {showQuote && variant === 'composer' ? <ScrollView contentContainerStyle={styles.quoteBlock} nestedScrollEnabled showsVerticalScrollIndicator style={styles.composerQuoteScroll}>{quoteContent}</ScrollView> : null}
       {showQuote && variant !== 'composer' ? <View style={styles.quoteBlock}>{quoteContent}</View> : null}

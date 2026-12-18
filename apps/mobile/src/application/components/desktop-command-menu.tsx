@@ -30,11 +30,11 @@ const PAGE_ITEMS: Array<{ title: string; subtitle: string; href: string }> = [
   { title: '设置', subtitle: '外观、提醒与数据设置', href: '/settings' },
   { title: '数据与备份', subtitle: '导入备份、导出完整备份', href: '/backup' },
   { title: '相册', subtitle: '个人相册与媒体', href: '/person/albums' },
-  { title: '密码本', subtitle: '本机加密的密码', href: '/vault' },
+  { title: '密码', subtitle: '本机加密的密码', href: '/vault' },
   { title: '书架', subtitle: '电子书与阅读进度', href: '/bookshelf' },
-  { title: '音乐盒', subtitle: '本地音乐与播放队列', href: '/music-box' },
+  { title: '音乐', subtitle: '本地音乐与播放队列', href: '/music-box' },
   { title: '账本', subtitle: '收入与支出记录', href: '/ledger' },
-  { title: 'AI', subtitle: 'AI 对话与设置', href: '/ai' }
+  { title: '对话', subtitle: 'AI 对话与设置', href: '/ai' }
 ];
 
 function markdownSummary(markdown: string): string {
@@ -137,14 +137,14 @@ export function DesktopCommandMenu({ onClose, onNewPost, onToggleSidebar }: Desk
       <Pressable accessibilityLabel="关闭搜索" accessibilityRole="button" onPress={onClose} style={StyleSheet.absoluteFill} />
       <View accessibilityLabel="搜索面板" style={styles.panel}>
         <View style={styles.inputRow} testID="desktop-command-input-row">
-          <SymbolView name={{ android: 'search', ios: 'magnifyingglass', web: 'search' }} pointerEvents="none" size={18} tintColor={colors.inkFaint} type="hierarchical" />
+          <SymbolView name={{ android: 'search', ios: 'magnifyingglass', web: 'search' }} style={{ pointerEvents: 'none' }} size={18} tintColor={colors.inkFaint} type="hierarchical" />
           <TextInput
             accessibilityLabel="搜索记录、人物或功能"
             autoFocus
             onChangeText={setQuery}
             placeholder="搜索记录、人物或功能"
             placeholderTextColor={colors.inkFaint}
-            style={styles.input}
+           style={styles.input}
             testID="desktop-command-input"
             value={query}
           />
@@ -158,7 +158,7 @@ export function DesktopCommandMenu({ onClose, onNewPost, onToggleSidebar }: Desk
               accessibilityRole="button"
               key={item.id}
               onPress={() => activate(item)}
-              style={[styles.resultRow, index === activeIndex && styles.resultRowActive]}
+             style={[styles.resultRow, index === activeIndex && styles.resultRowActive]}
             >
               <Text style={[styles.resultKind, index === activeIndex && styles.resultKindActive]}>{item.kind}</Text>
               <View style={styles.resultCopy}>

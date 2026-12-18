@@ -50,7 +50,7 @@ function VideoThumbnail({ resizeMode, uri }: { resizeMode: ImageResizeMode; uri:
   if (failed) return <View style={styles.unavailable}><SymbolView name={{ android: 'broken_image', ios: 'photo.badge.exclamationmark', web: 'broken_image' }} size={23} tintColor={colors.inkFaint} type="hierarchical" /></View>;
 
   return (
-    <View pointerEvents="none" style={styles.video}>
+    <View style={[styles.video, { pointerEvents: 'none' }]}>
       <VideoView contentFit={resizeMode === 'contain' ? 'contain' : 'cover'} nativeControls={false} player={player} style={StyleSheet.absoluteFill} surfaceType="textureView" useExoShutter={false} />
       <View style={styles.videoPlay}><SymbolView name={{ android: 'play_arrow', ios: 'play.fill', web: 'play_arrow' }} size={14} tintColor="rgba(255, 255, 255, 0.92)" type="hierarchical" /></View>
       {duration > 0 ? <Text style={styles.duration}>{formatDuration(duration)}</Text> : null}

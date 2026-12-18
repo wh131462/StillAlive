@@ -29,7 +29,7 @@ export function MusicShareCard({ onRemove, share, variant = 'feed' }: { onRemove
         event.stopPropagation();
         void playSharedMusic(interactive);
       }}
-      style={({ pressed }) => [styles.card, variant === 'composer' && styles.cardComposer, variant === 'share' && styles.cardShare, pressed && styles.cardPressed]}
+     style={({ pressed }) => [styles.card, variant === 'composer' && styles.cardComposer, variant === 'share' && styles.cardShare, pressed && styles.cardPressed]}
     >
       <MusicCover media={cover} size={variant === 'feed' ? 50 : variant === 'share' ? 66 : 58} style={styles.cover} />
       <View style={styles.copy}>

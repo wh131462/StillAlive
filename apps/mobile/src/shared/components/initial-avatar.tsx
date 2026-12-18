@@ -45,7 +45,7 @@ function Rim({ size, tone }: { size: number; tone: AvatarToneStyle }) {
   const angle = (tone.markAngle * Math.PI) / 8;
   const radius = ring / 2;
   return (
-    <View pointerEvents="none" style={styles.layer}>
+    <View style={[styles.layer, { pointerEvents: 'none' }]}>
       <View style={{ position: 'absolute', left: (size - ring) / 2, top: (size - ring) / 2, width: ring, height: ring, borderRadius: ring / 2, borderWidth: Math.max(1, size * RIM.stroke), borderColor: tone.accentColor, opacity: RIM.opacity }} />
       <View style={{ position: 'absolute', left: size / 2 + Math.cos(angle) * radius - mark / 2, top: size / 2 + Math.sin(angle) * radius - mark / 2, width: mark, height: mark, borderRadius: mark / 2, backgroundColor: tone.accentColor, opacity: MARK.opacity }} />
     </View>
