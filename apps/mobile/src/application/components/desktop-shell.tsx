@@ -152,6 +152,7 @@ textarea:focus-visible {
   outline: 2px solid var(--still-focus, #1E5C45);
   outline-offset: 1px;
 }
+[data-testid="ai-chat-composer-input"]:focus-visible { outline: none; }
 [role="search"]:focus-within { border-color: var(--still-focus, #1E5C45); }
 [role="search"] input:focus-visible { outline: none; }
 [data-testid="desktop-command-input"]:focus-visible { outline: none; }
@@ -477,29 +478,33 @@ export function DesktopShell({ children }: PropsWithChildren) {
       <View testID="desktop-sidebar" style={[styles.sidebar, isMacWindow && styles.sidebarMac, collapsed && styles.sidebarCollapsed]}>
         <View style={[styles.brandRow, collapsed && styles.brandRowCollapsed]} testID="desktop-sidebar-brand">
           <Pressable
-            accessibilityHint="打开我的页面"
-            accessibilityLabel={`我的：${accountName}`}
-            accessibilityRole="link"
-            accessibilityState={{ selected: accountActive }}
-            {...(accountActive ? { 'aria-current': 'page' as const } : {})}
+            accessibilityHint={collapsed ? '展开左侧导航' : '打开我的页面'}
+            accessibilityLabel={collapsed ? '展开侧栏' : `我的：${accountName}`}
+            accessibilityRole={collapsed ? 'button' : 'link'}
+            accessibilityState={collapsed ? { expanded: false } : { selected: accountActive }}
+            {...(!collapsed && accountActive ? { 'aria-current': 'page' as const } : {})}
             onPress={() => {
+              if (collapsed) {
+                setCollapsed(false);
+                return;
+              }
               if (pathname === '/data') setNavigationEpoch((value) => value + 1);
               else router.replace('/(tabs)/data' as RelativePathString, { withAnchor: true });
             }}
-            style={({ pressed }) => [styles.accountButton, collapsed && styles.accountButtonCollapsed, accountActive && styles.accountButtonActive, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.accountButton, collapsed && styles.accountButtonCollapsed, pressed && styles.pressed]}
           >
             <InitialAvatar imageLabel={`${accountName}的头像`} label={accountName} seed="self" size={30} style={styles.accountAvatar} uri={accountAvatar?.localPath} />
-            {collapsed ? null : <Text numberOfLines={1} style={[styles.accountName, accountActive && styles.accountNameActive]}>{accountName}</Text>}
+            {collapsed ? null : <Text numberOfLines={1} style={styles.accountName}>{accountName}</Text>}
           </Pressable>
-          <Pressable
-            accessibilityLabel={collapsed ? '显示侧栏' : '收起侧栏'}
+          {collapsed ? null : <Pressable
+            accessibilityLabel="收起侧栏"
             accessibilityRole="button"
-            accessibilityState={{ expanded: !collapsed }}
-            onPress={() => setCollapsed((current) => !current)}
+            accessibilityState={{ expanded: true }}
+            onPress={() => setCollapsed(true)}
            style={({ pressed }) => [styles.collapseButton, pressed && styles.pressed]}
           >
-            <SymbolView name={collapsed ? { android: 'keyboard_double_arrow_right', ios: 'chevron.right.2', web: 'keyboard_double_arrow_right' } : { android: 'keyboard_double_arrow_left', ios: 'chevron.left.2', web: 'keyboard_double_arrow_left' }} style={{ pointerEvents: 'none' }} size={16} tintColor={colors.chrome.inkMuted} type="hierarchical" />
-          </Pressable>
+            <SymbolView name={{ android: 'keyboard_double_arrow_left', ios: 'chevron.left.2', web: 'keyboard_double_arrow_left' }} style={{ pointerEvents: 'none' }} size={16} tintColor={colors.chrome.inkMuted} type="hierarchical" />
+          </Pressable>}
         </View>
 
         <Pressable
@@ -659,10 +664,8 @@ const styles = createThemedStyles(() => StyleSheet.create({
   brandRowCollapsed: { justifyContent: 'center' },
   accountButton: { flex: 1, minWidth: 0, minHeight: 36, paddingHorizontal: 4, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: 10 },
   accountButtonCollapsed: { flexGrow: 0, flexShrink: 0, flexBasis: 36, width: 36, paddingHorizontal: 0, justifyContent: 'center' },
-  accountButtonActive: { backgroundColor: colors.chrome.active, boxShadow: `inset 3px 0 0 ${colors.sun}` },
   accountAvatar: { borderWidth: 1, borderColor: colors.chrome.line, flexShrink: 0 },
   accountName: { flex: 1, minWidth: 0, color: colors.chrome.ink, fontFamily: typography.body, fontSize: 14, lineHeight: 18, fontWeight: '600' },
-  accountNameActive: { color: colors.chrome.activeInk },
   collapseButton: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.chrome.line, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.04)' },
   newButton: {
     height: 40,

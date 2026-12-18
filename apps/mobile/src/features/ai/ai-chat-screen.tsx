@@ -25,7 +25,7 @@ import type { PreparedAiAction } from '../../features/ai/domain/app-actions';
 import { personDisplayName } from '../people/person-profile';
 import type { LedgerTransaction } from '@still-alive/types';
 import MarkdownView from '../journal/markdown-view.dom';
-import { ToolPageHeader, ToolPageHeaderAction, ToolPageHeaderTextAction } from '../../shared/components/tool-page-header';
+import { ToolPageHeader, ToolPageHeaderAction } from '../../shared/components/tool-page-header';
 import { AppKeyboardAvoidingView } from '../../shared/components/app-keyboard-avoiding-view';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
 import { feedback } from '../../shared/feedback';
@@ -638,12 +638,16 @@ export default function AiChatScreen() {
 
   return <SafeAreaView style={styles.safeArea}>
     <ToolPageHeader
-      onBack={() => router.back()}
-      right={desktop ? <View style={styles.headerActions}>
-        <ToolPageHeaderAction accessibilityLabel={historyCollapsed ? '显示历史对话' : '收起历史对话'} active={!historyCollapsed} onPress={() => setHistoryCollapsed((current) => !current)}>
+      leading={desktop && historyCollapsed ? (
+        <ToolPageHeaderAction accessibilityLabel="显示历史对话" onPress={() => setHistoryCollapsed(false)}>
           <SymbolView name={{ android: 'view_sidebar', ios: 'sidebar.left', web: 'view_sidebar' }} size={20} tintColor={colors.inkSoft} type="hierarchical" />
         </ToolPageHeaderAction>
-        <ToolPageHeaderTextAction label="新对话" onPress={startNewConversation} />
+      ) : undefined}
+      onBack={() => router.back()}
+      right={desktop ? <View style={styles.headerActions}>
+        <ToolPageHeaderAction accessibilityLabel="新对话" onPress={startNewConversation}>
+          <SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={20} tintColor={colors.life} type="hierarchical" />
+        </ToolPageHeaderAction>
       </View> : <View style={styles.headerActions}>
         <ToolPageHeaderAction accessibilityLabel="历史对话" onPress={() => setHistoryOpen(true)}><SymbolView name={{ android: 'history', ios: 'clock', web: 'history' }} size={20} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction>
         <ToolPageHeaderAction accessibilityLabel="新对话" onPress={startNewConversation}><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={20} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction>
@@ -658,6 +662,7 @@ export default function AiChatScreen() {
           groups={groups}
           onActions={showConversationActions}
           onClear={clearHistory}
+          onCollapse={() => setHistoryCollapsed(true)}
           onSelect={(conversationId) => {
             autoFollowRef.current = true;
             setShowScrollToBottom(false);
@@ -825,7 +830,8 @@ export default function AiChatScreen() {
             onChangeText={setInput}
             placeholder="问点什么…"
             placeholderTextColor={colors.inkFaint}
-           style={styles.composerInput}
+            style={styles.composerInput}
+            testID="ai-chat-composer-input"
             value={input}
           />
           <View style={styles.composerFooter}>
@@ -932,6 +938,7 @@ function DesktopAiHistorySidebar({
   groups,
   onActions,
   onClear,
+  onCollapse,
   onSelect
 }: {
   activeConversationId: string | null;
@@ -939,12 +946,16 @@ function DesktopAiHistorySidebar({
   groups: Array<[string, AiConversation[]]>;
   onActions(conversationId: string, title: string): void;
   onClear(): void;
+  onCollapse(): void;
   onSelect(conversationId: string): void;
 }) {
   return (
     <View testID="desktop-ai-history" style={styles.desktopHistorySidebar}>
       <View style={styles.desktopHistoryHeader}>
         <Text style={styles.desktopHistoryTitle}>历史对话</Text>
+        <ToolPageHeaderAction accessibilityLabel="收起历史对话" onPress={onCollapse}>
+          <SymbolView name={{ android: 'view_sidebar', ios: 'sidebar.left', web: 'view_sidebar' }} size={20} tintColor={colors.inkSoft} type="hierarchical" />
+        </ToolPageHeaderAction>
       </View>
       <ScrollView style={styles.desktopHistoryScroll} showsVerticalScrollIndicator={false}>
         {groups.map(([label, items]) => (

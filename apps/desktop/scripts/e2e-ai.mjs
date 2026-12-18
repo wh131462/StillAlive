@@ -67,8 +67,13 @@ try {
   await sidebar.getByText('还没有历史对话', { exact: true }).waitFor({ timeout: 5_000 });
   if (await page.getByRole('button', { name: '历史对话', exact: true }).count()) throw new Error('桌面端仍保留移动端历史弹窗入口');
   if (await page.getByRole('button', { name: '新对话', exact: true }).count() !== 1) throw new Error('桌面端新对话按钮应只有一个');
+  if (await page.getByText('新对话', { exact: true }).count()) throw new Error('桌面端新对话按钮不应再显示文字');
+  if (await page.getByTestId('desktop-page-header').getByRole('button', { name: '收起历史对话' }).count()) throw new Error('收起历史对话入口不应放在页面头部');
+  await sidebar.getByRole('button', { name: '收起历史对话' }).waitFor({ timeout: 5_000 });
 
   await page.getByPlaceholder('问点什么…').fill('本地测试问题');
+  const composerOutline = await page.getByPlaceholder('问点什么…').evaluate((element) => getComputedStyle(element).outlineStyle);
+  if (composerOutline !== 'none') throw new Error(`桌面端聊天输入框聚焦仍显示轮廓：${composerOutline}`);
   await page.getByLabel('发送', { exact: true }).click();
   await page.getByText('这是本地模拟的 AI 回复。', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 15_000 });
   await sidebar.getByText('本地测试问题', { exact: true }).waitFor({ timeout: 10_000 });
@@ -80,9 +85,9 @@ try {
   await sidebar.getByText('本地测试问题', { exact: true }).click();
   await page.getByText('这是本地模拟的 AI 回复。', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 15_000 });
 
-  await page.getByRole('button', { name: '收起历史对话' }).click();
+  await sidebar.getByRole('button', { name: '收起历史对话' }).click();
   if (await sidebar.count()) throw new Error('收起后历史列表仍然显示');
-  await page.getByRole('button', { name: '显示历史对话' }).click();
+  await page.getByTestId('desktop-page-header-leading').getByRole('button', { name: '显示历史对话' }).click();
   await sidebar.waitFor({ timeout: 5_000 });
 
   console.log('[e2e:ai] 桌面 AI 设置 → 添加服务商 → 侧栏会话列表 → 发送本地模拟请求 → 显示回复 → 切换历史会话 → 收起/展开历史列表：通过');

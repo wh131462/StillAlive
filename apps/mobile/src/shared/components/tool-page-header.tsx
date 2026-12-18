@@ -13,6 +13,7 @@ interface ToolPageHeaderProps {
   backAccessibilityLabel?: string;
   backLabel?: string;
   backDisabled?: boolean;
+  leading?: ReactNode;
   onBack(): void;
   right?: ReactNode;
   showBackOnDesktop?: boolean;
@@ -44,7 +45,7 @@ interface ToolPageOverviewProps {
   trailing?: ReactNode;
 }
 
-export function ToolPageHeader({ backAccessibilityLabel = '返回', backDisabled = false, backLabel, onBack, right, showBackOnDesktop = false, subtitle, title }: ToolPageHeaderProps) {
+export function ToolPageHeader({ backAccessibilityLabel = '返回', backDisabled = false, backLabel, leading, onBack, right, showBackOnDesktop = false, subtitle, title }: ToolPageHeaderProps) {
   const desktop = isDesktopShell();
   const pathname = usePathname();
   // 桌面端只有侧栏一级页面隐藏返回箭头；二级页面（书单、歌单、设置子页等）必须可返回。
@@ -57,6 +58,7 @@ export function ToolPageHeader({ backAccessibilityLabel = '返回', backDisabled
           {backLabel ? <Text numberOfLines={1} style={styles.headerText}>{backLabel}</Text> : <SymbolView name={{ android: 'chevron_left', ios: 'chevron.left', web: 'chevron_left' }} size={desktop ? 18 : 22} tintColor={colors.inkSoft} type="hierarchical" />}
         </Pressable>
       </View> : null}
+      {leading ? <View style={styles.headerLeading} testID="desktop-page-header-leading">{leading}</View> : null}
       <View style={[styles.headerCopy, desktop && styles.desktopHeaderCopy]}>{desktopPrimary ? <View style={[styles.desktopHeaderAccent, { pointerEvents: 'none' }]} /> : null}<Text accessibilityRole="header" numberOfLines={1} style={[styles.headerTitle, desktop && styles.desktopHeaderTitle, desktopPrimary && styles.desktopHeaderTitlePrimary]}>{title}</Text>{subtitle ? <Text numberOfLines={1} style={[styles.headerSubtitle, desktop && styles.desktopHeaderSubtitle]}>{subtitle}</Text> : null}</View>
       <View style={[styles.headerRight, desktop && styles.desktopHeaderRight]}>{right}</View>
     </View>
@@ -98,6 +100,7 @@ export function ToolPageOverview({ eyebrow, icon, subtitle, title, trailing }: T
 const styles = createThemedStyles(() => ({
   header: { minHeight: 56, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.line },
   headerSide: { width: 88, alignItems: 'flex-start' },
+  headerLeading: { marginRight: 4 },
   headerRight: { width: 88, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
   headerButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
   headerButtonActive: { backgroundColor: colors.lifeLight },
