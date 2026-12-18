@@ -60,7 +60,8 @@ const POST_PREVIEW_MAX_HEIGHT = 124;
 export default function SpaceScreen() {
   const router = useRouter();
   const { width: windowWidth } = useWindowDimensions();
-  const showDesktopCalendar = isDesktopShell() && windowWidth >= 1180;
+  const desktop = isDesktopShell();
+  const showDesktopCalendar = desktop && windowWidth >= 1180;
   const { checkInToday, checkIns, dismissBackupReminder, error, homeMemory, media, people, posts, preferences, readingNoteSources, ready, refreshHomeMemory, shouldShowBackupReminder, today, todayCheckIn, updateCheckInCity, updatePreferences } = useAppState();
   const [commentTarget, setCommentTarget] = useState<{ postId: string; commentId?: string } | null>(null);
   const commentPost = posts.find((post) => post.id === commentTarget?.postId);
@@ -213,21 +214,22 @@ export default function SpaceScreen() {
     <View>
       <TabPageHeader
         action={<View style={styles.dateWrap}><Text style={styles.date}>{displayDateText}</Text><Text style={styles.weekday}>{displayWeekday}</Text></View>}
-        eyebrow="STILL ALIVE / SPACE"
+        eyebrow="DAILY LOG"
         title="空间"
       />
 
       {!ready ? <Text style={styles.stateMessage}>正在打开你的本地记录…</Text> : null}
       {error ? <Text style={styles.errorMessage}>本地记录暂时无法打开：{error}</Text> : null}
 
-      <View style={[styles.checkCard, !showMemoryTrace && todayCheckIn && styles.checkCardDone, showMemoryTrace && styles.memoryTraceCard]}>
-        <View pointerEvents="none" style={[styles.checkCardAccent, !showMemoryTrace && !todayCheckIn && styles.checkCardPendingAccent]} />
+      <View testID="home-check-card" style={[styles.checkCard, desktop && styles.checkCardDesktop, !showMemoryTrace && todayCheckIn && styles.checkCardDone, showMemoryTrace && styles.memoryTraceCard]}>
+        <View style={[[styles.checkCardAccent, !showMemoryTrace && !todayCheckIn && styles.checkCardPendingAccent], { pointerEvents: 'none' }]} />
+        {desktop && !showMemoryTrace ? <Text aria-hidden style={[styles.checkCardWatermark, { pointerEvents: 'none' }]}>{today.slice(-2)}</Text> : null}
         <Pressable
           accessibilityHint="点击切换卡片内容"
           accessibilityLabel={showMemoryTrace ? '记忆追踪，点击返回打卡记录' : '打卡记录，点击查看记忆追踪'}
           accessibilityRole="button"
           onPress={() => setShowMemoryTrace((current) => !current)}
-          style={({ pressed }) => pressed && styles.cardPressed}
+         style={({ pressed }) => pressed && styles.cardPressed}
         >
           <View style={styles.cardMetaRow}>
             {showMemoryTrace ? (
@@ -258,7 +260,7 @@ export default function SpaceScreen() {
             </View>
           ) : (
             <View style={styles.cardBody}>
-              <Text style={styles.cardTitle}>
+              <Text style={[styles.cardTitle, desktop && styles.cardTitleDesktop]}>
                 {!todayCheckIn
                   ? returningAfterBreak ? '欢迎回来，今天也可以重新开始' : '为今天留一个坐标'
                   : hasWritten
@@ -274,7 +276,7 @@ export default function SpaceScreen() {
               accessibilityRole="button"
               disabled={!ready || Boolean(error) || checkingIn}
               onPress={(event) => { event.stopPropagation(); void handlePrimaryAction(); }}
-              style={({ pressed }) => [styles.primaryButton, (!ready || Boolean(error) || checkingIn) && styles.disabled, pressed && styles.pressed]}
+             style={({ pressed }) => [styles.primaryButton, (!ready || Boolean(error) || checkingIn) && styles.disabled, pressed && styles.pressed]}
             >
               <SymbolView
                 name={todayCheckIn ? { android: 'edit', ios: 'square.and.pencil', web: 'edit' } : { android: 'location_on', ios: 'mappin.and.ellipse', web: 'location_on' }}
@@ -291,7 +293,7 @@ export default function SpaceScreen() {
               accessibilityRole="button"
               disabled={!ready || Boolean(error)}
               onPress={(event) => { event.stopPropagation(); handleQuickPhoto(); }}
-              style={({ pressed }) => [styles.quickSubButton, (!ready || Boolean(error)) && styles.disabled, pressed && styles.pressed]}
+             style={({ pressed }) => [styles.quickSubButton, (!ready || Boolean(error)) && styles.disabled, pressed && styles.pressed]}
             >
               <SymbolView name={{ android: 'photo_camera', ios: 'camera', web: 'photo_camera' }} size={18} tintColor={colors.life} type="hierarchical" />
             </Pressable>
@@ -300,7 +302,7 @@ export default function SpaceScreen() {
               accessibilityRole="button"
               disabled={!ready || Boolean(error) || checkingIn}
               onPress={(event) => { event.stopPropagation(); void handleCheckIn(); }}
-              style={({ pressed }) => [styles.quickSubButton, (!ready || Boolean(error) || checkingIn) && styles.disabled, pressed && styles.pressed]}
+             style={({ pressed }) => [styles.quickSubButton, (!ready || Boolean(error) || checkingIn) && styles.disabled, pressed && styles.pressed]}
             >
               <SymbolView name={{ android: 'my_location', ios: 'location', web: 'my_location' }} size={18} tintColor={colors.life} type="hierarchical" />
             </Pressable>
@@ -327,11 +329,13 @@ export default function SpaceScreen() {
               <Pressable accessibilityLabel="换一条回忆" accessibilityRole="button" onPress={() => void refreshHomeMemory()} style={({ pressed }) => [styles.memoryShuffle, pressed && styles.pressed]}><Text style={styles.memoryShuffleText}>换一个</Text></Pressable>
             </View>
           </View>
-          <Pressable accessibilityRole="button" onPress={() => router.push(`/post/${homeMemory.post.id}`)} style={({ pressed }) => [styles.memoryCard, pressed && styles.pressed]}>
-            {memoryImage ? <MediaThumbnail accessibilityLabel="回忆媒体" item={memoryImage} style={styles.memoryImage} /> : null}
-            <Text numberOfLines={4} style={styles.memoryText}>{memoryExcerpt(homeMemory.post.bodyMarkdown, memoryReadingSource)}</Text>
+          <View style={styles.memoryCard}>
+            <Pressable accessibilityRole="button" onPress={() => router.push(`/post/${homeMemory.post.id}`)} style={({ pressed }) => pressed && styles.pressed}>
+              {memoryImage ? <MediaThumbnail accessibilityLabel="回忆媒体" item={memoryImage} style={styles.memoryImage} /> : null}
+              <Text numberOfLines={4} style={styles.memoryText}>{memoryExcerpt(homeMemory.post.bodyMarkdown, memoryReadingSource)}</Text>
+            </Pressable>
             <PostCommentPreview post={homeMemory.post} />
-          </Pressable>
+          </View>
         </View>
       ) : null}
 
@@ -361,7 +365,7 @@ export default function SpaceScreen() {
       <SectionList<TimelineItem, TimelineSection>
         ref={listRef}
         keyboardShouldPersistTaps="handled"
-        style={styles.feed}
+       style={styles.feed}
         contentContainerStyle={[styles.container, showDesktopCalendar && styles.desktopFeedContainer]}
         keyExtractor={(item) => item.kind === 'post' ? item.post.id : item.checkIn.id}
         ListEmptyComponent={<Text style={styles.empty}>还没有记录。今天，可以从一个小小的坐标开始。</Text>}
@@ -543,14 +547,16 @@ function PostCard({ authorName, highlighted, isFirst, isLast, mediaById, nameSty
   };
 
   return (
-    <Pressable accessibilityLabel={`打开 ${post.dayKey} ${formatTime(post.createdAt)} 的记录${post.liked ? '，已喜欢' : ''}`} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.timelineItem, highlighted && styles.postCardHighlighted, pressed && styles.feedPressed]}>
+    <View style={[styles.timelineItem, highlighted && styles.postCardHighlighted]}>
       <TimelineRail createdAt={post.createdAt} isFirst={isFirst} isLast={isLast} />
       <View style={styles.timelineRight}>
-        <View style={styles.postAuthorRow}>
-          <StyledName numberOfLines={1} style={styles.postAuthor} value={authorName} variant={nameStyle} />
-          {post.pinned ? <View style={styles.postPinnedBadge}><Text style={styles.postPinned}>置顶</Text></View> : null}
-        </View>
-        {renderPostPreviewSegments({ displayMarkdown: orderedMarkdown, expanded, mediaById, onImagePress, onOverflowChange: setBodyOverflowed })}
+        <Pressable accessibilityLabel={`打开 ${post.dayKey} ${formatTime(post.createdAt)} 的记录${post.liked ? '，已喜欢' : ''}`} accessibilityRole="button" onPress={onPress} style={({ pressed }) => pressed && styles.feedPressed}>
+          <View style={styles.postAuthorRow}>
+            <StyledName numberOfLines={1} style={styles.postAuthor} value={authorName} variant={nameStyle} />
+            {post.pinned ? <View style={styles.postPinnedBadge}><Text style={styles.postPinned}>置顶</Text></View> : null}
+          </View>
+        </Pressable>
+        {renderPostPreviewSegments({ displayMarkdown: orderedMarkdown, expanded, mediaById, onImagePress, onOpen: onPress, onOverflowChange: setBodyOverflowed })}
         {hasOverflow && !expanded ? (
           <Pressable accessibilityRole="button" hitSlop={6} onPress={(event) => { event.stopPropagation(); toggleExpanded(); }} style={({ pressed }) => [styles.expandButton, pressed && styles.rowPressed]}>
             <Text style={styles.expandButtonText}>展开全文</Text>
@@ -581,7 +587,7 @@ function PostCard({ authorName, highlighted, isFirst, isLast, mediaById, nameSty
         </View>
         <PostCommentPreview post={post} onEdit={onComment} />
       </View>
-    </Pressable>
+    </View>
   );
 }
 
@@ -612,13 +618,13 @@ function groupPreviewSegments(segments: PreviewSegment[]): RenderSegment[] {
   return grouped;
 }
 
-function renderPostPreviewSegments({ displayMarkdown, expanded, mediaById, onImagePress, onOverflowChange }: { displayMarkdown: string; expanded: boolean; mediaById: Map<string, Media>; onImagePress(index: number, images: Media[]): void; onOverflowChange(overflowed: boolean): void }) {
+function renderPostPreviewSegments({ displayMarkdown, expanded, mediaById, onImagePress, onOpen, onOverflowChange }: { displayMarkdown: string; expanded: boolean; mediaById: Map<string, Media>; onImagePress(index: number, images: Media[]): void; onOpen(): void; onOverflowChange(overflowed: boolean): void }) {
   const segments = groupPreviewSegments(splitPreviewSegments(displayMarkdown));
   const images = segments.flatMap((segment) => segment.type === 'image-group' ? segment.items : []).map((segment) => mediaById.get(segment.id)).filter((item): item is Media => Boolean(item));
   const imageIndexes = new Map(images.map((item, index) => [item.id, index]));
   return <>{segments.map((segment, index) => {
     if (segment.type === 'markdown') {
-      return <View key={`markdown_${index}`} pointerEvents="none" style={styles.postMarkdownFrame}><MarkdownView dom={{ containerStyle: styles.postMarkdown, matchContents: true, scrollEnabled: false, style: styles.postMarkdown }} markdown={segment.value.trim()} maxHeight={expanded ? undefined : POST_PREVIEW_MAX_HEIGHT} media={[]} onOverflowChange={onOverflowChange} preview theme={editorTheme()} variant="feed" /></View>;
+      return <Pressable key={`markdown_${index}`} accessibilityRole="button" onPress={onOpen} style={({ pressed }) => pressed && styles.feedPressed}><View style={[styles.postMarkdownFrame, { pointerEvents: 'none' }]}><MarkdownView dom={{ containerStyle: styles.postMarkdown, matchContents: true, scrollEnabled: false, style: styles.postMarkdown }} markdown={segment.value.trim()} maxHeight={expanded ? undefined : POST_PREVIEW_MAX_HEIGHT} media={[]} onOverflowChange={onOverflowChange} preview theme={editorTheme()} variant="feed" /></View></Pressable>;
     }
     if (segment.type === 'image-group') {
       const resolved = segment.items
@@ -652,7 +658,7 @@ function renderPostPreviewSegments({ displayMarkdown, expanded, mediaById, onIma
                 accessibilityLabel={entry.alt || '预览记录媒体'}
                 accessibilityRole="button"
                 onPress={(event) => { event.stopPropagation(); onImagePress(imageIndex, images); }}
-                style={({ pressed }) => [twoColumn ? styles.postGridTileTwo : styles.postGridTileThree, pressed && styles.rowPressed]}
+               style={({ pressed }) => [twoColumn ? styles.postGridTileTwo : styles.postGridTileThree, pressed && styles.rowPressed]}
               >
                 <MediaThumbnail accessibilityLabel={entry.alt || '记录图片'} item={entry.item} style={styles.postGridMedia} />
                 {showOverflowBadge ? <View style={styles.postImageOverflowBadge}><Text style={styles.postImageOverflowText}>+{overflowCount}</Text></View> : null}
@@ -836,6 +842,8 @@ const styles = createThemedStyles(() => ({
   stateMessage: { marginBottom: spacing.sm, color: colors.inkFaint, fontSize: typography.size.caption },
   errorMessage: { marginBottom: spacing.sm, color: colors.danger, fontSize: typography.size.caption, lineHeight: 18 },
   checkCard: { padding: 20, overflow: 'hidden', borderWidth: 1, borderColor: colors.line, ...HERO_BOOK_RADIUS, backgroundColor: colors.sheet },
+  checkCardDesktop: { padding: 24, boxShadow: '0 24px 52px rgba(23, 61, 48, 0.08)' },
+  checkCardWatermark: { position: 'absolute', top: -18, right: 22, color: colors.life, fontFamily: typography.display, fontSize: 152, lineHeight: 152, opacity: 0.06 },
   checkCardDone: { borderColor: colors.lifeLine },
   memoryTraceCard: { borderColor: colors.lifeLine },
   checkCardAccent: { position: 'absolute', top: 0, right: 24, width: 64, height: 4, borderBottomLeftRadius: 2, borderBottomRightRadius: 2, backgroundColor: colors.life },
@@ -853,11 +861,12 @@ const styles = createThemedStyles(() => ({
   memoryPageDotActive: { width: 13, backgroundColor: colors.life },
   cardBody: {},
   cardTitle: { marginTop: 12, color: colors.ink, fontFamily: typography.display, fontSize: 24, lineHeight: 32 },
+  cardTitleDesktop: { fontSize: 30, lineHeight: 38, letterSpacing: 0.3 },
   cardTitleCount: { fontFamily: typography.display, fontSize: 26, fontWeight: '600', ...TABULAR_NUMS },
   heroActions: { marginTop: 20, flexDirection: 'row', alignItems: 'center', gap: 10 },
   primaryButton: { flex: 1, height: 44, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 12, backgroundColor: colors.life },
   primaryButtonText: { color: colors.onLife, fontSize: 14.5, fontWeight: '600' },
-  quickSubButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.lifeLight },
+  quickSubButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 22, backgroundColor: colors.lifeLight },
   memoryTraceDescription: { marginTop: 12, color: colors.inkSoft, fontSize: 14.5, lineHeight: 23 },
   memoryTraceStats: { marginTop: 16, paddingTop: 12, flexDirection: 'row', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.lifeLine },
   memoryTraceStat: { flex: 1, alignItems: 'center' },
