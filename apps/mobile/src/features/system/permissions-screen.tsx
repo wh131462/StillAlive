@@ -7,6 +7,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { ToolPageHeader } from '../../shared/components/tool-page-header';
+import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
+import { desktopContentStyle } from '../../shared/theme/desktop-layout';
 import { getAppPermissionStatus, openAppSettings } from '../../infrastructure/platform/app-permissions';
 import type { AppPermission, AppPermissionStatus } from '../../infrastructure/platform/app-permissions';
 import { expoBirthdayNotificationAdapter } from '../../infrastructure/notifications/expo-notifications';
@@ -67,7 +69,7 @@ export default function PermissionsScreen() {
 
   return <SafeAreaView style={styles.safeArea}>
     <ToolPageHeader onBack={() => router.back()} title="系统权限" />
-    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <ScrollView contentContainerStyle={[styles.content, isDesktopShell() && desktopContentStyle]} showsVerticalScrollIndicator={false}>
       <View style={styles.sectionHeader}>
         <View>
           <Text style={styles.sectionTitle}>当前状态</Text>
