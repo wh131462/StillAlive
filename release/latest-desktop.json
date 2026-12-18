@@ -1,12 +1,12 @@
 {
-  "versionName": "1.1.31",
-  "releaseUrl": "https://github.com/wh131462/StillAlive/releases/tag/desktop-v1.1.31",
+  "versionName": "1.1.32",
+  "releaseUrl": "https://github.com/wh131462/StillAlive/releases/tag/desktop-v1.1.32",
   "downloads": {
-    "darwin-arm64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.31/StillAlive-1.1.31-mac-arm64.dmg",
-    "darwin-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.31/StillAlive-1.1.31-mac-x64.dmg",
-    "win32-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.31/StillAlive-1.1.31-win-x64.exe",
-    "linux-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.31/StillAlive-1.1.31-linux-x64.AppImage",
-    "linux-x64-deb": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.31/StillAlive-1.1.31-linux-x64.deb"
+    "darwin-arm64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.32/StillAlive-1.1.32-mac-arm64.dmg",
+    "darwin-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.32/StillAlive-1.1.32-mac-x64.dmg",
+    "win32-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.32/StillAlive-1.1.32-win-x64.exe",
+    "linux-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.32/StillAlive-1.1.32-linux-x64.AppImage",
+    "linux-x64-deb": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.32/StillAlive-1.1.32-linux-x64.deb"
   },
-  "releaseNotes": "桌面端界面全面焕新，统一首页、日历、人物、AI、音乐、书架、账本、密码与设置等页面；新增头像入口、三栏阅读器、内嵌书单歌单、桌面音乐栏和独立文件预览窗口。支持页面操作菜单与前往快捷键，阅读器可筛选目录、保存书摘和查看读书笔记。修复侧栏键盘导航、焦点恢复及热力图适配问题。"
+  "releaseNotes": "桌面端对话页优化：新对话改为加号图标，重新布置历史对话的收起与恢复入口，并移除输入框聚焦描边。\n侧栏收起后仅保留头像，点击头像即可展开侧栏，并取消头像选中高亮。\nmacOS 安装包改用 ad-hoc 本地签名，避免无效签名触发“应用已损坏”提示。"
 }
