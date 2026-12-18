@@ -7,6 +7,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ReaderProvider } from '@epubjs-react-native/core';
+import { FontDisplay, loadAsync as loadFontAsync } from 'expo-font';
+import { MaterialSymbols_400Regular } from '@expo-google-fonts/material-symbols/400Regular';
 import { colors } from '@still-alive/tokens';
 import { AppStateProvider, useAppState } from '../src/application/state/app-state';
 import { AiProvider } from '../src/application/ai/ai-provider';
@@ -25,6 +27,12 @@ import { FeedbackProvider } from '../src/application/feedback-provider';
 import { MediaLibraryPickerProvider } from '../src/application/components/media-library-picker';
 import { DesktopShell } from '../src/application/components/desktop-shell';
 import { isDesktopShell } from '../src/infrastructure/platform/desktop/desktop-bridge';
+
+// SymbolView 首次挂载才加载图标字体会触发 Chrome 的 Slow network/fallback 提示。
+// 提前用 block 策略加载，避免字体下载期间先用回退字形渲染。
+void loadFontAsync({
+  MaterialSymbols_400Regular: { uri: MaterialSymbols_400Regular, display: FontDisplay.BLOCK }
+});
 
 function isFilePreviewWindow(): boolean {
   return Platform.OS === 'web' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('previewWindow') === '1';
@@ -131,7 +139,7 @@ function ThemedNavigator() {
   return (
     <>
       <StatusBar
-        style={launchScreenVisible || preferences.appearanceTheme === 'midnight' ? 'light' : 'dark'}
+       style={launchScreenVisible || preferences.appearanceTheme === 'midnight' ? 'light' : 'dark'}
       />
       {isDesktopShell() ? <DesktopShell>{navigator}</DesktopShell> : navigator}
       {!launchScreenVisible ? <AutomaticUpdateChecker /> : null}

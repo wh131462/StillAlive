@@ -2,14 +2,14 @@ import { useRef } from 'react';
 import { Slot, Tabs, usePathname, useRouter } from 'expo-router';
 import type { RelativePathString } from 'expo-router';
 import { MaterialSymbols_400Regular } from '@expo-google-fonts/material-symbols/400Regular';
-import { useFonts } from 'expo-font';
-import { Animated, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { FontDisplay, useFonts } from 'expo-font';
+import { Animated, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { colors, typography } from '@still-alive/tokens';
 import { useAppState } from '../../src/application/state/app-state';
 import { useAi } from '../../src/application/ai/ai-provider';
-import { applyColorTheme, createThemedStyles } from '../../src/shared/theme/app-theme';
+import { applyColorTheme, createThemedStyles, withAlpha } from '../../src/shared/theme/app-theme';
 import { haptic } from '../../src/shared/haptics';
 import { isDesktopShell } from '../../src/infrastructure/platform/desktop/desktop-bridge';
 
@@ -71,7 +71,9 @@ export default function TabsLayout() {
 }
 
 function MobileTabsLayout() {
-  const [fontsLoaded] = useFonts({ MaterialSymbols_400Regular });
+  const [fontsLoaded] = useFonts({
+    MaterialSymbols_400Regular: { uri: MaterialSymbols_400Regular, display: FontDisplay.BLOCK }
+  });
   const { preferences } = useAppState();
   applyColorTheme(preferences.appearanceTheme);
   return (
@@ -99,7 +101,7 @@ function AppTabBar({ fontsLoaded }: { fontsLoaded: boolean }) {
   const totalHeight = BAR_HEIGHT + Math.max(insets.bottom, 8);
 
   return <View style={[styles.barWrap, { height: totalHeight }]}>
-    <Svg height={totalHeight} pointerEvents="none" style={StyleSheet.absoluteFill} width={width}>
+    <Svg height={totalHeight} style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]} width={width}>
       <Path d={showAi ? dockedBarPath(width, totalHeight) : flatBarPath(width, totalHeight)} fill={colors.sheet} />
       <Path d={showAi ? dockedTopPath(width) : `M0 0 H${width}`} fill="none" stroke={colors.line} strokeWidth={1} />
     </Svg>
@@ -118,20 +120,20 @@ function AiDockButton({ active, onPress }: { active: boolean; onPress(): void })
   const scale = useRef(new Animated.Value(1)).current;
   const sheen = useRef(new Animated.Value(0)).current;
   const animateIn = () => {
-    Animated.spring(scale, { toValue: 0.94, useNativeDriver: true, speed: 26, bounciness: 0 }).start();
+    Animated.spring(scale, { toValue: 0.94, useNativeDriver: Platform.OS !== 'web', speed: 26, bounciness: 0 }).start();
     sheen.setValue(0);
-    Animated.timing(sheen, { toValue: 1, duration: 360, useNativeDriver: true }).start();
+    Animated.timing(sheen, { toValue: 1, duration: 360, useNativeDriver: Platform.OS !== 'web' }).start();
   };
   const animateOut = () => {
-    Animated.spring(scale, { toValue: 1, useNativeDriver: true, speed: 18, bounciness: 9 }).start();
+    Animated.spring(scale, { toValue: 1, useNativeDriver: Platform.OS !== 'web', speed: 18, bounciness: 9 }).start();
   };
   const sheenTranslate = sheen.interpolate({ inputRange: [0, 1], outputRange: [-46, 46] });
   const sheenOpacity = sheen.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, 0.34, 0] });
 
-  return <View pointerEvents="box-none" style={styles.aiDock}>
+  return <View style={[styles.aiDock, { pointerEvents: 'box-none' }]}>
     <Animated.View style={[styles.aiScale, { transform: [{ scale }] }]}>
       <Pressable accessibilityLabel="AI 问答" accessibilityHint="在设置里关闭 AI 后会隐藏这个按钮" accessibilityRole="button" accessibilityState={{ selected: active }} onPress={onPress} onPressIn={animateIn} onPressOut={animateOut} style={[styles.aiButton, active && styles.aiButtonActive]}>
-        <Svg height={AI_SIZE} pointerEvents="none" style={StyleSheet.absoluteFill} viewBox={`0 0 ${AI_SIZE} ${AI_SIZE}`}>
+        <Svg height={AI_SIZE} style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]} viewBox={`0 0 ${AI_SIZE} ${AI_SIZE}`}>
           <Defs>
             <LinearGradient id="ai-ball" x1="0" x2="0.15" y1="0" y2="1">
               <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.22} />
@@ -141,7 +143,7 @@ function AiDockButton({ active, onPress }: { active: boolean; onPress(): void })
           </Defs>
           <Circle cx={AI_RADIUS} cy={AI_RADIUS} fill="url(#ai-ball)" r={AI_RADIUS} />
         </Svg>
-        <Animated.View pointerEvents="none" style={[styles.aiSheen, { opacity: sheenOpacity, transform: [{ translateX: sheenTranslate }, { rotate: '24deg' }] }]} />
+        <Animated.View style={[[styles.aiSheen, { opacity: sheenOpacity, transform: [{ translateX: sheenTranslate }, { rotate: '24deg' }] }], { pointerEvents: 'none' }]} />
         <Text style={styles.aiText}>AI</Text>
       </Pressable>
     </Animated.View>
@@ -167,7 +169,7 @@ const styles = createThemedStyles(() => ({
   centerGap: { width: 84 },
   aiDock: { position: 'absolute', top: -9, left: 0, right: 0, height: AI_DOCK_HEIGHT, alignItems: 'center', justifyContent: 'center' },
   aiScale: { width: AI_SIZE, height: AI_SIZE },
-  aiButton: { width: AI_SIZE, height: AI_SIZE, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: AI_RADIUS, backgroundColor: colors.life, shadowColor: colors.life, shadowOpacity: 0.22, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
+  aiButton: { width: AI_SIZE, height: AI_SIZE, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: AI_RADIUS, backgroundColor: colors.life, boxShadow: `0px 4px 12px ${withAlpha(colors.life, 0.22)}`, elevation: 4 },
   aiButtonActive: { backgroundColor: colors.lifeDeep },
   aiSheen: { position: 'absolute', top: -18, width: 26, height: AI_SIZE + 36, backgroundColor: 'rgba(255, 255, 255, 0.4)' },
   aiText: { color: colors.onLife, fontFamily: typography.display, fontSize: 14, fontWeight: '700', letterSpacing: 1.4 },
