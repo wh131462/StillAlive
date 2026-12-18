@@ -18,7 +18,7 @@ export function AiSegmentedControl<T extends string>({ onChange, options, value 
         accessibilityState={{ selected }}
         key={option.value}
         onPress={() => onChange(option.value)}
-        style={({ pressed }) => [styles.segment, selected && styles.segmentActive, pressed && styles.pressed]}
+       style={({ pressed }) => [styles.segment, selected && styles.segmentActive, pressed && styles.pressed]}
       >
         <Text numberOfLines={1} style={[styles.label, selected && styles.labelActive]}>{option.label}</Text>
       </Pressable>;

@@ -14,6 +14,8 @@ import { ToolPageHeader } from '../../shared/components/tool-page-header';
 import { feedback } from '../../shared/feedback';
 import type { FeedbackButton } from '../../shared/feedback';
 import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
+import { desktopContentStyle } from '../../shared/theme/desktop-layout';
 import { AiProviderFormSheet } from './ai-provider-form-sheet';
 import { aiErrorMessage, formatBalance, formatTokens, providerMetaParts, providerStatusText, providerSubtitle } from './ai-copy';
 
@@ -138,15 +140,16 @@ export default function AiSettingsScreen() {
     : '尚未整理，首次问答会自动整理';
 
   return <SafeAreaView style={styles.safeArea}>
-    <ToolPageHeader onBack={() => router.back()} title="AI 助手" />
-    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <ToolPageHeader onBack={() => router.back()} title="AI 设置" />
+    <ScrollView contentContainerStyle={[styles.content, isDesktopShell() && desktopContentStyle]} showsVerticalScrollIndicator={false}>
       <View style={styles.card}>
         <View style={styles.switchRow}>
           <Text style={styles.rowTitle}>启用 AI</Text>
           <Switch
+            accessibilityLabel="启用 AI"
             ios_backgroundColor={colors.line}
             onValueChange={(next) => void toggleEnabled(next)}
-            style={styles.switchControl}
+           style={styles.switchControl}
             thumbColor={colors.paper}
             trackColor={{ false: colors.line, true: colors.life }}
             value={enabled}
@@ -164,7 +167,7 @@ export default function AiSettingsScreen() {
             accessibilityRole="button"
             key={profile.id}
             onPress={() => openProviderMenu(profile)}
-            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+           style={({ pressed }) => [styles.row, pressed && styles.pressed]}
           >
             <View style={styles.rowCopy}>
               <View style={styles.rowTitleRow}>
@@ -187,7 +190,7 @@ export default function AiSettingsScreen() {
           accessibilityRole="button"
           disabled={!enabled}
           onPress={openCreate}
-          style={({ pressed }) => [styles.row, styles.rowLast, !enabled && styles.disabled, pressed && styles.pressed]}
+         style={({ pressed }) => [styles.row, styles.rowLast, !enabled && styles.disabled, pressed && styles.pressed]}
         >
           <Text style={[styles.rowTitle, styles.accent, !enabled && styles.accentDisabled]}>添加服务商</Text>
         </Pressable>

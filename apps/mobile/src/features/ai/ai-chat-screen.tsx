@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { RelativePathString } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ActivityIndicator, Animated, LayoutAnimation, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Animated, LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 import type { ComponentProps } from 'react';
 import * as Clipboard from 'expo-clipboard';
@@ -648,7 +648,7 @@ export default function AiChatScreen() {
         <ToolPageHeaderAction accessibilityLabel="历史对话" onPress={() => setHistoryOpen(true)}><SymbolView name={{ android: 'history', ios: 'clock', web: 'history' }} size={20} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction>
         <ToolPageHeaderAction accessibilityLabel="新对话" onPress={startNewConversation}><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={20} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction>
       </View>}
-      title={chat.activeConversation?.title ?? 'AI 问答'}
+      title={chat.activeConversation?.title ?? '对话'}
     />
     <View style={[styles.flex, desktop && styles.desktopChatBody]}>
       {desktop && !historyCollapsed ? (
@@ -705,7 +705,7 @@ export default function AiChatScreen() {
                   accessibilityRole="button"
                   key={conversation.id}
                   onPress={() => { autoFollowRef.current = true; setShowScrollToBottom(false); setFailure(null); void chat.open(conversation.id).catch(() => undefined); }}
-                  style={({ pressed }) => [styles.recentRow, index === recentConversations.length - 1 && styles.recentRowLast, pressed && styles.rowPressed]}
+                 style={({ pressed }) => [styles.recentRow, index === recentConversations.length - 1 && styles.recentRowLast, pressed && styles.rowPressed]}
                 >
                   <SymbolView name={{ android: 'history', ios: 'clock', web: 'history' }} size={13} tintColor={colors.inkFaint} type="hierarchical" />
                   <Text numberOfLines={1} style={styles.recentTitle}>{conversation.title}</Text>
@@ -809,7 +809,7 @@ export default function AiChatScreen() {
               setShowScrollToBottom(false);
               scrollToEnd();
             }}
-            style={({ pressed }) => [styles.scrollToBottomButton, pressed && styles.pressed]}
+           style={({ pressed }) => [styles.scrollToBottomButton, pressed && styles.pressed]}
           >
             <SymbolView name={{ android: 'keyboard_arrow_down', ios: 'chevron.down', web: 'keyboard_arrow_down' }} size={18} tintColor={colors.inkSoft} type="hierarchical" />
           </Pressable>
@@ -825,7 +825,7 @@ export default function AiChatScreen() {
             onChangeText={setInput}
             placeholder="问点什么…"
             placeholderTextColor={colors.inkFaint}
-            style={styles.composerInput}
+           style={styles.composerInput}
             value={input}
           />
           <View style={styles.composerFooter}>
@@ -888,7 +888,7 @@ export default function AiChatScreen() {
                 setCitationPreview(null);
                 if (target) openSource(target);
               }}
-              style={({ pressed }) => [styles.citationJumpButton, pressed && styles.pressed]}
+             style={({ pressed }) => [styles.citationJumpButton, pressed && styles.pressed]}
             >
               <Text style={styles.citationJumpText}>定位并查看原文</Text>
               <SymbolView name={{ android: 'arrow_forward', ios: 'arrow.right', web: 'arrow_forward' }} size={15} tintColor={colors.onLife} type="hierarchical" />
@@ -903,17 +903,18 @@ export default function AiChatScreen() {
       <ScrollView nestedScrollEnabled style={styles.sheetList} showsVerticalScrollIndicator={false}>
         {groups.map(([label, items]) => <View key={label}>
           <Text style={styles.sheetSection}>{label}</Text>
-          {items.map((conversation, index) => <Pressable
-            accessibilityRole="button"
-            key={conversation.id}
-            onLongPress={() => showConversationActions(conversation.id, conversation.title)}
-            onPress={() => { autoFollowRef.current = true; setShowScrollToBottom(false); setHistoryOpen(false); setFailure(null); void chat.open(conversation.id).catch(() => undefined); }}
-            style={({ pressed }) => [styles.historyRow, index === items.length - 1 && styles.historyRowLast, pressed && styles.rowPressed]}
-          >
-            <Text numberOfLines={1} style={styles.historyTitle}>{conversation.title}</Text>
-            <Text style={styles.historyTime}>{formatRelativeTime(conversation.updatedAt)}</Text>
+          {items.map((conversation, index) => <View key={conversation.id} style={[styles.historyRow, index === items.length - 1 && styles.historyRowLast]}>
+            <Pressable
+              accessibilityRole="button"
+              onLongPress={() => showConversationActions(conversation.id, conversation.title)}
+              onPress={() => { autoFollowRef.current = true; setShowScrollToBottom(false); setHistoryOpen(false); setFailure(null); void chat.open(conversation.id).catch(() => undefined); }}
+             style={({ pressed }) => [styles.historyRowMain, pressed && styles.rowPressed]}
+            >
+              <Text numberOfLines={1} style={styles.historyTitle}>{conversation.title}</Text>
+              <Text style={styles.historyTime}>{formatRelativeTime(conversation.updatedAt)}</Text>
+            </Pressable>
             <Pressable accessibilityLabel="对话操作" accessibilityRole="button" hitSlop={12} onPress={() => showConversationActions(conversation.id, conversation.title)} style={styles.historyMore}><SymbolView name={{ android: 'more_horiz', ios: 'ellipsis', web: 'more_horiz' }} size={18} tintColor={colors.inkFaint} type="hierarchical" /></Pressable>
-          </Pressable>)}
+          </View>)}
         </View>)}
         {!chat.conversations.length ? <Text style={styles.sheetEmpty}>还没有历史对话</Text> : null}
       </ScrollView>
@@ -977,7 +978,7 @@ function QuotedRecord({ reference }: { reference: AiChatMessageReference }) {
       accessibilityLabel={reference.dayKey ? `查看引用的记录，${reference.dayKey}` : '查看引用的记录'}
       accessibilityRole="button"
       onPress={() => router.push(`/post/${reference.id}` as RelativePathString)}
-      style={({ pressed }) => [styles.quotedRecord, pressed && styles.pressed]}
+     style={({ pressed }) => [styles.quotedRecord, pressed && styles.pressed]}
     >
       <View style={styles.quotedRecordHead}>
         <SymbolView name={{ android: 'format_quote', ios: 'text.quote', web: 'format_quote' }} size={12} tintColor={colors.lifeDeep} type="hierarchical" />
@@ -994,8 +995,8 @@ function ThinkingIndicator() {
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 700, useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 0.35, duration: 700, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 1, duration: 700, useNativeDriver: Platform.OS !== 'web' }),
+        Animated.timing(pulse, { toValue: 0.35, duration: 700, useNativeDriver: Platform.OS !== 'web' }),
       ]),
     );
     loop.start();
@@ -1290,6 +1291,7 @@ const styles = createThemedStyles(() => ({
   sheetList: { minHeight: 0, flexGrow: 0, flexShrink: 1 },
   sheetSection: { paddingTop: spacing.md, paddingBottom: spacing.xs, color: colors.inkFaint, fontSize: typography.size.label },
   historyRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
+  historyRowMain: { flex: 1, minWidth: 0, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   historyRowLast: { borderBottomWidth: 0 },
   historyTitle: { flex: 1, color: colors.ink, fontSize: typography.size.bodyLarge },
   historyTime: { color: colors.inkFaint, fontSize: typography.size.meta, ...TABULAR_NUMS },

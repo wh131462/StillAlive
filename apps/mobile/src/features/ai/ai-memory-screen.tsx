@@ -7,6 +7,8 @@ import { useKnowledge } from '../../application/knowledge/knowledge-provider';
 import { ToolPageHeader, ToolPageHeaderTextAction } from '../../shared/components/tool-page-header';
 import { feedback } from '../../shared/feedback';
 import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
+import { desktopContentStyle } from '../../shared/theme/desktop-layout';
 import { AiSegmentedControl } from './ai-segmented-control';
 import { formatRelativeTime } from './ai-copy';
 
@@ -102,7 +104,7 @@ export default function AiMemoryScreen() {
 
   return <SafeAreaView style={styles.safeArea}>
     <ToolPageHeader onBack={() => router.back()} right={<ToolPageHeaderTextAction accessibilityLabel="清空记忆" label="清空" onPress={clearAll} />} title="记忆" />
-    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <ScrollView contentContainerStyle={[styles.content, isDesktopShell() && desktopContentStyle]} showsVerticalScrollIndicator={false}>
       <View style={styles.card}>
         <SwitchRow checked={knowledge.memoryEnabled} label="启用记忆" onPress={() => void knowledge.setMemoryEnabled(!knowledge.memoryEnabled).catch(() => feedback.alert('设置失败', '请稍后重试'))} />
         <View style={styles.separator} />
@@ -175,9 +177,10 @@ function SwitchRow({ checked, label, onPress }: { checked: boolean; label: strin
   return <View style={styles.switchRow}>
     <Text style={styles.switchLabel}>{label}</Text>
     <Switch
+      accessibilityLabel={label}
       ios_backgroundColor={colors.line}
       onValueChange={onPress}
-      style={styles.switchControl}
+     style={styles.switchControl}
       thumbColor={colors.paper}
       trackColor={{ false: colors.line, true: colors.life }}
       value={checked}

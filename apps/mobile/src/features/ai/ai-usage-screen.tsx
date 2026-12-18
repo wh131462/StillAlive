@@ -7,6 +7,8 @@ import { useAi } from '../../application/ai/ai-provider';
 import type { AiUsageRecord } from '../../infrastructure/ai/ai-types';
 import { ToolPageHeader } from '../../shared/components/tool-page-header';
 import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
+import { desktopContentStyle } from '../../shared/theme/desktop-layout';
 import { AiSegmentedControl } from './ai-segmented-control';
 import { formatTokens, groupUsage, summarizeUsage, usageErrorLabel } from './ai-copy';
 
@@ -30,7 +32,7 @@ export default function AiUsageScreen() {
 
   return <SafeAreaView style={styles.safeArea}>
     <ToolPageHeader onBack={() => router.back()} title="AI 用量" />
-    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <ScrollView contentContainerStyle={[styles.content, isDesktopShell() && desktopContentStyle]} showsVerticalScrollIndicator={false}>
       <AiSegmentedControl onChange={(next) => setRange(next)} options={RANGES} value={range} />
 
       <View style={styles.card}>
