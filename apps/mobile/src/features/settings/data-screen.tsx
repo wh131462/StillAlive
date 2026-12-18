@@ -36,7 +36,7 @@ export default function DataScreen() {
   return <SafeAreaView edges={['top']} style={styles.safeArea}>
     <ScrollView contentContainerStyle={[styles.content, desktop && desktopContentStyle]} showsVerticalScrollIndicator={false}>
       <TabPageHeader
-        action={<Pressable accessibilityLabel="设置" onPress={() => router.push('/settings')} style={styles.settingsButton}><SymbolView name={{ android: 'settings', ios: 'gearshape', web: 'settings' }} size={20} tintColor={colors.inkSoft} type="hierarchical" /></Pressable>}
+        action={<Pressable accessibilityLabel="设置" accessibilityRole="button" onPress={() => router.push('/settings')} style={styles.settingsButton}><SymbolView name={{ android: 'settings', ios: 'gearshape', web: 'settings' }} size={20} tintColor={colors.inkSoft} type="hierarchical" /></Pressable>}
         eyebrow="PROFILE"
         title="我的"
       />

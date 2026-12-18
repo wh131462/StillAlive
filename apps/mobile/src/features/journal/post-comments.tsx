@@ -57,7 +57,7 @@ export function PostComments({ post, onEdit, preview = false }: { post: Post; on
     {comments.map((comment) => {
       const images = (comment.mediaIds ?? []).map((id) => media.find((item) => item.id === id));
       const visibleImages = preview ? images.slice(0, 3) : images;
-      return <Pressable accessibilityHint="长按编辑或删除评论" accessibilityLabel={`${author}的评论${comment.body ? `：${comment.body}` : '，包含图片'}`} key={comment.id} onLongPress={(event) => { event.stopPropagation(); actions(comment); }} onPress={(event) => { event.stopPropagation(); if (preview) router.push(`/post/${post.id}`); }} style={({ pressed }) => [styles.comment, pressed && styles.commentPressed]}>
+      return <Pressable accessibilityHint="长按编辑或删除评论" accessibilityLabel={`${author}的评论${comment.body ? `：${comment.body}` : '，包含图片'}`} accessibilityRole="button" key={comment.id} onLongPress={(event) => { event.stopPropagation(); actions(comment); }} onPress={(event) => { event.stopPropagation(); if (preview) router.push(`/post/${post.id}`); }} style={({ pressed }) => [styles.comment, pressed && styles.commentPressed]}>
         <Text numberOfLines={preview ? 3 : undefined} style={styles.body}><Text style={styles.author}>{author}：</Text>{comment.body}</Text>
         {images.length ? <View style={styles.images}>{visibleImages.map((item, index) => <Pressable accessibilityLabel={`查看评论图片 ${index + 1}`} accessibilityRole="button" key={comment.mediaIds![index]} onLongPress={(event) => { event.stopPropagation(); actions(comment); }} onPress={(event) => {
           event.stopPropagation();

@@ -11,6 +11,7 @@ import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { ToolPageHeader, ToolPageHeaderAction, ToolPageHeaderTextAction } from '../../shared/components/tool-page-header';
 import { personDisplayName } from './person-profile';
 import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
+import { AlbumDetail } from './person-album-screen';
 
 export default function PersonAlbumsScreen() {
   const router = useRouter();
@@ -23,6 +24,7 @@ export default function PersonAlbumsScreen() {
   const [creating, setCreating] = useState(false);
   const [managing, setManaging] = useState(false);
   const [name, setName] = useState('');
+  const [desktopAlbumId, setDesktopAlbumId] = useState<string | null>(null);
   const desktop = isDesktopShell();
   const { width: windowWidth } = useWindowDimensions();
   const [gridWidth, setGridWidth] = useState(0);
@@ -41,38 +43,54 @@ export default function PersonAlbumsScreen() {
   const createNewAlbum = async () => {
     if (!name.trim()) return;
     try {
-      await createAlbum(ownerId, name);
+      const album = await createAlbum(ownerId, name);
       setCreating(false);
       setName('');
+      if (desktop) setDesktopAlbumId(album.id);
     } catch (cause) {
       feedback.alert('创建失败', cause instanceof Error ? cause.message : '请稍后重试。');
     }
   };
 
+  const openAlbum = (albumId: string) => {
+    if (desktop) {
+      setDesktopAlbumId(albumId);
+      return;
+    }
+    router.push({ pathname: '/person/album', params: { albumId } });
+  };
+
+  const desktopAlbum = desktopAlbumId ? ownerAlbums.find((album) => album.id === desktopAlbumId) ?? null : null;
+
   if (personId && !person) return <SafeAreaView style={styles.safeArea}><ToolPageHeader onBack={() => router.back()} title="人物相册" /><Text style={styles.missing}>人物不存在或已删除。</Text></SafeAreaView>;
   return <SafeAreaView style={styles.safeArea}>
     <ToolPageHeader
       onBack={() => router.back()}
-      right={desktop ? (
+      right={desktopAlbum ? undefined : desktop ? (
         <View style={styles.headerActions}>
           <ToolPageHeaderTextAction accessibilityLabel={managing ? '完成整理' : '整理相册'} label={managing ? '完成' : '整理'} onPress={() => setManaging((value) => !value)} />
           <ToolPageHeaderTextAction accessibilityLabel="新建相册" emphasized label="新建相册" onPress={() => setCreating(true)} />
         </View>
       ) : <><ToolPageHeaderAction accessibilityLabel={managing ? '完成整理' : '整理相册'} active={managing} onPress={() => setManaging((value) => !value)}><SymbolView name={{ android: managing ? 'done' : 'swap_vert', ios: managing ? 'checkmark' : 'arrow.up.arrow.down', web: managing ? 'done' : 'swap_vert' }} size={20} tintColor={colors.life} type="hierarchical" /></ToolPageHeaderAction><ToolPageHeaderAction accessibilityLabel="新建相册" onPress={() => setCreating(true)}><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={20} tintColor={colors.life} type="hierarchical" /></ToolPageHeaderAction></>}
+      showBackOnDesktop={Boolean(personId)}
       title={person ? `${displayName}的相册` : '我的相册'}
     />
+    {desktopAlbum ? (
+      <AlbumDetail albumId={desktopAlbum.id} embedded onClose={() => setDesktopAlbumId(null)} />
+    ) : (
     <ScrollView contentContainerStyle={[styles.content, desktop && styles.desktopContent]}>
       {ownerAlbums.length ? <View onLayout={(event) => setGridWidth(event.nativeEvent.layout.width)} style={[styles.grid, desktop && styles.desktopGrid]}>{ownerAlbums.map((album, index) => {
         const relations = albumMedia.filter((item) => item.albumId === album.id).sort((a, b) => a.sortOrder - b.sortOrder);
         const coverId = album.coverMediaId ?? relations[0]?.mediaId;
         const cover = media.find((item) => item.id === coverId);
-        return <Pressable key={album.id} onPress={() => router.push({ pathname: '/person/album', params: { albumId: album.id } })} style={({ pressed }) => [styles.album, desktop && { width: albumWidth }, pressed && styles.pressed]}>
-          <View><AlbumCover uri={cover?.localPath} />{managing ? <View style={styles.sortOverlay}><Pressable accessibilityLabel="上移相册" disabled={index === 0} onPress={(event) => { event.stopPropagation(); void move(index, -1); }} style={[styles.sortButton, index === 0 && styles.disabled]}><SymbolView name={{ android: 'arrow_back', ios: 'arrow.left', web: 'arrow_back' }} size={17} tintColor={colors.life} type="hierarchical" /></Pressable><View style={styles.sortDivider} /><Pressable accessibilityLabel="下移相册" disabled={index === ownerAlbums.length - 1} onPress={(event) => { event.stopPropagation(); void move(index, 1); }} style={[styles.sortButton, index === ownerAlbums.length - 1 && styles.disabled]}><SymbolView name={{ android: 'arrow_forward', ios: 'arrow.right', web: 'arrow_forward' }} size={17} tintColor={colors.life} type="hierarchical" /></Pressable></View> : null}</View>
+        return <Pressable accessibilityLabel={`${album.name}，${relations.length} 个媒体`} accessibilityRole="button" key={album.id} onPress={() => openAlbum(album.id)} style={({ pressed }) => [styles.album, desktop && { width: albumWidth }, pressed && styles.pressed]}>
+          <View><AlbumCover uri={cover?.localPath} />{managing ? <View style={styles.sortOverlay}><Pressable accessibilityLabel="上移相册" accessibilityRole="button" disabled={index === 0} onPress={(event) => { event.stopPropagation(); void move(index, -1); }} style={[styles.sortButton, index === 0 && styles.disabled]}><SymbolView name={{ android: 'arrow_back', ios: 'arrow.left', web: 'arrow_back' }} size={17} tintColor={colors.life} type="hierarchical" /></Pressable><View style={styles.sortDivider} /><Pressable accessibilityLabel="下移相册" accessibilityRole="button" disabled={index === ownerAlbums.length - 1} onPress={(event) => { event.stopPropagation(); void move(index, 1); }} style={[styles.sortButton, index === ownerAlbums.length - 1 && styles.disabled]}><SymbolView name={{ android: 'arrow_forward', ios: 'arrow.right', web: 'arrow_forward' }} size={17} tintColor={colors.life} type="hierarchical" /></Pressable></View> : null}</View>
           <View style={styles.albumCopy}><Text numberOfLines={1} style={styles.albumName}>{album.name}</Text><Text style={styles.albumMeta}>{relations.length} 个媒体</Text></View>
         </Pressable>;
-      })}</View> : <Pressable onPress={() => setCreating(true)} style={[styles.empty, desktop && styles.desktopEmpty]}><View style={styles.emptyIcon}><SymbolView name={{ android: 'create_new_folder', ios: 'folder.badge.plus', web: 'create_new_folder' }} size={26} tintColor={colors.life} type="hierarchical" /></View><Text style={styles.emptyTitle}>还没有相册</Text><Text style={styles.emptyAction}>新建相册</Text></Pressable>}
+      })}</View> : <Pressable accessibilityRole="button" onPress={() => setCreating(true)} style={[styles.empty, desktop && styles.desktopEmpty]}><View style={styles.emptyIcon}><SymbolView name={{ android: 'create_new_folder', ios: 'folder.badge.plus', web: 'create_new_folder' }} size={26} tintColor={colors.life} type="hierarchical" /></View><Text style={styles.emptyTitle}>还没有相册</Text><Text style={styles.emptyAction}>新建相册</Text></Pressable>}
     </ScrollView>
-    <DraggableBottomSheet keyboardAvoiding onClose={() => setCreating(false)} open={creating} sheetStyle={styles.sheet}><Text style={styles.sheetTitle}>新建相册</Text><TextInput maxLength={40} onChangeText={setName} onSubmitEditing={() => void createNewAlbum()} placeholder="相册名称" placeholderTextColor={colors.inkFaint} returnKeyType="done" style={styles.input} value={name} /><Pressable disabled={!name.trim()} onPress={() => void createNewAlbum()} style={[styles.confirm, !name.trim() && styles.disabled]}><Text style={styles.confirmText}>创建相册</Text></Pressable></DraggableBottomSheet>
+    )}
+    <DraggableBottomSheet keyboardAvoiding onClose={() => setCreating(false)} open={creating} sheetStyle={styles.sheet}><Text style={styles.sheetTitle}>新建相册</Text><TextInput maxLength={40} onChangeText={setName} onSubmitEditing={() => void createNewAlbum()} placeholder="相册名称" placeholderTextColor={colors.inkFaint} returnKeyType="done" style={styles.input} value={name} /><Pressable accessibilityRole="button" disabled={!name.trim()} onPress={() => void createNewAlbum()} style={[styles.confirm, !name.trim() && styles.disabled]}><Text style={styles.confirmText}>创建相册</Text></Pressable></DraggableBottomSheet>
   </SafeAreaView>;
 }
 

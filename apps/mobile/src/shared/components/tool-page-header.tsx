@@ -1,9 +1,13 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { usePathname } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import { createThemedStyles, TABULAR_NUMS } from '../theme/app-theme';
 import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
+
+// 桌面端左侧栏直达的一级页面，页面头部不再重复显示返回箭头。
+const DESKTOP_PRIMARY_ROUTES = ['/', '/time', '/people', '/data', '/ai', '/person/albums', '/music-box', '/bookshelf', '/ledger', '/vault', '/settings'];
 
 interface ToolPageHeaderProps {
   backAccessibilityLabel?: string;
@@ -42,9 +46,9 @@ interface ToolPageOverviewProps {
 
 export function ToolPageHeader({ backAccessibilityLabel = '返回', backDisabled = false, backLabel, onBack, right, showBackOnDesktop = false, subtitle, title }: ToolPageHeaderProps) {
   const desktop = isDesktopShell();
-  // 桌面端一级导航由左侧栏承载，页面头部的返回箭头是冗余入口；只有带文字的返回（如选择器的「取消」）保留。
-  // 二级页面（如密码本安全设置）没有侧栏直达入口，可显式保留返回箭头。
-  const showBack = !desktop || Boolean(backLabel) || showBackOnDesktop;
+  const pathname = usePathname();
+  // 桌面端只有侧栏一级页面隐藏返回箭头；二级页面（书单、歌单、设置子页等）必须可返回。
+  const showBack = !desktop || Boolean(backLabel) || showBackOnDesktop || !DESKTOP_PRIMARY_ROUTES.includes(pathname);
   return (
     <View style={[styles.header, desktop && styles.desktopHeader]}>
       {showBack ? <View style={[styles.headerSide, desktop && styles.desktopHeaderSide]}>
