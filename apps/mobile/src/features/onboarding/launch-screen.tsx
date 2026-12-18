@@ -271,7 +271,7 @@ const styles = StyleSheet.create({
     width: 18,
   },
   cornerIndexText: {
-    color: 'rgba(244, 246, 239, 0.68)',
+    color: 'rgba(244, 246, 239, 0.78)',
     fontFamily: 'monospace',
     fontSize: 9,
     fontVariant: ['tabular-nums'],
@@ -323,7 +323,7 @@ const styles = StyleSheet.create({
     marginTop: -42,
   },
   eyebrow: {
-    color: 'rgba(244, 246, 239, 0.64)',
+    color: 'rgba(244, 246, 239, 0.78)',
     fontFamily: 'monospace',
     fontSize: 9,
     fontWeight: '600',
@@ -376,7 +376,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   loadingText: {
-    color: 'rgba(244, 246, 239, 0.48)',
+    color: 'rgba(244, 246, 239, 0.78)',
     fontFamily: 'monospace',
     fontSize: 8,
     fontWeight: '600',

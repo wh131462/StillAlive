@@ -28,10 +28,14 @@ import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-br
 import { desktopContentStyle } from '../../shared/theme/desktop-layout';
 
 export default function MusicPlaylistScreen() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  return <MusicPlaylistDetail playlistId={typeof id === 'string' ? id : null} />;
+}
+
+export function MusicPlaylistDetail({ embedded = false, onClose, playlistId }: { embedded?: boolean; onClose?(): void; playlistId: string | null }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const desktop = isDesktopShell();
-  const { id } = useLocalSearchParams<{ id?: string }>();
   const { addMusicTracksToPlaylist, deleteMusicPlaylist, discardMedia, importMusicTrack, media, musicCollectionEntries, musicPlaylistEntries, musicPlaylists, musicTracks, removeMusicTrackFromPlaylist, renameMusicPlaylist, setMusicPlaylistCover, setMusicTrackCover, updateMusicTrack } = useAppState();
   const player = useMusicPlayer();
   const [manageVisible, setManageVisible] = useState(false);
@@ -50,14 +54,14 @@ export default function MusicPlaylistScreen() {
   const [pendingCover, setPendingCover] = useState<Media | null>(null);
   const [readingMetadata, setReadingMetadata] = useState(false);
   const importingRef = useRef(false);
-  const playlist = musicPlaylists.find((item) => item.id === id);
+  const playlist = musicPlaylists.find((item) => item.id === playlistId);
   const tracks = useMemo(() => {
     const byId = new Map(musicTracks.map((track) => [track.id, track]));
     return musicPlaylistEntries
-      .filter((entry) => entry.playlistId === id)
+      .filter((entry) => entry.playlistId === playlistId)
       .map((entry) => byId.get(entry.trackId))
       .filter((track): track is MusicTrack => Boolean(track));
-  }, [id, musicPlaylistEntries, musicTracks]);
+  }, [musicPlaylistEntries, musicTracks, playlistId]);
   const selfTracks = useMemo(() => orderMusicTracksByCollectionEntries(musicTracks, musicCollectionEntries.filter((entry) => entry.targetType === 'self')), [musicCollectionEntries, musicTracks]);
   const trackIds = useMemo(() => new Set(tracks.map((track) => track.id)), [tracks]);
   const availableTracks = useMemo(() => selfTracks.filter((track) => !trackIds.has(track.id)), [selfTracks, trackIds]);
@@ -198,12 +202,17 @@ export default function MusicPlaylistScreen() {
     ]);
   };
 
+  const leave = () => {
+    if (embedded) onClose?.();
+    else router.back();
+  };
+
   const confirmDeletePlaylist = () => {
     if (!playlist) return;
     setManageVisible(false);
     feedback.alert('删除歌单？', '只会删除歌单，不会删除音乐盒中的歌曲。', [
       { text: '取消', style: 'cancel' },
-      { text: '删除', style: 'destructive', onPress: () => void deleteMusicPlaylist(playlist.id).then(() => router.back()).catch((cause: unknown) => feedback.alert('删除失败', cause instanceof Error ? cause.message : '请稍后重试。')) },
+      { text: '删除', style: 'destructive', onPress: () => void deleteMusicPlaylist(playlist.id).then(leave).catch((cause: unknown) => feedback.alert('删除失败', cause instanceof Error ? cause.message : '请稍后重试。')) },
     ]);
   };
 
@@ -256,16 +265,13 @@ export default function MusicPlaylistScreen() {
 
   const showTrackActions = useCallback((track: MusicTrack) => setActionTrack(track), []);
 
-  if (!playlist) return (
-    <SafeAreaView style={styles.safe}>
-      <ToolPageHeader onBack={() => router.back()} title="歌单" />
-      <View style={styles.missing}><Text style={styles.emptyTitle}>歌单不存在</Text><Text style={styles.emptyText}>它可能已经被删除。</Text></View>
-    </SafeAreaView>
-  );
+  if (!playlist) return embedded
+    ? <View style={styles.embeddedRoot}><ToolPageHeader onBack={leave} showBackOnDesktop title="歌单" /><View style={styles.missing}><Text style={styles.emptyTitle}>歌单不存在</Text><Text style={styles.emptyText}>它可能已经被删除。</Text></View></View>
+    : <SafeAreaView style={styles.safe}><ToolPageHeader onBack={() => router.back()} title="歌单" /><View style={styles.missing}><Text style={styles.emptyTitle}>歌单不存在</Text><Text style={styles.emptyText}>它可能已经被删除。</Text></View></SafeAreaView>;
 
-  return (
-    <SafeAreaView style={styles.safe}>
-      <ToolPageHeader onBack={() => router.back()} right={<ToolPageHeaderAction accessibilityLabel="管理歌单" onPress={() => setManageVisible(true)}><VerticalMoreIcon /></ToolPageHeaderAction>} title={playlist.name} />
+  const content = (
+    <>
+      <ToolPageHeader onBack={leave} right={<ToolPageHeaderAction accessibilityLabel="管理歌单" onPress={() => setManageVisible(true)}><VerticalMoreIcon /></ToolPageHeaderAction>} showBackOnDesktop={embedded} title={playlist.name} />
 
       <ScrollView contentContainerStyle={[styles.content, desktop && desktopContentStyle, player.currentTrack && styles.contentPlaying]}>
         <View style={styles.summary}><MusicCover media={media.find((item) => item.id === playlist.coverMediaId)} size={82} style={styles.summaryCover} /><View style={styles.summaryCopy}><Text style={styles.summaryMeta}>{tracks.length} 首歌曲</Text></View></View>
@@ -313,8 +319,11 @@ export default function MusicPlaylistScreen() {
       <DraggableBottomSheet keyboardAvoiding onClose={() => setRenameVisible(false)} open={renameVisible} sheetStyle={styles.editSheet}>
         <Text style={styles.sheetTitle}>重命名歌单</Text><TextInput autoFocus maxLength={40} onChangeText={setPlaylistName} onSubmitEditing={() => void saveName()} placeholder="输入歌单名称" placeholderTextColor={colors.inkFaint} returnKeyType="done" selectTextOnFocus style={[styles.editInput, styles.renameInput]} value={playlistName} /><Pressable disabled={!playlistName.trim()} onPress={() => void saveName()} style={[styles.confirmButton, !playlistName.trim() && styles.disabled]}><Text style={styles.confirmButtonText}>保存</Text></Pressable>
       </DraggableBottomSheet>
-    </SafeAreaView>
+    </>
   );
+
+  if (embedded) return <View style={styles.embeddedRoot}>{content}</View>;
+  return <SafeAreaView style={styles.safe}>{content}</SafeAreaView>;
 }
 
 const TrackRow = memo(function TrackRow({ media, onMore, onPlay, selected, track }: { media: Media[]; onMore(track: MusicTrack): void; onPlay(track: MusicTrack): void; selected: boolean; track: MusicTrack }) {
@@ -342,6 +351,7 @@ function formatDuration(durationMs: number | null): string {
 const styles = createThemedStyles(() => ({
   flex: { flex: 1 },
   safe: { flex: 1, backgroundColor: colors.paper },
+  embeddedRoot: { flex: 1, minHeight: 0, backgroundColor: colors.paper },
   content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl },
   contentPlaying: { paddingBottom: 150 },
   summary: { paddingTop: spacing.md, paddingBottom: spacing.lg, flexDirection: 'row', alignItems: 'center' },

@@ -18,6 +18,7 @@ import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
 import { ToolPageHeader, ToolPageHeaderAction, ToolPageHeaderTextAction } from '../../shared/components/tool-page-header';
 import { BookListCover } from './book-list-cover';
+import { BookListDetail } from './book-list-screen';
 import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
 import { ExcerptsContent } from './excerpts-screen';
 
@@ -56,6 +57,7 @@ export default function BookshelfScreen() {
   const [coverBackfillTick, setCoverBackfillTick] = useState(0);
   const [desktopGridWidth, setDesktopGridWidth] = useState(0);
   const [desktopSection, setDesktopSection] = useState<'books' | 'excerpts'>('books');
+  const [desktopListId, setDesktopListId] = useState<string | null>(null);
 
   booksRef.current = books;
   discardMediaRef.current = discardMedia;
@@ -126,17 +128,24 @@ export default function BookshelfScreen() {
   const createList = async () => {
     if (!listName.trim()) return;
     try {
-      await createBookList(listName);
+      const list = await createBookList(listName);
       setListName('');
       setCreateListVisible(false);
+      if (desktop) setDesktopListId(list.id);
     } catch (cause) {
       feedback.alert('创建失败', cause instanceof Error ? cause.message : '请稍后重试。');
     }
   };
 
   const openList = (list: BookList) => {
+    if (desktop) {
+      setDesktopListId(list.id);
+      return;
+    }
     router.push({ pathname: '/book-list', params: { id: list.id } } as never);
   };
+
+  const desktopList = desktopListId ? bookLists.find((list) => list.id === desktopListId) ?? null : null;
 
   const importBooks = async (source: 'files' | 'directory') => {
     setImportOptionsVisible(false);
@@ -442,12 +451,12 @@ export default function BookshelfScreen() {
       <View style={styles.desktopBody}>
         <ScrollView contentContainerStyle={styles.desktopRailContent} showsVerticalScrollIndicator={false} style={styles.desktopRail}>
           <Text style={styles.desktopRailCap}>书库</Text>
-          <Pressable accessibilityRole="button" accessibilityState={{ selected: desktopSection === 'books' }} onPress={() => setDesktopSection('books')} style={({ pressed }) => [styles.desktopRailItem, desktopSection === 'books' && styles.desktopRailItemActive, pressed && styles.pressed]}>
+          <Pressable accessibilityRole="button" accessibilityState={{ selected: desktopSection === 'books' && !desktopList }} onPress={() => { setDesktopSection('books'); setDesktopListId(null); }} style={({ pressed }) => [styles.desktopRailItem, desktopSection === 'books' && !desktopList && styles.desktopRailItemActive, pressed && styles.pressed]}>
             <View style={styles.desktopRailIcon}><SymbolView name={{ android: 'menu_book', ios: 'books.vertical', web: 'menu_book' }} size={17} tintColor={desktopSection === 'books' ? colors.life : colors.inkFaint} type="hierarchical" /></View>
             <Text style={desktopSection === 'books' ? styles.desktopRailLabel : styles.desktopRailLabelMuted}>全部书籍</Text>
             <Text style={styles.desktopRailCount}>{books.length}</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="查看全部书摘" accessibilityState={{ selected: desktopSection === 'excerpts' }} onPress={() => setDesktopSection('excerpts')} style={({ pressed }) => [styles.desktopRailItem, desktopSection === 'excerpts' && styles.desktopRailItemActive, pressed && styles.pressed]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="查看全部书摘" accessibilityState={{ selected: desktopSection === 'excerpts' && !desktopList }} onPress={() => { setDesktopSection('excerpts'); setDesktopListId(null); }} style={({ pressed }) => [styles.desktopRailItem, desktopSection === 'excerpts' && !desktopList && styles.desktopRailItemActive, pressed && styles.pressed]}>
             <View style={styles.desktopRailIcon}><SymbolView name={{ android: 'format_quote', ios: 'quote.bubble', web: 'format_quote' }} size={17} tintColor={desktopSection === 'excerpts' ? colors.life : colors.inkFaint} type="hierarchical" /></View>
             <Text style={desktopSection === 'excerpts' ? styles.desktopRailLabel : styles.desktopRailLabelMuted}>全部书摘</Text>
             <Text style={styles.desktopRailCount}>{bookExcerpts.length}</Text>
@@ -458,16 +467,18 @@ export default function BookshelfScreen() {
           </View>
           {bookLists.map((list) => {
             const count = bookListEntries.filter((entry) => entry.listId === list.id).length;
-            return <Pressable accessibilityRole="button" key={list.id} onPress={() => openList(list)} style={({ pressed }) => [styles.desktopRailItem, pressed && styles.pressed]}>
-              <View style={styles.desktopRailIcon}><SymbolView name={{ android: 'bookmark_border', ios: 'bookmark', web: 'bookmark_border' }} size={16} tintColor={colors.inkFaint} type="hierarchical" /></View>
-              <Text numberOfLines={1} style={styles.desktopRailLabelMuted}>{list.name}</Text>
+            return <Pressable accessibilityRole="button" accessibilityState={{ selected: desktopListId === list.id }} key={list.id} onPress={() => openList(list)} style={({ pressed }) => [styles.desktopRailItem, desktopListId === list.id && styles.desktopRailItemActive, pressed && styles.pressed]}>
+              <View style={styles.desktopRailIcon}><SymbolView name={{ android: 'bookmark_border', ios: 'bookmark', web: 'bookmark_border' }} size={16} tintColor={desktopListId === list.id ? colors.life : colors.inkFaint} type="hierarchical" /></View>
+              <Text numberOfLines={1} style={desktopListId === list.id ? styles.desktopRailLabel : styles.desktopRailLabelMuted}>{list.name}</Text>
               <Text style={styles.desktopRailCount}>{count}</Text>
             </Pressable>;
           })}
           {!bookLists.length ? <Text style={styles.desktopRailEmpty}>还没有书单</Text> : null}
           <Pressable accessibilityRole="button" onPress={() => setCreateListVisible(true)} style={({ pressed }) => [styles.desktopRailCreate, pressed && styles.pressed]}><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={15} tintColor={colors.life} type="hierarchical" /><Text style={styles.desktopRailCreateText}>新建书单</Text></Pressable>
         </ScrollView>
-        {desktopSection === 'excerpts' ? (
+        {desktopList ? (
+          <BookListDetail embedded listId={desktopList.id} onClose={() => setDesktopListId(null)} />
+        ) : desktopSection === 'excerpts' ? (
           <ScrollView contentContainerStyle={styles.desktopMainContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} style={styles.desktopMainScroll}>
             <View style={styles.desktopMainHead}>
               <View style={styles.desktopMainTitleCopy}>

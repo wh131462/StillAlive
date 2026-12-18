@@ -15,20 +15,24 @@ import { pageFromBookLocation } from './book-reader';
 import { BookListCover } from './book-list-cover';
 
 export default function BookListScreen() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  return <BookListDetail listId={typeof id === 'string' ? id : null} />;
+}
+
+export function BookListDetail({ embedded = false, listId, onClose }: { embedded?: boolean; listId: string | null; onClose?(): void }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { id } = useLocalSearchParams<{ id?: string }>();
   const { addBooksToList, bookListEntries, bookLists, books, deleteBookList, media, removeBookFromList, renameBookList } = useAppState();
   const [manageVisible, setManageVisible] = useState(false);
   const [pickerVisible, setPickerVisible] = useState(false);
   const [renameVisible, setRenameVisible] = useState(false);
   const [listName, setListName] = useState('');
   const [selectedBookIds, setSelectedBookIds] = useState<Set<string>>(new Set());
-  const list = bookLists.find((item) => item.id === id);
+  const list = bookLists.find((item) => item.id === listId);
   const listBooks = useMemo(() => {
     const byId = new Map(books.map((book) => [book.id, book]));
-    return bookListEntries.filter((entry) => entry.listId === id).map((entry) => byId.get(entry.bookId)).filter((book): book is Book => Boolean(book));
-  }, [bookListEntries, books, id]);
+    return bookListEntries.filter((entry) => entry.listId === listId).map((entry) => byId.get(entry.bookId)).filter((book): book is Book => Boolean(book));
+  }, [bookListEntries, books, listId]);
   const listBookIds = useMemo(() => new Set(listBooks.map((book) => book.id)), [listBooks]);
   const availableBooks = useMemo(() => books.filter((book) => !listBookIds.has(book.id)), [books, listBookIds]);
 
@@ -82,12 +86,17 @@ export default function BookListScreen() {
     }
   };
 
+  const leave = () => {
+    if (embedded) onClose?.();
+    else router.back();
+  };
+
   const confirmDelete = () => {
     if (!list) return;
     setManageVisible(false);
     feedback.alert('删除书单？', '只会删除书单，不会删除书架中的书籍。', [
       { text: '取消', style: 'cancel' },
-      { text: '删除', style: 'destructive', onPress: () => void deleteBookList(list.id).then(() => router.back()).catch((cause: unknown) => feedback.alert('删除失败', cause instanceof Error ? cause.message : '请稍后重试。')) },
+      { text: '删除', style: 'destructive', onPress: () => void deleteBookList(list.id).then(leave).catch((cause: unknown) => feedback.alert('删除失败', cause instanceof Error ? cause.message : '请稍后重试。')) },
     ]);
   };
 
@@ -99,10 +108,12 @@ export default function BookListScreen() {
     ]);
   };
 
-  if (!list) return <SafeAreaView style={styles.safe}><ToolPageHeader onBack={() => router.back()} title="书单" /><View style={styles.missing}><Text style={styles.emptyTitle}>书单不存在</Text><Text style={styles.emptyText}>它可能已经被删除。</Text></View></SafeAreaView>;
+  if (!list) return embedded
+    ? <View style={styles.embeddedRoot}><ToolPageHeader onBack={leave} showBackOnDesktop title="书单" /><View style={styles.missing}><Text style={styles.emptyTitle}>书单不存在</Text><Text style={styles.emptyText}>它可能已经被删除。</Text></View></View>
+    : <SafeAreaView style={styles.safe}><ToolPageHeader onBack={() => router.back()} title="书单" /><View style={styles.missing}><Text style={styles.emptyTitle}>书单不存在</Text><Text style={styles.emptyText}>它可能已经被删除。</Text></View></SafeAreaView>;
 
-  return <SafeAreaView style={styles.safe}>
-    <ToolPageHeader onBack={() => router.back()} right={<ToolPageHeaderAction accessibilityLabel="管理书单" onPress={() => setManageVisible(true)}><SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} size={20} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction>} title={list.name} />
+  const body = <>
+    <ToolPageHeader onBack={leave} right={<ToolPageHeaderAction accessibilityLabel="管理书单" onPress={() => setManageVisible(true)}><SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} size={20} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction>} showBackOnDesktop={embedded} title={list.name} />
 
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.summary}><BookListCover books={listBooks} media={media} size={86} /><View style={styles.summaryCopy}><Text numberOfLines={2} style={styles.summaryTitle}>{list.name}</Text><Text style={styles.summaryMeta}>{listBooks.length} 本书</Text></View></View>
@@ -126,7 +137,10 @@ export default function BookListScreen() {
     <DraggableBottomSheet keyboardAvoiding onClose={() => setRenameVisible(false)} open={renameVisible} sheetStyle={[styles.editSheet, { paddingBottom: Math.max(spacing.lg, insets.bottom + spacing.md) }]}>
       <Text style={styles.sheetTitle}>重命名书单</Text><TextInput autoFocus maxLength={40} onChangeText={setListName} onSubmitEditing={() => void saveName()} placeholder="输入书单名称" placeholderTextColor={colors.inkFaint} returnKeyType="done" selectTextOnFocus style={styles.editInput} value={listName} /><Pressable disabled={!listName.trim()} onPress={() => void saveName()} style={[styles.confirmButton, !listName.trim() && styles.disabled]}><Text style={styles.confirmButtonText}>保存</Text></Pressable>
     </DraggableBottomSheet>
-  </SafeAreaView>;
+  </>;
+
+  if (embedded) return <View style={styles.embeddedRoot}>{body}</View>;
+  return <SafeAreaView style={styles.safe}>{body}</SafeAreaView>;
 }
 
 function BookRow({ book, media, onPress, onRemove }: { book: Book; media: Media[]; onPress(): void; onRemove(): void }) {
@@ -152,6 +166,7 @@ function progressLabel(book: Book): string {
 
 const styles = createThemedStyles(() => ({
   safe: { flex: 1, backgroundColor: colors.paper },
+  embeddedRoot: { flex: 1, minHeight: 0, backgroundColor: colors.paper },
   content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl },
   missing: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
   summary: { paddingTop: spacing.md, paddingBottom: spacing.lg, flexDirection: 'row', alignItems: 'center' },

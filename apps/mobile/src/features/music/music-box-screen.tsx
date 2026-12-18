@@ -25,6 +25,7 @@ import { MusicPlayCount } from './music-play-count';
 import { saveMusicCopy } from './music-downloads';
 import { reportMusicImportFailure, reportMusicImportFailures, type MusicImportFailure } from './music-import-coordinator';
 import { QUALITY_OPTIONS, MusicQualityBadge } from './music-quality';
+import { MusicPlaylistDetail } from './music-playlist-screen';
 
 type MusicBoxListItem = { kind: 'search' } | { kind: 'track'; track: MusicTrack };
 
@@ -58,6 +59,7 @@ export default function MusicBoxScreen() {
   const [selectedTrackIds, setSelectedTrackIds] = useState<Set<string>>(new Set());
   const [batchProcessing, setBatchProcessing] = useState(false);
   const [hiddenBatchTrackIds, setHiddenBatchTrackIds] = useState<Set<string>>(new Set());
+  const [desktopPlaylistId, setDesktopPlaylistId] = useState<string | null>(null);
   const importingRef = useRef(false);
   const openingPlayerRef = useRef(false);
   const listRef = useRef<FlatList<MusicBoxListItem>>(null);
@@ -449,9 +451,10 @@ export default function MusicBoxScreen() {
   const createPlaylist = async () => {
     if (!playlistName.trim()) return;
     try {
-      await createMusicPlaylist(playlistName);
+      const playlist = await createMusicPlaylist(playlistName);
       setPlaylistName('');
       setCreatePlaylistVisible(false);
+      if (desktop) setDesktopPlaylistId(playlist.id);
     } catch (cause) {
       feedback.alert('创建失败', cause instanceof Error ? cause.message : '请稍后重试。');
     }
@@ -508,8 +511,14 @@ export default function MusicBoxScreen() {
   };
 
   const openPlaylist = (playlist: MusicPlaylist) => {
+    if (desktop) {
+      setDesktopPlaylistId(playlist.id);
+      return;
+    }
     router.push({ pathname: '/music-playlist', params: { id: playlist.id } } as never);
   };
+
+  const desktopPlaylist = desktopPlaylistId ? musicPlaylists.find((playlist) => playlist.id === desktopPlaylistId) ?? null : null;
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -526,11 +535,11 @@ export default function MusicBoxScreen() {
       {desktop ? (
         <View style={styles.desktopFrame}>
           <View style={styles.desktopRail}>
-            <View style={[styles.desktopRailItem, styles.desktopRailItemActive]}>
-              <View style={styles.desktopRailIcon}><SymbolView name={{ android: 'graphic_eq', ios: 'music.note.list', web: 'graphic_eq' }} size={17} tintColor={colors.life} type="hierarchical" /></View>
-              <Text style={styles.desktopRailLabel}>全部歌曲</Text>
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: !desktopPlaylist }} onPress={() => setDesktopPlaylistId(null)} style={({ pressed }) => [styles.desktopRailItem, !desktopPlaylist && styles.desktopRailItemActive, pressed && styles.pressed]}>
+              <View style={styles.desktopRailIcon}><SymbolView name={{ android: 'graphic_eq', ios: 'music.note.list', web: 'graphic_eq' }} size={17} tintColor={!desktopPlaylist ? colors.life : colors.inkFaint} type="hierarchical" /></View>
+              <Text style={!desktopPlaylist ? styles.desktopRailLabel : styles.desktopRailLabelMuted}>全部歌曲</Text>
               <Text style={styles.desktopRailCount}>{displayTracks.length}</Text>
-            </View>
+            </Pressable>
             <View style={styles.desktopRailHead}>
               <Text style={styles.desktopRailCap}>歌单</Text>
               <Pressable accessibilityLabel="创建歌单" accessibilityRole="button" onPress={() => setCreatePlaylistVisible(true)} style={({ pressed }) => [styles.desktopRailAdd, pressed && styles.pressed]}>
@@ -540,7 +549,7 @@ export default function MusicBoxScreen() {
             <ScrollView contentContainerStyle={styles.desktopRailList} showsVerticalScrollIndicator={false} style={styles.desktopRailScroll}>
               {musicPlaylists.length ? musicPlaylists.map((playlist) => {
                 const trackCount = musicPlaylistEntries.filter((entry) => entry.playlistId === playlist.id).length;
-                return <Pressable accessibilityRole="button" key={playlist.id} onPress={() => openPlaylist(playlist)} style={({ pressed }) => [styles.desktopRailPlaylist, pressed && styles.pressed]}>
+                return <Pressable accessibilityRole="button" accessibilityState={{ selected: desktopPlaylistId === playlist.id }} key={playlist.id} onPress={() => openPlaylist(playlist)} style={({ pressed }) => [styles.desktopRailPlaylist, desktopPlaylistId === playlist.id && styles.desktopRailPlaylistActive, pressed && styles.pressed]}>
                   <MusicCover media={media.find((item) => item.id === playlist.coverMediaId)} size={34} style={styles.desktopRailCover} />
                   <View style={styles.desktopRailPlaylistCopy}><Text numberOfLines={1} style={styles.desktopRailPlaylistName}>{playlist.name}</Text><Text style={styles.desktopRailPlaylistMeta}>{trackCount} 首歌曲</Text></View>
                 </Pressable>;
@@ -553,6 +562,9 @@ export default function MusicBoxScreen() {
           </View>
 
           <View style={styles.desktopMain}>
+            {desktopPlaylist ? (
+              <MusicPlaylistDetail embedded playlistId={desktopPlaylist.id} onClose={() => setDesktopPlaylistId(null)} />
+            ) : <>
             <View style={styles.desktopMainHead}>
               <View style={styles.desktopMainCopy}>
                 <Text style={styles.desktopMainTitle}>全部歌曲</Text>
@@ -614,6 +626,7 @@ export default function MusicBoxScreen() {
                 windowSize={7}
               />
             </View>
+            </>}
           </View>
         </View>
       ) : (
@@ -1057,6 +1070,7 @@ const styles = createThemedStyles(() => ({
   desktopRailItemActive: { backgroundColor: colors.lifeLight },
   desktopRailIcon: { width: 20, alignItems: 'center' },
   desktopRailLabel: { flex: 1, color: colors.lifeDeep, fontSize: typography.size.caption, fontWeight: '700' },
+  desktopRailLabelMuted: { flex: 1, color: colors.inkSoft, fontSize: typography.size.caption, fontWeight: '600' },
   desktopRailCount: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: typography.size.meta, ...TABULAR_NUMS },
   desktopRailHead: { marginTop: spacing.lg, paddingHorizontal: spacing.sm, height: 28, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   desktopRailCap: { color: colors.inkFaint, fontSize: typography.size.meta, fontWeight: '700', letterSpacing: 1 },
@@ -1064,6 +1078,7 @@ const styles = createThemedStyles(() => ({
   desktopRailScroll: { flex: 1, minHeight: 0 },
   desktopRailList: { paddingBottom: spacing.sm },
   desktopRailPlaylist: { minHeight: 46, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: 8 },
+  desktopRailPlaylistActive: { backgroundColor: colors.lifeLight },
   desktopRailCover: { borderRadius: 5 },
   desktopRailPlaylistCopy: { flex: 1, minWidth: 0 },
   desktopRailPlaylistName: { color: colors.ink, fontSize: typography.size.caption, fontWeight: '600' },

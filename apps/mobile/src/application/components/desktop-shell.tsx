@@ -88,7 +88,8 @@ const DESKTOP_INTERACTION_CSS = `
 [role="button"]:focus-visible,
 [role="link"]:focus-visible,
 [role="switch"]:focus-visible,
-[role="menuitem"]:focus-visible {
+[role="menuitem"]:focus-visible,
+[tabindex="0"]:focus-visible {
   outline: 2px solid var(--still-focus, #1E5C45);
   outline-offset: 2px;
 }
