@@ -1,5 +1,5 @@
 import { app, BrowserWindow, clipboard, ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
-import type { DesktopAppInfo, DesktopNotificationInput, DesktopSaveFileOptions, DesktopSqlParam, DesktopPaths } from '@still-alive/types';
+import type { DesktopAppInfo, DesktopNotificationInput, DesktopPreviewFile, DesktopSaveFileOptions, DesktopSqlParam, DesktopPaths } from '@still-alive/types';
 import { CHANNELS } from '../shared/channels';
 import { SqliteService } from './database';
 import { pickFilesThroughDialog, saveFileThroughDialog } from './dialogs';
@@ -10,6 +10,8 @@ import { NotificationService } from './notifications';
 import { unlockDesktopMusic } from './music-unlocker';
 import { listSystemFonts } from './fonts';
 import { locateByIp } from './location';
+import { openDesktopPreviewWindow } from './preview-window';
+import { openDesktopUpdateDownload, requestDesktopUpdateCheck } from './updater';
 import { buildTrustedPrefixes, isTrustedRendererUrl } from './trust';
 
 type SenderGuard = (event: IpcMainEvent | IpcMainInvokeEvent) => void;
@@ -47,6 +49,23 @@ function sqlParamsArg(args: unknown[], index: number): DesktopSqlParam[] {
   const value = args[index];
   if (!Array.isArray(value)) throw new Error('SQL 参数必须是数组');
   return value as DesktopSqlParam[];
+}
+
+function previewFilesArg(value: unknown): DesktopPreviewFile[] {
+  if (!Array.isArray(value) || !value.length) throw new Error('没有可预览的文件');
+  return value.map((entry) => {
+    if (!entry || typeof entry !== 'object') throw new Error('预览文件信息无效');
+    const file = entry as Record<string, unknown>;
+    if (typeof file.name !== 'string' || !file.name) throw new Error('预览文件名无效');
+    if (typeof file.type !== 'string') throw new Error('预览文件类型无效');
+    if (typeof file.url !== 'string' || !file.url) throw new Error('预览文件地址无效');
+    const preview: DesktopPreviewFile = { name: file.name, type: file.type, url: file.url };
+    if (typeof file.size === 'number') preview.size = file.size;
+    if (typeof file.width === 'number') preview.width = file.width;
+    if (typeof file.height === 'number') preview.height = file.height;
+    if (typeof file.createdAt === 'string') preview.createdAt = file.createdAt;
+    return preview;
+  });
 }
 
 function serializeError(error: unknown): string {
@@ -172,6 +191,15 @@ export function registerBridgeHandlers({ paths, database, files, secureStore, no
   handleInvoke(CHANNELS.systemGetLoginItem, guard, () => loginItemEnabled());
   handleInvoke(CHANNELS.fontsList, guard, () => listSystemFonts());
   handleInvoke(CHANNELS.locationLocate, guard, () => locateByIp());
+  handleInvoke(CHANNELS.updateCheck, guard, () => requestDesktopUpdateCheck());
+  handleInvoke(CHANNELS.updateOpenDownload, guard, () => openDesktopUpdateDownload());
+
+  ipcMain.handle(CHANNELS.previewOpen, async (event, ...args) => {
+    guard(event);
+    const files = previewFilesArg(args[0]);
+    const index = typeof args[1] === 'number' && Number.isFinite(args[1]) ? args[1] : 0;
+    openDesktopPreviewWindow(files, index, BrowserWindow.fromWebContents(event.sender) ?? undefined);
+  });
 
   const windowFor = (event: IpcMainInvokeEvent): BrowserWindow => {
     const window = BrowserWindow.fromWebContents(event.sender);
