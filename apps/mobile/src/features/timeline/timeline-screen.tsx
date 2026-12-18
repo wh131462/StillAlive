@@ -150,8 +150,8 @@ export function CalendarView({ activeMonth, checkInDays, layout = 'mobile', ledg
           <Text style={styles.calendarTitle}>{Number(month)} 月</Text>
         </Pressable>
         <View style={styles.monthArrows}>
-          <Pressable accessibilityLabel="上一个月" accessibilityRole="button" onPress={() => onChangeMonth(-1)} style={styles.monthArrow}><SymbolView name={{ android: 'chevron_left', ios: 'chevron.left', web: 'chevron_left' }} pointerEvents="none" size={20} tintColor={colors.life} type="hierarchical" /></Pressable>
-          <Pressable accessibilityLabel="下一个月" accessibilityRole="button" onPress={() => onChangeMonth(1)} style={styles.monthArrow}><SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} pointerEvents="none" size={20} tintColor={colors.life} type="hierarchical" /></Pressable>
+          <Pressable accessibilityLabel="上一个月" accessibilityRole="button" onPress={() => onChangeMonth(-1)} style={styles.monthArrow}><SymbolView name={{ android: 'chevron_left', ios: 'chevron.left', web: 'chevron_left' }} style={{ pointerEvents: 'none' }} size={20} tintColor={colors.life} type="hierarchical" /></Pressable>
+          <Pressable accessibilityLabel="下一个月" accessibilityRole="button" onPress={() => onChangeMonth(1)} style={styles.monthArrow}><SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} style={{ pointerEvents: 'none' }} size={20} tintColor={colors.life} type="hierarchical" /></Pressable>
         </View>
       </View>
       <View style={styles.weekRow}>{['日', '一', '二', '三', '四', '五', '六'].map((day, index) => <Text key={day} style={[styles.weekLabel, (index === 0 || index === 6) && styles.weekLabelWeekend]}>周{day}</Text>)}</View>
@@ -175,7 +175,7 @@ export function CalendarView({ activeMonth, checkInDays, layout = 'mobile', ledg
                   accessibilityLabel={`${dayKey}${lunarDate ? `，农历${lunarDate.fullLabel}` : ''}${dayBirthdays.length ? `，有 ${dayBirthdays.length} 个生日` : ''}${itemCount ? `，有 ${itemCount} 条内容` : ''}${ledgerDays.has(dayKey) ? '，有账本记录' : ''}`}
                   accessibilityRole="button"
                   onPress={() => onSelectDay(dayKey)}
-                  style={[desktop ? styles.calendarCellDesktop : styles.calendarCell, ...dividers, outsideMonth && styles.calendarCellOutsideMonth, selected && styles.calendarCellSelected]}
+                 style={[desktop ? styles.calendarCellDesktop : styles.calendarCell, ...dividers, outsideMonth && styles.calendarCellOutsideMonth, selected && styles.calendarCellSelected]}
                 >
                   <View style={styles.calendarDayRow}>
                     <Text style={[styles.calendarDay, outsideMonth && styles.calendarDayOutsideMonth, isToday && styles.calendarDayToday, selected && styles.calendarDaySelected]}>{Number(dayKey.slice(8))}</Text>
@@ -260,7 +260,7 @@ export function CalendarView({ activeMonth, checkInDays, layout = 'mobile', ledg
                   </View>
                   <Text ellipsizeMode="tail" numberOfLines={1} style={styles.selectedEntryTitle}>{previewText || '那天留下了一段记录'}</Text>
                 </View>
-                <SymbolView accessibilityElementsHidden name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} pointerEvents="none" size={18} tintColor={colors.life} type="hierarchical" />
+                <SymbolView accessibilityElementsHidden name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} style={{ pointerEvents: 'none' }} size={18} tintColor={colors.life} type="hierarchical" />
               </Pressable>;
             })() : null}
             {selectedPosts.map((post) => {
@@ -275,7 +275,7 @@ export function CalendarView({ activeMonth, checkInDays, layout = 'mobile', ledg
                     <Text style={styles.selectedEntryMeta}>{markerLabel(markerKind)} / {post.locationName ? `${post.locationName} / ` : ''}{formatTime(post.createdAt)}{attachmentLabel ? ` / ${attachmentLabel}` : ''}</Text>
                     <Text ellipsizeMode="tail" numberOfLines={1} style={styles.selectedEntryTitle}>{previewText || attachmentLabel || '记录了一些内容'}</Text>
                   </View>
-                  <SymbolView accessibilityElementsHidden name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} pointerEvents="none" size={18} tintColor={colors.life} type="hierarchical" />
+                  <SymbolView accessibilityElementsHidden name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} style={{ pointerEvents: 'none' }} size={18} tintColor={colors.life} type="hierarchical" />
                 </Pressable>
               );
             })}
@@ -297,7 +297,7 @@ export function CalendarView({ activeMonth, checkInDays, layout = 'mobile', ledg
               });
               setAlmanacExpanded((current) => !current);
             }}
-            style={({ pressed }) => [styles.almanacSummaryRow, pressed && styles.almanacPressed]}
+           style={({ pressed }) => [styles.almanacSummaryRow, pressed && styles.almanacPressed]}
           >
             <View style={[styles.almanacSealCompact, selectedAlmanac.luck === '吉' ? styles.almanacLuckySeal : styles.almanacUnluckySeal]}>
               <Text style={[styles.almanacSealCompactText, selectedAlmanac.luck === '吉' ? styles.almanacLuckySealText : styles.almanacUnluckySealText]}>{selectedAlmanac.luck}</Text>
