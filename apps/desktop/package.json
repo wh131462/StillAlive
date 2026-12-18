@@ -14,6 +14,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start": "electron .",
     "dev": "pnpm run build && electron .",
+    "dev:live": "node scripts/dev-live.mjs",
     "test": "vitest run",
     "test:e2e": "node scripts/e2e-smoke.mjs",
     "test:e2e:backup": "node scripts/e2e-backup.mjs",

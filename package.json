@@ -16,6 +16,7 @@
     "desktop:build": "pnpm --filter @still-alive/desktop build",
     "desktop:start": "pnpm --filter @still-alive/desktop start",
     "desktop:dev": "pnpm desktop:web && pnpm --filter @still-alive/desktop dev",
+    "desktop:dev:live": "pnpm --filter @still-alive/desktop dev:live",
     "desktop:test:e2e": "pnpm --filter @still-alive/desktop test:e2e",
     "desktop:test:e2e:backup": "pnpm --filter @still-alive/desktop test:e2e:backup",
     "desktop:test:e2e:media": "pnpm --filter @still-alive/desktop test:e2e:media",
