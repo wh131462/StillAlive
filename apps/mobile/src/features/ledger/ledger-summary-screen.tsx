@@ -95,7 +95,7 @@ function PieChart({ label, segments, total }: { label: string; segments: Categor
       })}
       <Circle cx={center} cy={center} fill={colors.sheet} r={radiusValue * 0.52} />
     </Svg>
-    <View pointerEvents="none" style={styles.chartCenter}><Text adjustsFontSizeToFit minimumFontScale={0.7} numberOfLines={1} style={styles.chartCenterValue}>{formatMoney(total)}</Text><Text style={styles.chartCenterLabel}>总{label}</Text></View>
+    <View style={[styles.chartCenter, { pointerEvents: 'none' }]}><Text adjustsFontSizeToFit minimumFontScale={0.7} numberOfLines={1} style={styles.chartCenterValue}>{formatMoney(total)}</Text><Text style={styles.chartCenterLabel}>总{label}</Text></View>
   </View>;
 }
 
