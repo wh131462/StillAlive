@@ -40,7 +40,7 @@ export interface AvatarTone {
 
 export const colorThemes: Record<ColorThemeId, ColorTokens> = {
   moss: {
-    paper: '#F3F2EC', sheet: '#FAF9F5', sheetSubtle: '#ECECE4', ink: '#1D2420', inkSoft: '#5F6963', inkFaint: '#8F9892',
+    paper: '#F3F2EC', sheet: '#FAF9F5', sheetSubtle: '#ECECE4', ink: '#1D2420', inkSoft: '#4F5C54', inkFaint: '#5D6A62',
     line: '#E4E3DA', lineSoft: '#EAE9E1',
     life: '#1E5C45', lifeDeep: '#174936', lifeLight: '#E1EEE6', lifeLine: '#C3DACB',
     sun: '#D4A84F', sunInk: '#7A5A18', sunLight: '#F1E8CA', onLife: '#FAF9F5', onLifeMuted: 'rgba(250, 249, 245, 0.78)', onLifeLine: 'rgba(250, 249, 245, 0.24)',
@@ -58,7 +58,7 @@ export const colorThemes: Record<ColorThemeId, ColorTokens> = {
     ],
   },
   sand: {
-    paper: '#F3EDE2', sheet: '#FBF7F0', sheetSubtle: '#ECE4D8', ink: '#2E261F', inkSoft: '#635649', inkFaint: '#928577',
+    paper: '#F3EDE2', sheet: '#FBF7F0', sheetSubtle: '#ECE4D8', ink: '#2E261F', inkSoft: '#584B40', inkFaint: '#6A5C4F',
     line: '#E4DACD', lineSoft: '#ECE4D8',
     life: '#9A5A3A', lifeDeep: '#7D472E', lifeLight: '#EFE0D3', lifeLine: '#D7BCA7',
     sun: '#C58B2B', sunInk: '#6F4E14', sunLight: '#F2E2B9', onLife: '#FBF7F0', onLifeMuted: 'rgba(251, 247, 240, 0.78)', onLifeLine: 'rgba(251, 247, 240, 0.24)',
@@ -76,7 +76,7 @@ export const colorThemes: Record<ColorThemeId, ColorTokens> = {
     ],
   },
   midnight: {
-    paper: '#111713', sheet: '#1A211C', sheetSubtle: '#232C25', ink: '#F0F2EB', inkSoft: '#B9C3B9', inkFaint: '#919E93',
+    paper: '#111713', sheet: '#1A211C', sheetSubtle: '#232C25', ink: '#F0F2EB', inkSoft: '#C4CEC4', inkFaint: '#9BA79E',
     line: '#2E3931', lineSoft: '#252F28',
     life: '#78C99A', lifeDeep: '#5EB081', lifeLight: '#22352A', lifeLine: '#355442',
     sun: '#E0B95E', sunInk: '#E0B95E', sunLight: '#3D3521', onLife: '#102019', onLifeMuted: 'rgba(16, 32, 25, 0.72)', onLifeLine: 'rgba(16, 32, 25, 0.22)',
