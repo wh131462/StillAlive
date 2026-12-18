@@ -4,6 +4,8 @@ import path from 'node:path';
 import { app, dialog, type BrowserWindow, type FileFilter, type OpenDialogOptions, type SaveDialogOptions } from 'electron';
 import type {
   DesktopDialogFileFilter,
+  DesktopPickDirectoryOptions,
+  DesktopPickDirectoryResult,
   DesktopPickFilesOptions,
   DesktopPickFilesResult,
   DesktopPickedFile,
@@ -51,6 +53,63 @@ export async function pickFilesThroughDialog(
   const result = parent ? await dialog.showOpenDialog(parent, dialogOptions) : await dialog.showOpenDialog(dialogOptions);
   if (result.canceled) return { canceled: true, files: [] };
   return { canceled: false, files: await Promise.all(result.filePaths.map((filePath) => copyPickedFileIntoCache(files, filePath))) };
+}
+
+function collectMatchingFiles(directory: string, extensions: Set<string>): string[] {
+  const matches: string[] = [];
+  const visited = new Set<string>();
+  const visit = (current: string): void => {
+    let realPath: string;
+    try {
+      realPath = fs.realpathSync(current);
+    } catch {
+      return;
+    }
+    if (visited.has(realPath)) return;
+    visited.add(realPath);
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(current, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    entries.sort((a, b) => a.name.localeCompare(b.name));
+    for (const entry of entries) {
+      const entryPath = path.join(current, entry.name);
+      if (entry.isDirectory()) {
+        visit(entryPath);
+        continue;
+      }
+      if (!entry.isFile()) continue;
+      const extension = path.extname(entry.name).slice(1).toLowerCase();
+      if (extensions.size === 0 || extensions.has(extension)) matches.push(entryPath);
+    }
+  };
+  visit(directory);
+  return matches;
+}
+
+export async function pickDirectoryThroughDialog(
+  parent: BrowserWindow | null,
+  files: FileService,
+  options?: DesktopPickDirectoryOptions
+): Promise<DesktopPickDirectoryResult> {
+  const dialogOptions: OpenDialogOptions = {
+    title: options?.title ?? '选择文件夹',
+    properties: ['openDirectory' as const]
+  };
+  const result = parent ? await dialog.showOpenDialog(parent, dialogOptions) : await dialog.showOpenDialog(dialogOptions);
+  if (result.canceled || !result.filePaths[0]) return { canceled: true, files: [] };
+
+  const extensions = new Set<string>();
+  for (const filter of toFilters(options?.filters) ?? []) {
+    for (const extension of filter.extensions) extensions.add(extension.toLowerCase());
+  }
+  const picked: DesktopPickedFile[] = [];
+  for (const filePath of collectMatchingFiles(result.filePaths[0], extensions)) {
+    picked.push(await copyPickedFileIntoCache(files, filePath));
+  }
+  return { canceled: false, files: picked };
 }
 
 export async function saveFileThroughDialog(

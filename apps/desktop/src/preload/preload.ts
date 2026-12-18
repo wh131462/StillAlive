@@ -64,6 +64,7 @@ const api: DesktopBridge = {
   },
   dialog: {
     pickFiles: (options) => ipcRenderer.invoke(CHANNELS.dialogPickFiles, options),
+    pickDirectory: (options) => ipcRenderer.invoke(CHANNELS.dialogPickDirectory, options),
     saveFile: (options) => ipcRenderer.invoke(CHANNELS.dialogSaveFile, options)
   },
   secure: {
@@ -132,6 +133,11 @@ const api: DesktopBridge = {
   },
   preview: {
     open: (files, index = 0) => ipcRenderer.invoke(CHANNELS.previewOpen, files, index)
+  },
+  menu: {
+    setPageCommands: (commands) => {
+      ipcRenderer.send(CHANNELS.menuPageCommands, commands);
+    }
   },
   onMenuAction(listener) {
     const handler = (_event: unknown, action: unknown): void => {

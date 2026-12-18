@@ -2,7 +2,7 @@ import { app, BrowserWindow, clipboard, ipcMain, type IpcMainEvent, type IpcMain
 import type { DesktopAppInfo, DesktopNotificationInput, DesktopPreviewFile, DesktopSaveFileOptions, DesktopSqlParam, DesktopPaths } from '@still-alive/types';
 import { CHANNELS } from '../shared/channels';
 import { SqliteService } from './database';
-import { pickFilesThroughDialog, saveFileThroughDialog } from './dialogs';
+import { pickDirectoryThroughDialog, pickFilesThroughDialog, saveFileThroughDialog } from './dialogs';
 import { FileService, type FileModeValue } from './file-service';
 import { APP_ORIGIN, getDevServerUrl } from './paths';
 import { SecureStoreService } from './secure-store';
@@ -153,6 +153,10 @@ export function registerBridgeHandlers({ paths, database, files, secureStore, no
   ipcMain.handle(CHANNELS.dialogPickFiles, async (event, ...args) => {
     guard(event);
     return pickFilesThroughDialog(BrowserWindow.fromWebContents(event.sender), files, optionalObjectArg(args, 0));
+  });
+  ipcMain.handle(CHANNELS.dialogPickDirectory, async (event, ...args) => {
+    guard(event);
+    return pickDirectoryThroughDialog(BrowserWindow.fromWebContents(event.sender), files, optionalObjectArg(args, 0));
   });
   ipcMain.handle(CHANNELS.dialogSaveFile, async (event, ...args) => {
     guard(event);

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, dialog, shell, systemPreferences, type BrowserWindowConstructorOptions } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, shell, systemPreferences, type BrowserWindowConstructorOptions } from 'electron';
+import type { DesktopMenuPageCommand } from '@still-alive/types';
 import { registerBridgeHandlers } from './bridge';
 import { SqliteService } from './database';
 import { FileService } from './file-service';
@@ -27,6 +28,18 @@ let mainWindow: BrowserWindow | null = null;
 let directories: AppDirectories | null = null;
 let database: SqliteService | null = null;
 let files: FileService | null = null;
+
+function normalizedPageMenuCommands(value: unknown): DesktopMenuPageCommand[] {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 24).flatMap((entry, index) => {
+    if (!entry || typeof entry !== 'object') return [];
+    const command = entry as { id?: unknown; label?: unknown };
+    const label = typeof command.label === 'string' ? command.label.trim().slice(0, 48) : '';
+    if (!label) return [];
+    const id = typeof command.id === 'string' && command.id ? command.id.slice(0, 24) : String(index);
+    return [{ id, label }];
+  });
+}
 
 function focusMainWindow(): void {
   if (!mainWindow) return;
@@ -209,6 +222,11 @@ async function start(): Promise<void> {
     files,
     secureStore,
     notifications
+  });
+  ipcMain.on(CHANNELS.menuPageCommands, (event, commands) => {
+    const window = BrowserWindow.fromWebContents(event.sender);
+    if (!window || window !== mainWindow) return;
+    installApplicationMenu(window, normalizedPageMenuCommands(commands));
   });
 
   const window = createMainWindow();
