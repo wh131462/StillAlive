@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { ComponentProps } from 'react';
 import { useRouter } from 'expo-router';
 import type { RelativePathString } from 'expo-router';
@@ -20,6 +20,7 @@ import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-br
 export default function DataScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
+  const [heatmapWidth, setHeatmapWidth] = useState(0);
   const desktop = isDesktopShell();
   const { albumMedia, albums, books, checkIns, ledgerTransactions, media, musicCollectionEntries, musicPlaylists, posts, preferences, today } = useAppState();
   const avatar = preferences.profileAvatarMediaId ? media.find((item) => item.id === preferences.profileAvatarMediaId) : null;
@@ -29,7 +30,8 @@ export default function DataScreen() {
   const selfMusicCount = musicCollectionEntries.filter((entry) => entry.targetType === 'self').length;
   const recordedDays = new Set([...posts.map((post) => post.dayKey), ...checkIns.map((item) => item.dayKey)]).size;
   const contentWidth = Math.min(width, DESKTOP_CONTENT_MAX_WIDTH);
-  const visibleHeatmapWeeks = Math.max(1, Math.floor((contentWidth - spacing.lg * 2 - spacing.md * 2 - HEATMAP_WEEKDAY_WIDTH) / HEATMAP_WEEK_STEP));
+  const heatmapWidthForCalendar = heatmapWidth || contentWidth - spacing.lg * 2;
+  const visibleHeatmapWeeks = Math.max(1, Math.floor((heatmapWidthForCalendar - spacing.md * 2 - HEATMAP_WEEKDAY_WIDTH) / HEATMAP_WEEK_STEP));
   const activityHeatmap = useMemo(() => buildActivityHeatmap(today, posts, checkIns, visibleHeatmapWeeks), [checkIns, posts, today, visibleHeatmapWeeks]);
 
 
@@ -42,14 +44,14 @@ export default function DataScreen() {
       />
 
       <Pressable accessibilityRole="button" onPress={() => router.push('/profile')} style={({ pressed }) => [styles.profileCard, pressed && styles.pressed]}>
-        <View pointerEvents="none" style={styles.profileCardAccent} />
+        <View style={[styles.profileCardAccent, { pointerEvents: 'none' }]} />
         <InitialAvatar imageLabel="我的头像" label={preferences.nickname.trim() || preferences.profileName.trim() || '我'} seed="self" size={72} style={styles.avatar} uri={avatar?.localPath} />
         <View style={styles.profileCopy}><StyledName numberOfLines={1} style={styles.name} value={preferences.nickname.trim() || '未设置昵称'} variant={preferences.selfNameStyle} />{preferences.profileSignature ? <Text numberOfLines={2} style={styles.profileSignature}>{preferences.profileSignature}</Text> : null}</View>
         <View style={styles.editIcon}><SymbolView name={{ android: 'edit', ios: 'pencil', web: 'edit' }} size={16} tintColor={colors.life} type="hierarchical" /></View>
       </Pressable>
 
       <Text style={styles.sectionLabel}>统计</Text>
-      <View style={styles.recordPanel}>
+      <View onLayout={(event) => setHeatmapWidth(event.nativeEvent.layout.width)} style={styles.recordPanel}>
         <View style={styles.stats}>
           <Stat label="记录" value={posts.length} />
           <View style={styles.statDivider} />
@@ -197,7 +199,7 @@ function activityCellColor(count: number): string {
 }
 
 function SpaceEntry({ accessibilityLabel, icon, index, last = false, meta, onPress, title, warm = false }: { accessibilityLabel: string; icon: ComponentProps<typeof SymbolView>['name']; index: string; last?: boolean; meta?: string; onPress(): void; title: string; warm?: boolean }) {
-  return <Pressable accessibilityLabel={accessibilityLabel} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.spaceEntry, last && styles.spaceEntryLast, pressed && styles.pressed]}><Text style={[styles.spaceIndex, warm && styles.spaceIndexWarm]}>{index}</Text><View style={[styles.spaceIcon, warm && styles.spaceIconWarm]}><SymbolView name={icon} pointerEvents="none" size={21} tintColor={warm ? colors.sunInk : colors.life} type="hierarchical" /></View><Text style={styles.spaceTitle}>{title}</Text>{meta ? <Text numberOfLines={1} style={styles.spaceMeta}>{meta}</Text> : null}<SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} pointerEvents="none" size={18} tintColor={colors.inkFaint} type="hierarchical" /></Pressable>;
+  return <Pressable accessibilityLabel={accessibilityLabel} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.spaceEntry, last && styles.spaceEntryLast, pressed && styles.pressed]}><Text style={[styles.spaceIndex, warm && styles.spaceIndexWarm]}>{index}</Text><View style={[styles.spaceIcon, warm && styles.spaceIconWarm]}><SymbolView name={icon} style={{ pointerEvents: 'none' }} size={21} tintColor={warm ? colors.sunInk : colors.life} type="hierarchical" /></View><Text style={styles.spaceTitle}>{title}</Text>{meta ? <Text numberOfLines={1} style={styles.spaceMeta}>{meta}</Text> : null}<SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} style={{ pointerEvents: 'none' }} size={18} tintColor={colors.inkFaint} type="hierarchical" /></Pressable>;
 }
 
 const styles = createThemedStyles(() => ({

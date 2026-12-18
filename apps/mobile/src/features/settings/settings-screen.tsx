@@ -4,7 +4,7 @@ import type { RelativePathString } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import type { AndroidSymbol, SFSymbol } from 'expo-symbols';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Animated, FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, FlatList, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { feedback } from '../../shared/feedback';
 import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import type { NameStyleId } from '@still-alive/types';
@@ -38,7 +38,7 @@ export default function SettingsScreen() {
     setThemePreview(theme);
     applyColorTheme(theme);
     themeWash.setValue(0.5);
-    Animated.timing(themeWash, { toValue: 0, duration: 180, useNativeDriver: true }).start();
+    Animated.timing(themeWash, { toValue: 0, duration: 180, useNativeDriver: Platform.OS !== 'web' }).start();
     void updatePreferences({ appearanceTheme: theme }).then(() => {
       setThemePreview(null);
     }).catch((cause: unknown) => {
@@ -155,7 +155,7 @@ export default function SettingsScreen() {
       </View>
     </ScrollView>
     {nameStyleSelection ? <NameStyleCarouselModal desktop={desktop} name={nameStyleSelection.label} onChange={saveNameStyle} onClose={() => setNameStyleTarget(null)} sample={nameStyleSelection.sample} value={nameStyleSelection.value} /> : null}
-    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.paper, opacity: themeWash }]} />
+    <Animated.View style={[[StyleSheet.absoluteFill, { backgroundColor: colors.paper, opacity: themeWash }], { pointerEvents: 'none' }]} />
   </SafeAreaView>;
 }
 
@@ -164,7 +164,7 @@ function Entry({ icon, androidIcon, label, hint, badge, onPress }: { icon: SFSym
 }
 
 function SwitchRow({ checked, label, hint, onPress }: { checked: boolean; label: string; hint?: string; onPress(): void }) {
-  return <Pressable accessibilityRole="switch" accessibilityState={{ checked }} onPress={onPress} style={[styles.switchRow, !hint && styles.switchRowCompact]}><View style={styles.entryCopy}><Text style={styles.entryTitle}>{label}</Text>{hint ? <Text style={styles.entryHint}>{hint}</Text> : null}</View><View style={[styles.switchTrack, checked && styles.switchTrackOn]}><View style={[styles.switchThumb, checked && styles.switchThumbOn]} /></View></Pressable>;
+  return <Pressable accessibilityLabel={label} accessibilityRole="switch" accessibilityState={{ checked }} onPress={onPress} style={[styles.switchRow, !hint && styles.switchRowCompact]}><View style={styles.entryCopy}><Text style={styles.entryTitle}>{label}</Text>{hint ? <Text style={styles.entryHint}>{hint}</Text> : null}</View><View style={[styles.switchTrack, checked && styles.switchTrackOn]}><View style={[styles.switchThumb, checked && styles.switchThumbOn]} /></View></Pressable>;
 }
 
 function NameStylePreview({ label, onPress, sample, value }: { label: string; onPress(): void; sample: string; value: NameStyleId }) {
@@ -202,7 +202,7 @@ function NameStyleGrid({ onChange, sample, value }: { onChange(value: NameStyleI
         accessibilityState={{ selected }}
         key={option.id}
         onPress={() => onChange(option.id)}
-        style={({ pressed }) => [styles.nameStyleGridItem, selected && styles.nameStyleGridItemSelected, pressed && styles.pressed]}
+       style={({ pressed }) => [styles.nameStyleGridItem, selected && styles.nameStyleGridItemSelected, pressed && styles.pressed]}
       >
         <StyledName numberOfLines={1} style={styles.nameStyleGridValue} value={sample} variant={option.id} />
         <Text style={[styles.nameStyleGridLabel, selected && styles.nameStyleGridLabelSelected]}>{option.label}</Text>
@@ -234,7 +234,7 @@ function NameStyleCarousel({ onChange, sample, value }: { onChange(value: NameSt
       pagingEnabled
       renderItem={({ item }) => <View style={[styles.nameStyleCarouselPage, { width: pageWidth }]}><View style={styles.nameStyleCarouselCard}><StyledName style={styles.nameStyleCarouselValue} value={sample} variant={item.id} /><Text style={styles.nameStyleCarouselLabel}>{item.label}</Text></View></View>}
       showsHorizontalScrollIndicator={false}
-      style={styles.nameStyleCarouselList}
+     style={styles.nameStyleCarouselList}
     />
     <View accessibilityLabel={`${currentIndex + 1} / ${NAME_STYLE_OPTIONS.length}`} accessibilityRole="adjustable" style={styles.nameStyleDots}>{NAME_STYLE_OPTIONS.map((option, index) => <View key={option.id} style={[styles.nameStyleDot, index === currentIndex && styles.nameStyleDotActive]} />)}</View>
   </View>;
