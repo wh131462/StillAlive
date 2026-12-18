@@ -52,5 +52,9 @@ export const CHANNELS = {
   windowClose: 'stillalive:window:close',
   windowIsMaximized: 'stillalive:window:is-maximized',
   windowMaximized: 'stillalive:window:maximized',
-  locationLocate: 'stillalive:location:locate'
+  locationLocate: 'stillalive:location:locate',
+  updateCheck: 'stillalive:update:check',
+  updateOpenDownload: 'stillalive:update:open-download',
+  updateAvailable: 'stillalive:update:available',
+  previewOpen: 'stillalive:preview:open'
 } as const;

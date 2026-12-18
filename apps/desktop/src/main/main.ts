@@ -233,6 +233,7 @@ if (!hasSingleInstanceLock) {
     if (BrowserWindow.getAllWindows().length === 0 && directories) {
       const window = createMainWindow();
       installApplicationMenu(window);
+      installDesktopUpdater(window);
     } else {
       focusMainWindow();
     }

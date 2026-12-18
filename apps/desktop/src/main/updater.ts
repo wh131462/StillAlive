@@ -1,14 +1,8 @@
-import { app, dialog, shell, type BrowserWindow } from 'electron';
+import { app, shell, type BrowserWindow } from 'electron';
+import type { DesktopUpdateCheckResult } from '@still-alive/types';
+import { CHANNELS } from '../shared/channels';
 
-export interface DesktopUpdateCheckResult {
-  status: 'available' | 'current' | 'error';
-  currentVersion: string;
-  latestVersion: string | null;
-  releaseNotes: string;
-  releaseUrl: string | null;
-  downloadUrl: string | null;
-  message: string;
-}
+export type { DesktopUpdateCheckResult } from '@still-alive/types';
 
 interface ParsedDesktopUpdate {
   versionName: string;
@@ -19,6 +13,8 @@ interface ParsedDesktopUpdate {
 
 const GITHUB_RELEASE_LATEST = 'https://github.com/wh131462/StillAlive/releases/latest/download/latest-desktop.json';
 const GITHUB_PROXY_RELEASE_LATEST = `https://gh-proxy.com/${GITHUB_RELEASE_LATEST}`;
+
+let latestAvailableUpdate: DesktopUpdateCheckResult | null = null;
 
 export function compareVersions(left: string, right: string): number {
   const parse = (value: string): number[] => value.replace(/^v/u, '').split(/[.+-]/u).map((part) => Number.parseInt(part, 10) || 0);
@@ -94,48 +90,40 @@ export async function checkForDesktopUpdate(currentVersion: string = app.getVers
   return successful.reduce((selected, candidate) => compareVersions(candidate.latestVersion ?? '0', selected.latestVersion ?? '0') > 0 ? candidate : selected);
 }
 
-function desktopInstallHint(): string {
-  return process.platform === 'darwin' ? '\n\n当前 macOS 安装包未签名。下载后请按发布页说明允许任何来源，或对应用解除隔离。' : '';
+/** 测试清单覆盖了更新地址时，开发环境也允许走同一套检查流程。 */
+export function desktopUpdateChecksEnabled(): boolean {
+  return app.isPackaged || Boolean(process.env.STILL_ALIVE_DESKTOP_UPDATE_URL?.trim());
 }
 
-export async function checkForDesktopUpdates(window: BrowserWindow, options: { manual?: boolean } = {}): Promise<DesktopUpdateCheckResult> {
-  const manual = options.manual ?? true;
-  if (!app.isPackaged) {
-    const result: DesktopUpdateCheckResult = { status: 'current', currentVersion: app.getVersion(), latestVersion: null, releaseNotes: '', releaseUrl: null, downloadUrl: null, message: '开发模式不检查更新' };
-    if (manual) await dialog.showMessageBox(window, { type: 'info', message: '当前是开发环境', detail: '打包后的应用才会自动检查更新。' });
-    return result;
+/** 渲染层发起的手动检查，以及后台自动检查，都走这里并保留最近一次可下载的版本。 */
+export async function requestDesktopUpdateCheck(): Promise<DesktopUpdateCheckResult> {
+  if (!desktopUpdateChecksEnabled()) {
+    return { status: 'current', currentVersion: app.getVersion(), latestVersion: null, releaseNotes: '', releaseUrl: null, downloadUrl: null, message: '开发模式不检查更新' };
   }
   const result = await checkForDesktopUpdate();
-  if (result.status === 'available') {
-    const detail = `${result.releaseNotes || '有新版本可供下载。'}${desktopInstallHint()}`.slice(0, 2200);
-    const answer = await dialog.showMessageBox(window, {
-      type: 'info',
-      message: `发现新版本 ${result.latestVersion}`,
-      detail,
-      buttons: ['稍后', '下载更新'],
-      defaultId: 1,
-      cancelId: 0
-    });
-    if (answer.response === 1) {
-      const target = result.downloadUrl ?? result.releaseUrl;
-      if (target) await shell.openExternal(target);
-      else await dialog.showMessageBox(window, { type: 'error', message: '更新链接不可用', detail: '请前往项目的 GitHub Releases 页面手动下载。' });
-    }
-  } else if (result.status === 'current' && manual) {
-    await dialog.showMessageBox(window, { type: 'info', message: '当前已是最新版本', detail: `当前版本 ${app.getVersion()}` });
-  } else if (result.status === 'error' && manual) {
-    await dialog.showMessageBox(window, { type: 'error', message: '检查更新失败', detail: result.message });
-  }
+  if (result.status === 'available') latestAvailableUpdate = result;
+  else if (result.status === 'current') latestAvailableUpdate = null;
   return result;
 }
 
-/** 启动后静默检查一次 GitHub Releases 的 latest-desktop.json；发现新版本时弹窗并打开对应安装包下载。 */
+export async function openDesktopUpdateDownload(): Promise<boolean> {
+  const target = latestAvailableUpdate?.downloadUrl ?? latestAvailableUpdate?.releaseUrl;
+  if (!target) return false;
+  await shell.openExternal(target);
+  return true;
+}
+
+/** 启动后静默检查一次更新清单；发现新版本时通知渲染层展示更新信息。 */
 export function installDesktopUpdater(window: BrowserWindow): void {
-  if (!app.isPackaged) return;
+  if (!desktopUpdateChecksEnabled()) return;
   const start = (): void => {
     const timer = setTimeout(() => {
       if (window.isDestroyed()) return;
-      void checkForDesktopUpdates(window, { manual: false }).catch((error: unknown) => console.error('[desktop:update] 自动检查失败', error));
+      void requestDesktopUpdateCheck()
+        .then((result) => {
+          if (result.status === 'available' && !window.isDestroyed()) window.webContents.send(CHANNELS.updateAvailable, result);
+        })
+        .catch((error: unknown) => console.error('[desktop:update] 自动检查失败', error));
     }, 2500);
     window.once('closed', () => clearTimeout(timer));
   };

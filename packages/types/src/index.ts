@@ -567,6 +567,38 @@ export interface DesktopLocationBridge {
   locate(): Promise<DesktopLocationResult>;
 }
 
+export type DesktopUpdateStatus = 'available' | 'current' | 'error';
+
+export interface DesktopUpdateCheckResult {
+  status: DesktopUpdateStatus;
+  currentVersion: string;
+  latestVersion: string | null;
+  releaseNotes: string;
+  releaseUrl: string | null;
+  downloadUrl: string | null;
+  message: string;
+}
+
+export interface DesktopUpdaterBridge {
+  check(): Promise<DesktopUpdateCheckResult>;
+  openDownload(): Promise<boolean>;
+  onUpdateAvailable(listener: (result: DesktopUpdateCheckResult) => void): () => void;
+}
+
+export interface DesktopPreviewFile {
+  createdAt?: string;
+  height?: number;
+  name: string;
+  size?: number;
+  type: string;
+  url: string;
+  width?: number;
+}
+
+export interface DesktopPreviewBridge {
+  open(files: DesktopPreviewFile[], index?: number): Promise<void>;
+}
+
 export interface DesktopBridge {
   apiVersion: 1;
   paths: DesktopPaths;
@@ -582,5 +614,7 @@ export interface DesktopBridge {
   fonts: DesktopFontBridge;
   window: DesktopWindowBridge;
   location: DesktopLocationBridge;
+  updater: DesktopUpdaterBridge;
+  preview: DesktopPreviewBridge;
   onMenuAction(listener: (action: string) => void): () => void;
 }

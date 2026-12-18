@@ -1,6 +1,5 @@
 import { app, BrowserWindow, Menu, shell, type MenuItemConstructorOptions } from 'electron';
 import { CHANNELS } from '../shared/channels';
-import { checkForDesktopUpdates } from './updater';
 
 export type DesktopMenuAction =
   | 'new-post'
@@ -8,7 +7,8 @@ export type DesktopMenuAction =
   | 'toggle-sidebar'
   | 'open-settings'
   | 'backup-import'
-  | 'backup-export';
+  | 'backup-export'
+  | 'check-update';
 
 export function installApplicationMenu(window: BrowserWindow): void {
   const send = (action: DesktopMenuAction): void => {
@@ -23,6 +23,7 @@ export function installApplicationMenu(window: BrowserWindow): void {
           label: appName,
           submenu: [
             { role: 'about' as const },
+            { label: '检查更新…', click: () => send('check-update') },
             { type: 'separator' as const },
             { label: '设置…', accelerator: 'CmdOrCtrl+,', click: () => send('open-settings') },
             { type: 'separator' as const },
@@ -84,7 +85,7 @@ export function installApplicationMenu(window: BrowserWindow): void {
       label: '帮助',
       submenu: [
         { label: '打开项目主页', click: () => void shell.openExternal('https://github.com/wh131462/StillAlive') },
-        { label: '检查更新…', click: () => void checkForDesktopUpdates(window) },
+        ...(isMac ? [] : [{ label: '检查更新…', click: () => send('check-update') }]),
         ...(isMac ? [] : [{ role: 'about' as const }])
       ]
     }

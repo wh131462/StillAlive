@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type { DesktopAppInfo, DesktopBridge, DesktopPaths } from '@still-alive/types';
+import type { DesktopAppInfo, DesktopBridge, DesktopPaths, DesktopUpdateCheckResult } from '@still-alive/types';
 import { CHANNELS } from '../shared/channels';
 
 interface SyncResult<T> {
@@ -118,6 +118,20 @@ const api: DesktopBridge = {
   },
   location: {
     locate: () => ipcRenderer.invoke(CHANNELS.locationLocate)
+  },
+  updater: {
+    check: () => ipcRenderer.invoke(CHANNELS.updateCheck),
+    openDownload: () => ipcRenderer.invoke(CHANNELS.updateOpenDownload),
+    onUpdateAvailable: (listener) => {
+      const handler = (_event: unknown, result: unknown): void => {
+        if (result && typeof result === 'object') listener(result as DesktopUpdateCheckResult);
+      };
+      ipcRenderer.on(CHANNELS.updateAvailable, handler);
+      return () => ipcRenderer.removeListener(CHANNELS.updateAvailable, handler);
+    }
+  },
+  preview: {
+    open: (files, index = 0) => ipcRenderer.invoke(CHANNELS.previewOpen, files, index)
   },
   onMenuAction(listener) {
     const handler = (_event: unknown, action: unknown): void => {
