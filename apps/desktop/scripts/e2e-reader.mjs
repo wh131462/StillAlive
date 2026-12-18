@@ -113,6 +113,11 @@ try {
   if (!draft.includes('这是第二章')) throw new Error('选区文字没有进入摘抄输入框');
   await page.getByText('保存书摘', { exact: true }).last().click();
   await page.getByText('书摘 1', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 10_000 });
+  await page.getByTestId('desktop-reader-toc').getByText('第一章 初见', { exact: true }).click();
+  await waitForContent('第一章 初见');
+  await page.getByRole('button', { name: /^跳到书摘位置：这是第二章/ }).click();
+  await waitForContent('第二章 再见');
+  console.log('[e2e:reader:jump] 点击书摘跳回原文位置');
   await page.getByRole('button', { name: '退出阅读', exact: true }).click();
   await page.waitForURL('**/bookshelf', { timeout: 10_000 });
 
@@ -159,7 +164,7 @@ try {
   await waitForBodyText('2 / 2', 15_000);
   await page.waitForFunction(() => document.body.innerText.includes('2/2 100%'), null, { timeout: 10_000 });
 
-  console.log('[e2e:reader] 桌面 EPUB/TXT/PDF 导入 → epub.js iframe / pdf.js canvas 渲染 → 键盘翻页与进度 → 选区/手动摘抄 → 目录跳转 → 重开恢复进度：通过');
+  console.log('[e2e:reader] 桌面 EPUB/TXT/PDF 导入 → epub.js iframe / pdf.js canvas 渲染 → 键盘翻页与进度 → 选区/手动摘抄 → 目录与书摘跳转 → 重开恢复进度：通过');
 } finally {
   if (app) await app.close().catch(() => undefined);
   rmSync(directory, { recursive: true, force: true });
