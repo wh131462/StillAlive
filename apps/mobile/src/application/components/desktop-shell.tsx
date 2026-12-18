@@ -11,8 +11,10 @@ import { feedback } from '../../shared/feedback';
 import { DesktopCommandMenu } from './desktop-command-menu';
 import { DesktopContextMenu } from './desktop-context-menu';
 import { DesktopSplitPane } from './desktop-split-pane';
+import { DesktopMusicBar } from './desktop-music-bar';
 import { DesktopPeoplePane } from '../../features/people/desktop-people-pane';
 import { personDisplayName } from '../../features/people/person-profile';
+import { DesktopUpdateProvider } from '../../features/system/desktop-update';
 
 type DesktopNavIcon = ComponentProps<typeof SymbolView>['name'];
 
@@ -108,6 +110,8 @@ textarea:focus-visible {
 [data-testid="desktop-topbar"] input {
   -webkit-app-region: no-drag;
 }
+[data-testid="desktop-reader-topbar"], [data-testid="file-preview-header"], [data-testid="desktop-reader-drag"] { -webkit-app-region: drag; }
+[data-testid="desktop-reader-topbar"] [role="button"], [data-testid="file-preview-header"] [role="button"] { -webkit-app-region: no-drag; }
 [data-testid="desktop-sidebar-brand"] [role="button"] { -webkit-app-region: no-drag; }
 body { overflow: hidden !important; }
 * { scrollbar-width: thin; }
@@ -196,6 +200,7 @@ export function DesktopShell({ children }: PropsWithChildren) {
   }, []);
 
   const title = sectionTitleFor(pathname);
+  const standaloneRoute = pathname === '/reader' || pathname === '/file-preview';
   const activePersonId = useMemo(() => {
     const match = /^\/person\/([^/]+)\/?$/.exec(pathname);
     if (!match?.[1]) return null;
@@ -223,6 +228,7 @@ export function DesktopShell({ children }: PropsWithChildren) {
     };
   }, [usesCustomWindowControls]);
 
+  // 侧栏是桌面端一级导航入口：回到栈中已有页面（否则替换当前页），避免继续叠栈后旧页面仍挂在后台。
   const renderNavItem = (item: DesktopNavItem) => {
     const active = isNavItemActive(pathname, item);
     return (
@@ -231,7 +237,7 @@ export function DesktopShell({ children }: PropsWithChildren) {
         accessibilityRole="link"
         accessibilityState={{ selected: active }}
         key={item.key}
-        onPress={() => router.navigate(item.href as RelativePathString)}
+        onPress={() => router.dismissTo(item.href as RelativePathString)}
         style={({ pressed }) => [styles.navItem, active && styles.navItemActive, collapsed && styles.navItemCollapsed, pressed && styles.pressed]}
       >
         <View style={styles.navIconSlot}>
@@ -255,6 +261,15 @@ export function DesktopShell({ children }: PropsWithChildren) {
     window.addEventListener('contextmenu', onContextMenu);
     return () => window.removeEventListener('contextmenu', onContextMenu);
   }, [people]);
+
+  if (standaloneRoute) {
+    return (
+      <View style={styles.standaloneRoot}>
+        {children}
+        {usesCustomWindowControls ? <DesktopWindowControls maximized={windowMaximized} /> : null}
+      </View>
+    );
+  }
 
   return (
     <View style={styles.root}>
@@ -297,7 +312,7 @@ export function DesktopShell({ children }: PropsWithChildren) {
           <Pressable
             accessibilityLabel="设置"
             accessibilityRole="link"
-            onPress={() => router.push('/settings' as RelativePathString)}
+            onPress={() => router.dismissTo('/settings' as RelativePathString)}
             style={({ pressed }) => [styles.navItem, pathname.startsWith('/settings') && styles.navItemActive, collapsed && styles.navItemCollapsed, pressed && styles.pressed]}
           >
             <View style={styles.navIconSlot}>
@@ -325,10 +340,13 @@ export function DesktopShell({ children }: PropsWithChildren) {
           {usesCustomWindowControls ? <DesktopWindowControls maximized={windowMaximized} /> : null}
         </View>
         <View style={styles.content}>
-          {activePersonId ? (
-            <DesktopSplitPane sidebar={<DesktopPeoplePane activePersonId={activePersonId} />}>{children}</DesktopSplitPane>
-          ) : children}
+          <DesktopUpdateProvider>
+            {activePersonId ? (
+              <DesktopSplitPane sidebar={<DesktopPeoplePane activePersonId={activePersonId} />}>{children}</DesktopSplitPane>
+            ) : children}
+          </DesktopUpdateProvider>
         </View>
+        <DesktopMusicBar />
       </View>
       {commandOpen ? (
         <DesktopCommandMenu
@@ -406,6 +424,7 @@ function DesktopWindowControls({ maximized }: { maximized: boolean }) {
 
 const styles = createThemedStyles(() => StyleSheet.create({
   root: { flex: 1, flexDirection: 'row', backgroundColor: colors.paper },
+  standaloneRoot: { flex: 1, backgroundColor: colors.paper },
   sidebar: {
     width: 224,
     flexShrink: 0,
@@ -475,7 +494,7 @@ const styles = createThemedStyles(() => StyleSheet.create({
   searchPlaceholder: { flex: 1, color: colors.inkFaint, fontSize: typography.size.caption },
   searchShortcut: { minWidth: 28, height: 20, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 4, backgroundColor: colors.sheet },
   searchShortcutText: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 10 },
-  windowControls: { position: 'absolute', top: 0, right: 0, height: 52, flexDirection: 'row' },
+  windowControls: { position: 'absolute', top: 0, right: 0, height: 52, flexDirection: 'row', zIndex: 50 },
   windowControl: { width: 46, height: 52, alignItems: 'center', justifyContent: 'center' },
   windowControlHover: { backgroundColor: colors.sheetSubtle },
   windowControlCloseHover: { backgroundColor: colors.danger },

@@ -24,10 +24,13 @@ import { readEmbeddedMusicMetadata } from '../../infrastructure/files/music-cove
 import { saveMusicCopy } from './music-downloads';
 import { reportMusicImportFailure, reportMusicImportFailures, type MusicImportFailure } from './music-import-coordinator';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
+import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
+import { desktopContentStyle } from '../../shared/theme/desktop-layout';
 
 export default function MusicPlaylistScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const desktop = isDesktopShell();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { addMusicTracksToPlaylist, deleteMusicPlaylist, discardMedia, importMusicTrack, media, musicCollectionEntries, musicPlaylistEntries, musicPlaylists, musicTracks, removeMusicTrackFromPlaylist, renameMusicPlaylist, setMusicPlaylistCover, setMusicTrackCover, updateMusicTrack } = useAppState();
   const player = useMusicPlayer();
@@ -264,7 +267,7 @@ export default function MusicPlaylistScreen() {
     <SafeAreaView style={styles.safe}>
       <ToolPageHeader onBack={() => router.back()} right={<ToolPageHeaderAction accessibilityLabel="管理歌单" onPress={() => setManageVisible(true)}><VerticalMoreIcon /></ToolPageHeaderAction>} title={playlist.name} />
 
-      <ScrollView contentContainerStyle={[styles.content, player.currentTrack && styles.contentPlaying]}>
+      <ScrollView contentContainerStyle={[styles.content, desktop && desktopContentStyle, player.currentTrack && styles.contentPlaying]}>
         <View style={styles.summary}><MusicCover media={media.find((item) => item.id === playlist.coverMediaId)} size={82} style={styles.summaryCover} /><View style={styles.summaryCopy}><Text style={styles.summaryMeta}>{tracks.length} 首歌曲</Text></View></View>
         <View style={styles.primaryActions}>
           <Pressable disabled={!tracks.length} onPress={playAll} style={({ pressed }) => [styles.playAll, !tracks.length && styles.disabled, pressed && styles.pressed]}><SymbolView name={{ android: 'play_arrow', ios: 'play.fill', web: 'play_arrow' }} size={19} tintColor={colors.onLife} type="hierarchical" /><Text style={styles.playAllText}>播放全部</Text></Pressable>

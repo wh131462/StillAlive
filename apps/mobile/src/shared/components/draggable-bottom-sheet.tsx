@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { Animated, Dimensions, Easing, Modal, PanResponder, Pressable, View } from 'react-native';
+import { Animated, Dimensions, Easing, Modal, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 import type { ComponentProps, ReactNode } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { colors, radius, spacing } from '@still-alive/tokens';
@@ -23,6 +23,8 @@ interface DraggableBottomSheetProps {
   handleStyle?: StyleProp<ViewStyle>;
   keyboardAvoiding?: boolean;
   sheetStyle?: StyleProp<ViewStyle>;
+  /** 仅桌面弹窗生效：用于覆盖居中 Dialog 的宽度与内边距等。 */
+  desktopSheetStyle?: StyleProp<ViewStyle>;
   statusBarTranslucent?: boolean;
 }
 
@@ -96,7 +98,10 @@ function MobileBottomSheet({ accessibilityLabel, accessibilityRole, backdropStyl
   return <Modal animationType="none" onRequestClose={onRequestClose ?? dismiss} statusBarTranslucent={statusBarTranslucent} transparent visible={open}>{keyboardAvoiding ? <AppKeyboardAvoidingView style={styles.flex}>{body}</AppKeyboardAvoidingView> : body}</Modal>;
 }
 
-function DesktopDialog({ accessibilityLabel, accessibilityRole, backdropStyle, children, dismissDisabled = false, onClose, onRequestClose, open, sheetStyle }: DraggableBottomSheetProps) {
+function DesktopDialog({ accessibilityLabel, accessibilityRole, backdropStyle, children, desktopSheetStyle, dismissDisabled = false, onClose, onRequestClose, open, sheetStyle }: DraggableBottomSheetProps) {
+  const flattenedSheetStyle = StyleSheet.flatten(sheetStyle) ?? {};
+  const hasTopInset = flattenedSheetStyle.paddingTop !== undefined || flattenedSheetStyle.padding !== undefined || flattenedSheetStyle.paddingVertical !== undefined;
+  const hasBottomInset = flattenedSheetStyle.paddingBottom !== undefined || flattenedSheetStyle.padding !== undefined || flattenedSheetStyle.paddingVertical !== undefined;
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -113,7 +118,7 @@ function DesktopDialog({ accessibilityLabel, accessibilityRole, backdropStyle, c
     <Modal animationType="fade" onRequestClose={dismissDisabled ? () => undefined : (onRequestClose ?? onClose)} transparent visible={open}>
       <View style={[styles.dialogBackdrop, backdropStyle]}>
         <Pressable accessible={false} onPress={dismissDisabled ? undefined : onClose} style={styles.dialogDismiss} />
-        <View accessibilityLabel={accessibilityLabel} accessibilityRole={accessibilityRole} accessibilityViewIsModal style={[sheetStyle, styles.dialogSheet]}>
+        <View accessibilityLabel={accessibilityLabel} accessibilityRole={accessibilityRole} accessibilityViewIsModal style={[sheetStyle, styles.dialogSheet, !hasTopInset && styles.dialogTopInset, !hasBottomInset && styles.dialogBottomInset, desktopSheetStyle]}>
           {children}
         </View>
       </View>
@@ -137,6 +142,8 @@ const styles = createThemedStyles(() => ({
   },
   dialogBackdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg, backgroundColor: colors.backdrop },
   dialogDismiss: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
+  dialogTopInset: { paddingTop: spacing.lg },
+  dialogBottomInset: { paddingBottom: spacing.lg },
   dialogSheet: {
     width: '100%',
     maxWidth: 620,

@@ -9,6 +9,7 @@ import type { MusicPlaybackMode, MusicTrack } from '@still-alive/types';
 import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import { useAppState } from '../../application/state/app-state';
 import { createThemedStyles, floatingShadow } from '../../shared/theme/app-theme';
+import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
 import { orderMusicTracksByCollectionEntries } from './music-library';
 import { MusicCover, resolveMusicCoverUri } from './music-cover';
 import { writePersistentError } from '../../infrastructure/platform/persistent-log';
@@ -355,7 +356,7 @@ export function MusicPlayerProvider({ children }: PropsWithChildren) {
   const openMusicPlayer = useCallback(() => router.push('/music-player' as never), [router]);
 
   const value = useMemo(() => ({ currentTrack, queue, queueSource, queuePersonId, queuePlaylistId, playing, currentTime: status.currentTime, duration: status.duration, mode, error, sleepTimerEndsAt, sleepAfterTrack, playTrack, setQueueSource, toggle, next, previous, seekTo: seek, setMode, setSleepTimer, setSleepAfterTrack: setSleepAfterTrackMode, close }), [close, currentTrack, error, mode, next, playTrack, playing, previous, queue, queuePersonId, queuePlaylistId, queueSource, seek, setMode, setQueueSource, setSleepAfterTrackMode, setSleepTimer, sleepAfterTrack, sleepTimerEndsAt, status.currentTime, status.duration, toggle]);
-  const showMiniPlayer = Boolean(currentTrackId) && pathname !== '/music-player' && pathname !== '/reader';
+  const showMiniPlayer = Boolean(currentTrackId) && !isDesktopShell() && pathname !== '/music-player' && pathname !== '/reader';
   return <MusicPlayerContext.Provider value={value}>{children}{showMiniPlayer ? <MiniPlayer collapsed={miniPlayerCollapsed} onCollapse={collapseMiniPlayer} onExpand={expandMiniPlayer} onOpen={openMusicPlayer} /> : null}</MusicPlayerContext.Provider>;
 }
 

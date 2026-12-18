@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentProps } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
-import { desktopContentStyle } from '../../shared/theme/desktop-layout';
 import { feedback } from '../../shared/feedback';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -19,7 +18,7 @@ import { pickMediaFromLibrary } from '../../infrastructure/platform/media-picker
 import { useMusicPlayer } from './music-player-state';
 import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
-import { ToolPageHeader, ToolPageHeaderAction, ToolPageOverview } from '../../shared/components/tool-page-header';
+import { ToolPageHeader, ToolPageHeaderAction, ToolPageHeaderTextAction, ToolPageOverview } from '../../shared/components/tool-page-header';
 import { orderMusicTracksByCollectionEntries } from './music-library';
 import { MusicCover } from './music-cover';
 import { MusicPlayCount } from './music-play-count';
@@ -32,6 +31,7 @@ type MusicBoxListItem = { kind: 'search' } | { kind: 'track'; track: MusicTrack 
 export default function MusicBoxScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const desktop = isDesktopShell();
   const { addMusicTracksToPlaylist, createMusicPlaylist, deleteMusicTrack, discardMedia, importMusicTrack, media, musicCollectionEntries, musicPlaylistEntries, musicPlaylists, musicTracks, removeMusicCollectionEntry, setMusicTrackCover, updateMusicTrack } = useAppState();
   const player = useMusicPlayer();
   const [search, setSearch] = useState('');
@@ -91,6 +91,7 @@ export default function MusicBoxScreen() {
     ...visibleTracks.map((track) => ({ kind: 'track' as const, track })),
   ], [visibleTracks]);
   const miniPlayerClearance = Math.max(84, insets.bottom + spacing.md) + 44 + spacing.md;
+  const listBottomPadding = Math.max(player.currentTrack ? miniPlayerClearance : 0, batchMode ? 92 + insets.bottom : 0);
 
   useEffect(() => {
     if (!pendingNowPlayingJump || !player.currentTrack) return;
@@ -448,10 +449,9 @@ export default function MusicBoxScreen() {
   const createPlaylist = async () => {
     if (!playlistName.trim()) return;
     try {
-      const playlist = await createMusicPlaylist(playlistName);
+      await createMusicPlaylist(playlistName);
       setPlaylistName('');
       setCreatePlaylistVisible(false);
-      router.push({ pathname: '/music-playlist', params: { id: playlist.id } } as never);
     } catch (cause) {
       feedback.alert('创建失败', cause instanceof Error ? cause.message : '请稍后重试。');
     }
@@ -515,13 +515,111 @@ export default function MusicBoxScreen() {
     <SafeAreaView style={styles.safe}>
       <ToolPageHeader
         onBack={() => router.back()}
-        right={<ToolPageHeaderAction accessibilityLabel={importing ? '正在导入音乐' : '导入音乐'} disabled={importing} onPress={() => void importMusic()}>{importing ? <ActivityIndicator color={colors.life} size="small" /> : <SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={20} tintColor={colors.life} type="hierarchical" />}</ToolPageHeaderAction>}
+        right={desktop ? (
+          <View style={styles.headerActions}>
+            <ToolPageHeaderTextAction accessibilityLabel={importing ? '正在导入音乐' : '导入音乐'} disabled={importing} label={importing ? '正在导入…' : '导入音乐'} onPress={() => void importMusic()} />
+          </View>
+        ) : <ToolPageHeaderAction accessibilityLabel={importing ? '正在导入音乐' : '导入音乐'} disabled={importing} onPress={() => void importMusic()}>{importing ? <ActivityIndicator color={colors.life} size="small" /> : <SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={20} tintColor={colors.life} type="hierarchical" />}</ToolPageHeaderAction>}
         title="我的音乐盒"
       />
 
+      {desktop ? (
+        <View style={styles.desktopFrame}>
+          <View style={styles.desktopRail}>
+            <View style={[styles.desktopRailItem, styles.desktopRailItemActive]}>
+              <View style={styles.desktopRailIcon}><SymbolView name={{ android: 'graphic_eq', ios: 'music.note.list', web: 'graphic_eq' }} size={17} tintColor={colors.life} type="hierarchical" /></View>
+              <Text style={styles.desktopRailLabel}>全部歌曲</Text>
+              <Text style={styles.desktopRailCount}>{displayTracks.length}</Text>
+            </View>
+            <View style={styles.desktopRailHead}>
+              <Text style={styles.desktopRailCap}>歌单</Text>
+              <Pressable accessibilityLabel="创建歌单" accessibilityRole="button" onPress={() => setCreatePlaylistVisible(true)} style={({ pressed }) => [styles.desktopRailAdd, pressed && styles.pressed]}>
+                <SymbolView name={{ android: 'playlist_add', ios: 'text.badge.plus', web: 'playlist_add' }} size={17} tintColor={colors.life} type="hierarchical" />
+              </Pressable>
+            </View>
+            <ScrollView contentContainerStyle={styles.desktopRailList} showsVerticalScrollIndicator={false} style={styles.desktopRailScroll}>
+              {musicPlaylists.length ? musicPlaylists.map((playlist) => {
+                const trackCount = musicPlaylistEntries.filter((entry) => entry.playlistId === playlist.id).length;
+                return <Pressable accessibilityRole="button" key={playlist.id} onPress={() => openPlaylist(playlist)} style={({ pressed }) => [styles.desktopRailPlaylist, pressed && styles.pressed]}>
+                  <MusicCover media={media.find((item) => item.id === playlist.coverMediaId)} size={34} style={styles.desktopRailCover} />
+                  <View style={styles.desktopRailPlaylistCopy}><Text numberOfLines={1} style={styles.desktopRailPlaylistName}>{playlist.name}</Text><Text style={styles.desktopRailPlaylistMeta}>{trackCount} 首歌曲</Text></View>
+                </Pressable>;
+              }) : <Text style={styles.desktopRailEmpty}>还没有歌单</Text>}
+            </ScrollView>
+            <Pressable accessibilityRole="button" accessibilityLabel="创建歌单" onPress={() => setCreatePlaylistVisible(true)} style={({ pressed }) => [styles.desktopRailCreate, pressed && styles.pressed]}>
+              <SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={15} tintColor={colors.life} type="hierarchical" />
+              <Text style={styles.desktopRailCreateText}>新建歌单</Text>
+            </Pressable>
+          </View>
+
+          <View style={styles.desktopMain}>
+            <View style={styles.desktopMainHead}>
+              <View style={styles.desktopMainCopy}>
+                <Text style={styles.desktopMainTitle}>全部歌曲</Text>
+                <Text style={styles.desktopMainCount}>{displayTracks.length} 首音乐</Text>
+              </View>
+              <View style={styles.desktopMainActions}>
+                <Pressable accessibilityLabel="随机播放" accessibilityRole="button" disabled={!selfTracks.length} onPress={() => void shuffleAll()} style={({ pressed }) => [styles.desktopSecondaryAction, !selfTracks.length && styles.disabled, pressed && styles.pressed]}>
+                  <SymbolView name={{ android: 'shuffle', ios: 'shuffle', web: 'shuffle' }} size={16} tintColor={colors.life} type="hierarchical" />
+                  <Text style={styles.desktopSecondaryActionText}>随机播放</Text>
+                </Pressable>
+                <Pressable accessibilityLabel="播放全部" accessibilityRole="button" disabled={!selfTracks.length} onPress={playAll} style={({ pressed }) => [styles.desktopPrimaryAction, !selfTracks.length && styles.disabled, pressed && styles.pressed]}>
+                  <SymbolView name={{ android: 'play_arrow', ios: 'play.fill', web: 'play_arrow' }} size={18} tintColor={colors.onLife} type="hierarchical" />
+                  <Text style={styles.desktopPrimaryActionText}>播放全部</Text>
+                </Pressable>
+              </View>
+            </View>
+
+            <View style={styles.desktopToolbar}>
+              {batchMode ? <>
+                <View style={styles.desktopSelectionSummary}>
+                  <View style={styles.desktopSelectionBadge}><SymbolView name={{ android: 'checklist', ios: 'checklist', web: 'checklist' }} size={14} tintColor={colors.life} type="hierarchical" /></View>
+                  <Text numberOfLines={1} style={styles.desktopSelectionText}>已选 {selectedTrackIds.size} 首</Text>
+                </View>
+                <Pressable accessibilityRole="button" onPress={selectAllVisibleTracks} style={({ pressed }) => [styles.desktopSelectionAll, pressed && styles.pressed]}><Text numberOfLines={1} style={styles.desktopSelectionAllText}>{selectedTrackIds.size === visibleTracks.length && visibleTracks.length ? '取消全选' : '全选'}</Text></Pressable>
+                <View style={styles.desktopToolbarSpacer} />
+                <Pressable accessibilityRole="button" disabled={!selectedTrackIds.size || batchProcessing} onPress={() => void batchReadMetadata()} style={({ pressed }) => [styles.desktopBatchButton, (!selectedTrackIds.size || batchProcessing) && styles.disabled, pressed && styles.pressed]}>{batchProcessing ? <ActivityIndicator color={colors.life} size="small" /> : <SymbolView name={{ android: 'auto_fix_high', ios: 'wand.and.stars', web: 'auto_fix_high' }} size={14} tintColor={colors.life} type="hierarchical" />}<Text numberOfLines={1} style={styles.desktopBatchButtonText}>获取元数据</Text></Pressable>
+                <Pressable accessibilityRole="button" disabled={!selectedTrackIds.size || batchProcessing} onPress={confirmBatchDelete} style={({ pressed }) => [styles.desktopBatchButton, styles.desktopBatchButtonDanger, (!selectedTrackIds.size || batchProcessing) && styles.disabled, pressed && styles.pressed]}><SymbolView name={{ android: 'delete_outline', ios: 'trash', web: 'delete_outline' }} size={14} tintColor={colors.danger} type="hierarchical" /><Text numberOfLines={1} style={styles.desktopBatchButtonDangerText}>删除</Text></Pressable>
+                <Pressable accessibilityRole="button" onPress={toggleBatchMode} style={({ pressed }) => [styles.desktopBatchDone, pressed && styles.pressed]}><Text numberOfLines={1} style={styles.desktopBatchDoneText}>完成</Text></Pressable>
+              </> : <>
+                <View accessibilityRole="search" style={styles.desktopSearch}>
+                  <SymbolView name={{ android: 'search', ios: 'magnifyingglass', web: 'search' }} size={16} tintColor={colors.inkFaint} type="hierarchical" />
+                  <TextInput onChangeText={setSearch} placeholder="搜索歌曲、艺术家或专辑" placeholderTextColor={colors.inkFaint} style={styles.desktopSearchInput} value={search} />
+                  {search ? <Pressable accessibilityLabel="清除搜索" accessibilityRole="button" onPress={() => setSearch('')} style={styles.desktopSearchClear}><SymbolView name={{ android: 'cancel', ios: 'xmark.circle.fill', web: 'cancel' }} size={15} tintColor={colors.inkFaint} type="hierarchical" /></Pressable> : null}
+                </View>
+                <View style={styles.desktopToolbarSpacer} />
+                <Pressable accessibilityLabel="批量处理" accessibilityRole="button" disabled={!visibleTracks.length} onPress={toggleBatchMode} style={({ pressed }) => [styles.desktopSelectButton, !visibleTracks.length && styles.disabled, pressed && styles.pressed]}><SymbolView name={{ android: 'checklist', ios: 'checklist', web: 'checklist' }} size={15} tintColor={colors.life} type="hierarchical" /><Text numberOfLines={1} style={styles.desktopSelectButtonText}>选择</Text></Pressable>
+              </>}
+            </View>
+
+            <View style={styles.desktopTable}>
+              {visibleTracks.length ? <View style={styles.desktopTableHead}>
+                {batchMode ? <View style={styles.desktopCheckCol} /> : <Text style={[styles.desktopColHead, styles.desktopIndexCol]}>#</Text>}
+                <Text style={[styles.desktopColHead, styles.desktopTitleCol]}>标题</Text>
+                <Text style={[styles.desktopColHead, styles.desktopAlbumCol]}>专辑</Text>
+                <Text style={[styles.desktopColHead, styles.desktopQualityCol]}>音质</Text>
+                <Text style={[styles.desktopColHead, styles.desktopPlayCol]}>播放</Text>
+                <Text style={[styles.desktopColHead, styles.desktopDurationCol]}>时长</Text>
+                <View style={styles.desktopMoreCol} />
+              </View> : null}
+              <FlatList
+                contentContainerStyle={styles.desktopTrackList}
+                data={visibleTracks}
+                initialNumToRender={16}
+                keyExtractor={(track) => track.id}
+                ListEmptyComponent={<View style={styles.empty}><MusicCover size={88} style={styles.emptyCover} /><Text style={styles.emptyTitle}>{displayTracks.length ? '没有找到匹配歌曲' : '音乐盒还是空的'}</Text>{displayTracks.length ? <Text style={styles.emptyText}>换一个关键词再试试。</Text> : null}{!displayTracks.length ? <Pressable disabled={importing} onPress={() => void importMusic()} style={[styles.emptyAction, importing && styles.disabled]}><Text style={styles.emptyActionText}>{importing ? '正在导入' : '导入音乐'}</Text></Pressable> : null}</View>}
+                renderItem={({ item, index }) => <DesktopTrackRow batchMode={batchMode} index={index} media={media} selected={player.currentTrack?.id === item.id} selectionSelected={selectedTrackIds.has(item.id)} track={item} onMore={() => setActionTrack(item)} onPlay={() => void playTrack(item)} onSelect={() => toggleTrackSelection(item.id)} />}
+                showsVerticalScrollIndicator={false}
+                style={styles.desktopTrackScroll}
+                windowSize={7}
+              />
+            </View>
+          </View>
+        </View>
+      ) : (
       <FlatList
         ref={listRef}
-        contentContainerStyle={[styles.content, isDesktopShell() && desktopContentStyle, player.currentTrack && { paddingBottom: miniPlayerClearance }]}
+        contentContainerStyle={[styles.content, listBottomPadding > 0 && { paddingBottom: listBottomPadding }]}
         data={listItems}
         extraData={player.currentTrack?.id}
         initialNumToRender={12}
@@ -570,10 +668,15 @@ export default function MusicBoxScreen() {
           <View style={styles.searchDock}>
             <View accessibilityRole="search" style={styles.searchBar}><SymbolView name={{ android: 'search', ios: 'magnifyingglass', web: 'search' }} size={18} tintColor={colors.inkFaint} type="hierarchical" /><TextInput onChangeText={setSearch} placeholder="搜索歌曲、艺术家或专辑" placeholderTextColor={colors.inkFaint} style={styles.searchInput} value={search} />{search ? <Pressable accessibilityLabel="清除搜索" onPress={() => setSearch('')} style={styles.clearSearch}><SymbolView name={{ android: 'cancel', ios: 'xmark.circle.fill', web: 'cancel' }} size={17} tintColor={colors.inkFaint} type="hierarchical" /></Pressable> : null}</View>
             <View style={styles.listHeader}>
-              <View style={styles.listHeaderTitle}><Text style={styles.listTitle}>{batchMode ? `已选 ${selectedTrackIds.size} 首` : (search ? '搜索结果' : '全部歌曲')}</Text><Text style={styles.listCount}>{visibleTracks.length} 首</Text></View>
-              {batchMode ? <Pressable accessibilityLabel={selectedTrackIds.size === visibleTracks.length ? '取消全选' : '全选当前列表'} accessibilityRole="button" onPress={selectAllVisibleTracks} style={({ pressed }) => [styles.batchTextAction, pressed && styles.pressed]}><Text style={styles.batchTextActionLabel}>{selectedTrackIds.size === visibleTracks.length ? '取消全选' : '全选'}</Text></Pressable> : <Pressable accessibilityLabel="批量处理" accessibilityRole="button" disabled={!visibleTracks.length} onPress={toggleBatchMode} style={({ pressed }) => [styles.batchTextAction, !visibleTracks.length && styles.disabled, pressed && styles.pressed]}><Text style={styles.batchTextActionLabel}>选择</Text></Pressable>}
+              {batchMode ? <>
+                <View style={styles.listHeaderTitle}><Text style={styles.listTitle}>已选 {selectedTrackIds.size} 首</Text></View>
+                <Pressable accessibilityLabel={selectedTrackIds.size === visibleTracks.length && visibleTracks.length ? '取消全选' : '全选当前列表'} accessibilityRole="button" onPress={selectAllVisibleTracks} style={({ pressed }) => [styles.batchHeaderAction, pressed && styles.pressed]}><Text style={styles.batchHeaderActionText}>{selectedTrackIds.size === visibleTracks.length && visibleTracks.length ? '取消全选' : '全选'}</Text></Pressable>
+                <Pressable accessibilityLabel="退出批量处理" accessibilityRole="button" onPress={toggleBatchMode} style={({ pressed }) => [styles.batchHeaderDone, pressed && styles.pressed]}><Text style={styles.batchHeaderDoneText}>完成</Text></Pressable>
+              </> : <>
+                <View style={styles.listHeaderTitle}><Text style={styles.listTitle}>{search ? '搜索结果' : '全部歌曲'}</Text><Text style={styles.listCount}>{visibleTracks.length} 首</Text></View>
+                <Pressable accessibilityLabel="批量处理" accessibilityRole="button" disabled={!visibleTracks.length} onPress={toggleBatchMode} style={({ pressed }) => [styles.batchSelectButton, !visibleTracks.length && styles.disabled, pressed && styles.pressed]}><SymbolView name={{ android: 'checklist', ios: 'checklist', web: 'checklist' }} size={15} tintColor={colors.life} type="hierarchical" /><Text style={styles.batchSelectButtonText}>选择</Text></Pressable>
+              </>}
             </View>
-            {batchMode ? <View style={styles.batchToolbar}><Text style={styles.batchToolbarSummary}>{selectedTrackIds.size ? `已选 ${selectedTrackIds.size} 首` : ''}</Text><View style={styles.batchToolbarActions}><Pressable accessibilityRole="button" disabled={!selectedTrackIds.size || batchProcessing} onPress={() => void batchReadMetadata()} style={({ pressed }) => [styles.batchToolbarButton, (!selectedTrackIds.size || batchProcessing) && styles.disabled, pressed && styles.pressed]}>{batchProcessing ? <ActivityIndicator color={colors.life} size="small" /> : <SymbolView name={{ android: 'auto_fix_high', ios: 'wand.and.stars', web: 'auto_fix_high' }} size={16} tintColor={colors.life} type="hierarchical" />}<Text style={styles.batchToolbarButtonText}>获取元数据</Text></Pressable><Pressable accessibilityRole="button" disabled={!selectedTrackIds.size || batchProcessing} onPress={confirmBatchDelete} style={({ pressed }) => [styles.batchToolbarButton, styles.batchToolbarDelete, (!selectedTrackIds.size || batchProcessing) && styles.disabled, pressed && styles.pressed]}><SymbolView name={{ android: 'delete_outline', ios: 'trash', web: 'delete_outline' }} size={16} tintColor={colors.danger} type="hierarchical" /><Text style={styles.batchToolbarDeleteText}>删除</Text></Pressable><Pressable accessibilityLabel="退出批量处理" accessibilityRole="button" onPress={toggleBatchMode} style={({ pressed }) => [styles.batchTextAction, pressed && styles.pressed]}><Text style={styles.batchTextActionLabel}>完成</Text></Pressable></View></View> : null}
           </View>
         ) : <TrackRow batchMode={batchMode} media={media} selected={player.currentTrack?.id === item.track.id} selectionSelected={selectedTrackIds.has(item.track.id)} track={item.track} onMore={() => setActionTrack(item.track)} onPlay={() => void playTrack(item.track)} onSelect={() => toggleTrackSelection(item.track.id)} />}
         onScroll={(event) => handleListScroll(event.nativeEvent.contentOffset.y)}
@@ -586,8 +689,14 @@ export default function MusicBoxScreen() {
         stickyHeaderIndices={[1]}
         windowSize={7}
       />
+      )}
 
-      {showNowPlayingJump && player.currentTrack ? <Pressable accessibilityHint="跳转到当前正在播放的歌曲" accessibilityLabel="定位正在播放的歌曲" accessibilityRole="button" onPress={jumpToNowPlaying} style={({ pressed }) => [styles.nowPlayingJump, { bottom: Math.max(96, insets.bottom + 68) }, pressed && styles.pressed]}><SymbolView name={{ android: 'my_location', ios: 'location.fill', web: 'my_location' }} size={17} tintColor={colors.onLife} type="hierarchical" /></Pressable> : null}
+      {!desktop && batchMode ? <View style={[styles.batchActionBar, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
+        <Pressable accessibilityRole="button" disabled={!selectedTrackIds.size || batchProcessing} onPress={() => void batchReadMetadata()} style={({ pressed }) => [styles.batchActionButton, (!selectedTrackIds.size || batchProcessing) && styles.disabled, pressed && styles.pressed]}>{batchProcessing ? <ActivityIndicator color={colors.life} size="small" /> : <SymbolView name={{ android: 'auto_fix_high', ios: 'wand.and.stars', web: 'auto_fix_high' }} size={17} tintColor={colors.life} type="hierarchical" />}<Text style={styles.batchActionButtonText}>获取元数据</Text></Pressable>
+        <Pressable accessibilityRole="button" disabled={!selectedTrackIds.size || batchProcessing} onPress={confirmBatchDelete} style={({ pressed }) => [styles.batchActionButton, styles.batchActionButtonDanger, (!selectedTrackIds.size || batchProcessing) && styles.disabled, pressed && styles.pressed]}><SymbolView name={{ android: 'delete_outline', ios: 'trash', web: 'delete_outline' }} size={17} tintColor={colors.danger} type="hierarchical" /><Text style={styles.batchActionButtonDangerText}>删除</Text></Pressable>
+      </View> : null}
+
+      {showNowPlayingJump && player.currentTrack && !batchMode ? <Pressable accessibilityHint="跳转到当前正在播放的歌曲" accessibilityLabel="定位正在播放的歌曲" accessibilityRole="button" onPress={jumpToNowPlaying} style={({ pressed }) => [styles.nowPlayingJump, { bottom: Math.max(96, insets.bottom + 68) }, pressed && styles.pressed]}><SymbolView name={{ android: 'my_location', ios: 'location.fill', web: 'my_location' }} size={17} tintColor={colors.onLife} type="hierarchical" /></Pressable> : null}
 
       <DraggableBottomSheet accessibilityLabel="向下拖动关闭菜单" accessibilityRole="menu" backdropStyle={styles.backdrop} onClose={() => setActionTrack(null)} open={Boolean(actionTrack)} sheetStyle={styles.actionSheet}>
               <View style={styles.actionPreview}><Pressable accessibilityHint="打开封面选项" accessibilityLabel="管理歌曲封面" accessibilityRole="button" onPress={() => actionTrack && showTrackCoverActions(actionTrack)} style={({ pressed }) => [styles.previewCoverButton, pressed && styles.previewCoverPressed]}><MusicCover media={media.find((item) => item.id === actionTrack?.coverMediaId)} size={56} style={styles.previewCover} /><View pointerEvents="none" style={styles.previewCoverEdit}><SymbolView name={{ android: 'image', ios: 'photo', web: 'image' }} size={12} tintColor={colors.life} type="hierarchical" /></View></Pressable><View style={styles.previewCopy}><Text numberOfLines={1} style={styles.previewTitle}>{actionTrack?.title}</Text><Text numberOfLines={1} style={styles.previewMeta}>{actionTrack?.artist || '未知艺术家'}{actionTrack?.album ? ` / ${actionTrack.album}` : ''}</Text></View></View>
@@ -648,6 +757,34 @@ export default function MusicBoxScreen() {
 
 function TrackRow({ batchMode = false, media, selected, selectionSelected, track, onMore, onPlay, onSelect }: { batchMode?: boolean; media: Media[]; selected: boolean; selectionSelected?: boolean; track: MusicTrack; onMore(): void; onPlay(): void; onSelect?(): void }) {
   return <View style={[styles.trackRow, selected && styles.trackRowActive, batchMode && selectionSelected && styles.trackRowSelected]}>{selected ? <View style={styles.playingRail} /> : null}{batchMode ? <Pressable accessibilityLabel={`${selectionSelected ? '取消选择' : '选择'} ${track.title}`} accessibilityRole="checkbox" accessibilityState={{ checked: Boolean(selectionSelected) }} onPress={onSelect} style={({ pressed }) => [styles.selectionButton, pressed && styles.pressed]}><View style={[styles.selectionBox, selectionSelected && styles.selectionBoxActive]}>{selectionSelected ? <SymbolView name={{ android: 'check', ios: 'checkmark', web: 'check' }} size={14} tintColor={colors.onLife} type="hierarchical" /> : null}</View></Pressable> : null}<Pressable accessibilityRole="button" disabled={batchMode} onPress={onPlay} style={({ pressed }) => [styles.trackMain, batchMode && styles.trackMainBatch, pressed && styles.pressed]}><MusicCover media={media.find((item) => item.id === track.coverMediaId)} size={40} style={styles.trackCover} /><View style={styles.trackCopy}><View style={styles.trackTitleRow}><Text numberOfLines={1} style={[styles.trackTitle, selected && styles.trackTitleActive]}>{track.title}</Text><MusicQualityBadge quality={track.quality} /></View><View style={styles.trackMetaRow}><Text numberOfLines={1} style={styles.trackMeta}>{track.artist || '未知艺术家'}{track.album ? ` / ${track.album}` : ''}</Text><MusicPlayCount count={track.playCount} /></View></View></Pressable>{batchMode ? null : <Pressable accessibilityLabel={`管理 ${track.title}`} onPress={onMore} style={styles.moreButton}><VerticalMoreIcon /></Pressable>}</View>;
+}
+
+function DesktopTrackRow({ batchMode = false, index, media, selectionSelected, selected, track, onMore, onPlay, onSelect }: { batchMode?: boolean; index: number; media: Media[]; selectionSelected?: boolean; selected: boolean; track: MusicTrack; onMore(): void; onPlay(): void; onSelect?(): void }) {
+  const [hovered, setHovered] = useState(false);
+  return (
+    <View onPointerEnter={() => setHovered(true)} onPointerLeave={() => setHovered(false)} style={[styles.desktopTrackRow, selected && styles.trackRowActive, batchMode && selectionSelected && styles.desktopTrackRowSelected, hovered && styles.desktopTrackRowHover]}>
+      {selected ? <View style={styles.playingRail} /> : null}
+      {batchMode ? (
+        <Pressable accessibilityLabel={`${selectionSelected ? '取消选择' : '选择'} ${track.title}`} accessibilityRole="checkbox" accessibilityState={{ checked: Boolean(selectionSelected) }} onPress={onSelect} style={styles.desktopCheckCol}>
+          <View style={[styles.selectionBox, selectionSelected && styles.selectionBoxActive]}>{selectionSelected ? <SymbolView name={{ android: 'check', ios: 'checkmark', web: 'check' }} size={14} tintColor={colors.onLife} type="hierarchical" /> : null}</View>
+        </Pressable>
+      ) : <Text style={[styles.desktopIndexCol, styles.desktopTrackIndex]}>{String(index + 1).padStart(2, '0')}</Text>}
+      <Pressable accessibilityRole="button" disabled={batchMode} onPress={onPlay} style={({ pressed }) => [styles.desktopTrackMain, pressed && styles.pressed]}>
+        <View style={[styles.desktopTitleCol, styles.desktopTitleCell]}>
+          <MusicCover media={media.find((item) => item.id === track.coverMediaId)} size={34} style={styles.desktopTrackCover} />
+          <View style={styles.desktopTrackCopy}>
+            <Text numberOfLines={1} style={[styles.desktopTrackTitle, selected && styles.trackTitleActive]}>{track.title}</Text>
+            <Text numberOfLines={1} style={styles.desktopTrackArtist}>{track.artist || '未知艺术家'}</Text>
+          </View>
+        </View>
+        <Text numberOfLines={1} style={[styles.desktopAlbumCol, styles.desktopTrackAlbum]}>{track.album || '—'}</Text>
+        <View style={styles.desktopQualityCol}>{track.quality ? <MusicQualityBadge quality={track.quality} /> : <Text style={styles.desktopTrackMuted}>—</Text>}</View>
+        <View style={styles.desktopPlayCol}>{track.playCount ? <MusicPlayCount count={track.playCount} /> : <Text style={styles.desktopTrackMuted}>—</Text>}</View>
+        <Text style={[styles.desktopDurationCol, styles.desktopTrackMuted]}>{formatTrackDuration(track.durationMs)}</Text>
+      </Pressable>
+      <View style={styles.desktopMoreCol}>{batchMode ? null : <Pressable accessibilityLabel={`管理 ${track.title}`} accessibilityRole="button" onPress={onMore} style={styles.desktopRowMore}><VerticalMoreIcon /></Pressable>}</View>
+    </View>
+  );
 }
 
 function TrackFileInfoSheet({ cover, file, loading, metadata, onClose, open, track }: { cover: Media | undefined; file: Media | undefined; loading: boolean; metadata: AudioFileMetadata | null; onClose(): void; open: boolean; track: MusicTrack | null }) {
@@ -821,15 +958,17 @@ const styles = createThemedStyles(() => ({
   listHeaderTitle: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'baseline' },
   listTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 18 },
   listCount: { marginLeft: spacing.sm, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS },
-  batchTextAction: { minHeight: 36, paddingHorizontal: spacing.xs, alignItems: 'center', justifyContent: 'center' },
-  batchTextActionLabel: { color: colors.life, fontSize: 11, fontWeight: '700' },
-  batchToolbar: { minHeight: 48, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
-  batchToolbarSummary: { flex: 1, minWidth: 0, color: colors.inkFaint, fontSize: 11 },
-  batchToolbarActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  batchToolbarButton: { minHeight: 34, paddingHorizontal: spacing.xs, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
-  batchToolbarButtonText: { color: colors.life, fontSize: 11, fontWeight: '700' },
-  batchToolbarDelete: { marginLeft: spacing.xs },
-  batchToolbarDeleteText: { color: colors.danger, fontSize: 11, fontWeight: '700' },
+  batchSelectButton: { minHeight: 36, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, borderWidth: 1, borderColor: colors.line, borderRadius: 8, backgroundColor: colors.sheet },
+  batchSelectButtonText: { color: colors.life, fontSize: typography.size.caption, fontWeight: '700' },
+  batchHeaderAction: { minHeight: 36, paddingHorizontal: spacing.sm, alignItems: 'center', justifyContent: 'center' },
+  batchHeaderActionText: { color: colors.life, fontSize: typography.size.caption, fontWeight: '700' },
+  batchHeaderDone: { minHeight: 36, marginLeft: spacing.xs, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: colors.life },
+  batchHeaderDoneText: { color: colors.onLife, fontSize: typography.size.caption, fontWeight: '700' },
+  batchActionBar: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 6, paddingTop: spacing.md, paddingHorizontal: spacing.lg, flexDirection: 'row', gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, backgroundColor: colors.sheet, shadowColor: colors.ink, shadowOpacity: 0.08, shadowRadius: 14, elevation: 8 },
+  batchActionButton: { flex: 1, minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 12, backgroundColor: colors.lifeLight },
+  batchActionButtonText: { color: colors.life, fontSize: typography.size.caption, fontWeight: '700' },
+  batchActionButtonDanger: { borderColor: colors.dangerLine, backgroundColor: colors.dangerLight },
+  batchActionButtonDangerText: { color: colors.danger, fontSize: typography.size.caption, fontWeight: '700' },
   trackRow: { minHeight: 70, paddingLeft: spacing.lg, paddingRight: spacing.md, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
   trackRowActive: { backgroundColor: colors.lifeLight },
   trackRowSelected: { backgroundColor: colors.lifeLight },
@@ -911,4 +1050,79 @@ const styles = createThemedStyles(() => ({
   editInput: { minHeight: 50, marginTop: spacing.sm, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.paper, color: colors.ink, fontSize: 14 },
   saveEdit: { minHeight: 50, marginTop: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.life },
   saveEditText: { color: colors.onLife, fontSize: 13, fontWeight: '700' },
+  headerActions: { flexDirection: 'row', alignItems: 'center' },
+  desktopFrame: { flex: 1, minHeight: 0, flexDirection: 'row' },
+  desktopRail: { width: 216, paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.sm, borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: colors.line, backgroundColor: colors.paper },
+  desktopRailItem: { minHeight: 36, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: 8 },
+  desktopRailItemActive: { backgroundColor: colors.lifeLight },
+  desktopRailIcon: { width: 20, alignItems: 'center' },
+  desktopRailLabel: { flex: 1, color: colors.lifeDeep, fontSize: typography.size.caption, fontWeight: '700' },
+  desktopRailCount: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: typography.size.meta, ...TABULAR_NUMS },
+  desktopRailHead: { marginTop: spacing.lg, paddingHorizontal: spacing.sm, height: 28, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  desktopRailCap: { color: colors.inkFaint, fontSize: typography.size.meta, fontWeight: '700', letterSpacing: 1 },
+  desktopRailAdd: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center', borderRadius: 6 },
+  desktopRailScroll: { flex: 1, minHeight: 0 },
+  desktopRailList: { paddingBottom: spacing.sm },
+  desktopRailPlaylist: { minHeight: 46, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: 8 },
+  desktopRailCover: { borderRadius: 5 },
+  desktopRailPlaylistCopy: { flex: 1, minWidth: 0 },
+  desktopRailPlaylistName: { color: colors.ink, fontSize: typography.size.caption, fontWeight: '600' },
+  desktopRailPlaylistMeta: { marginTop: 2, color: colors.inkFaint, fontSize: 10 },
+  desktopRailEmpty: { paddingHorizontal: spacing.sm, paddingVertical: spacing.sm, color: colors.inkFaint, fontSize: typography.size.meta },
+  desktopRailCreate: { minHeight: 34, marginTop: spacing.xs, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderColor: colors.line, borderRadius: 8, backgroundColor: colors.sheet },
+  desktopRailCreateText: { color: colors.life, fontSize: typography.size.meta, fontWeight: '700' },
+  desktopMain: { flex: 1, minWidth: 0, minHeight: 0 },
+  desktopMainHead: { paddingHorizontal: 24, paddingTop: spacing.lg, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.md },
+  desktopMainCopy: { minWidth: 0 },
+  desktopMainTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 26 },
+  desktopMainCount: { marginTop: 2, color: colors.inkFaint, fontSize: typography.size.meta, ...TABULAR_NUMS },
+  desktopMainActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  desktopSecondaryAction: { minHeight: 34, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: colors.line, borderRadius: 8, backgroundColor: colors.sheet },
+  desktopSecondaryActionText: { color: colors.life, fontSize: typography.size.caption, fontWeight: '700' },
+  desktopPrimaryAction: { minHeight: 34, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 8, backgroundColor: colors.life },
+  desktopPrimaryActionText: { color: colors.onLife, fontSize: typography.size.caption, fontWeight: '700' },
+  desktopToolbar: { minHeight: 32, marginHorizontal: 24, marginTop: spacing.md, marginBottom: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  desktopSearch: { width: 300, height: 32, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, borderWidth: 1, borderColor: colors.line, borderRadius: 8, backgroundColor: colors.sheet },
+  desktopSearchInput: { flex: 1, minWidth: 0, height: 30, padding: 0, color: colors.ink, fontSize: typography.size.caption },
+  desktopSearchClear: { padding: 2 },
+  desktopToolbarSpacer: { flex: 1 },
+  desktopSelectionSummary: { minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  desktopSelectionBadge: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: colors.lifeLight },
+  desktopSelectionText: { color: colors.ink, fontSize: typography.size.caption, fontWeight: '700', ...TABULAR_NUMS },
+  desktopSelectionAll: { height: 28, paddingHorizontal: spacing.xs, alignItems: 'center', justifyContent: 'center', borderRadius: 6 },
+  desktopSelectionAllText: { color: colors.life, fontSize: typography.size.caption, fontWeight: '700' },
+  desktopSelectButton: { height: 32, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderColor: colors.line, borderRadius: 8, backgroundColor: colors.sheet },
+  desktopSelectButtonText: { color: colors.life, fontSize: typography.size.caption, fontWeight: '700' },
+  desktopBatchButton: { height: 32, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderColor: colors.line, borderRadius: 8, backgroundColor: colors.sheet },
+  desktopBatchButtonText: { color: colors.life, fontSize: typography.size.caption, fontWeight: '700' },
+  desktopBatchButtonDanger: { borderColor: colors.dangerLine, backgroundColor: colors.dangerLight },
+  desktopBatchButtonDangerText: { color: colors.danger, fontSize: typography.size.caption, fontWeight: '700' },
+  desktopBatchDone: { height: 32, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: colors.life },
+  desktopBatchDoneText: { color: colors.onLife, fontSize: typography.size.caption, fontWeight: '700' },
+  desktopTable: { flex: 1, minHeight: 0, marginHorizontal: 24, marginBottom: 16, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet, overflow: 'hidden' },
+  desktopTableHead: { minHeight: 34, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.sheetSubtle, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  desktopColHead: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 10, letterSpacing: 1 },
+  desktopIndexCol: { width: 24, textAlign: 'right' },
+  desktopCheckCol: { width: 24, alignItems: 'center', justifyContent: 'center' },
+  desktopTitleCol: { flex: 2, minWidth: 0 },
+  desktopAlbumCol: { flex: 1, minWidth: 0 },
+  desktopQualityCol: { width: 44, alignItems: 'flex-start' },
+  desktopPlayCol: { width: 54, alignItems: 'flex-start' },
+  desktopDurationCol: { width: 44, textAlign: 'right' },
+  desktopMoreCol: { width: 28, alignItems: 'center', justifyContent: 'center' },
+  desktopTrackScroll: { flex: 1, minHeight: 0 },
+  desktopTrackList: { paddingBottom: 24 },
+  desktopTrackRow: { minHeight: 54, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
+  desktopTrackRowHover: { backgroundColor: colors.sheetSubtle },
+  desktopTrackRowSelected: { backgroundColor: colors.lifeLight },
+  desktopTrackIndex: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: typography.size.meta, ...TABULAR_NUMS },
+  desktopTrackMain: { flex: 1, minWidth: 0, minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  desktopTitleCell: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  desktopTrackCover: { borderRadius: 6 },
+  desktopTrackCopy: { flex: 1, minWidth: 0 },
+  desktopTrackTitle: { color: colors.ink, fontSize: typography.size.caption, fontWeight: '600' },
+  desktopTrackArtist: { marginTop: 2, color: colors.inkFaint, fontSize: typography.size.meta },
+  desktopTrackAlbum: { color: colors.inkSoft, fontSize: typography.size.caption },
+  desktopTrackMuted: { color: colors.inkFaint, fontSize: typography.size.meta, ...TABULAR_NUMS },
+  desktopRowMore: { width: 28, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 6 },
 }));

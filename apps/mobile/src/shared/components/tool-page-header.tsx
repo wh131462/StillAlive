@@ -11,6 +11,7 @@ interface ToolPageHeaderProps {
   backDisabled?: boolean;
   onBack(): void;
   right?: ReactNode;
+  showBackOnDesktop?: boolean;
   subtitle?: string;
   title: string;
 }
@@ -39,15 +40,18 @@ interface ToolPageOverviewProps {
   trailing?: ReactNode;
 }
 
-export function ToolPageHeader({ backAccessibilityLabel = '返回', backDisabled = false, backLabel, onBack, right, subtitle, title }: ToolPageHeaderProps) {
+export function ToolPageHeader({ backAccessibilityLabel = '返回', backDisabled = false, backLabel, onBack, right, showBackOnDesktop = false, subtitle, title }: ToolPageHeaderProps) {
   const desktop = isDesktopShell();
+  // 桌面端一级导航由左侧栏承载，页面头部的返回箭头是冗余入口；只有带文字的返回（如选择器的「取消」）保留。
+  // 二级页面（如密码本安全设置）没有侧栏直达入口，可显式保留返回箭头。
+  const showBack = !desktop || Boolean(backLabel) || showBackOnDesktop;
   return (
     <View style={[styles.header, desktop && styles.desktopHeader]}>
-      <View style={[styles.headerSide, desktop && styles.desktopHeaderSide]}>
+      {showBack ? <View style={[styles.headerSide, desktop && styles.desktopHeaderSide]}>
         <Pressable accessibilityLabel={backAccessibilityLabel} accessibilityRole="button" disabled={backDisabled} onPress={onBack} style={({ pressed }) => [backLabel ? styles.headerTextButton : styles.headerButton, desktop && (backLabel ? styles.desktopHeaderTextButton : styles.desktopHeaderButton), backDisabled && styles.disabled, pressed && styles.pressed]}>
           {backLabel ? <Text numberOfLines={1} style={styles.headerText}>{backLabel}</Text> : <SymbolView name={{ android: 'chevron_left', ios: 'chevron.left', web: 'chevron_left' }} size={desktop ? 18 : 22} tintColor={colors.inkSoft} type="hierarchical" />}
         </Pressable>
-      </View>
+      </View> : null}
       <View style={[styles.headerCopy, desktop && styles.desktopHeaderCopy]}><Text numberOfLines={1} style={[styles.headerTitle, desktop && styles.desktopHeaderTitle]}>{title}</Text>{subtitle ? <Text numberOfLines={1} style={[styles.headerSubtitle, desktop && styles.desktopHeaderSubtitle]}>{subtitle}</Text> : null}</View>
       <View style={[styles.headerRight, desktop && styles.desktopHeaderRight]}>{right}</View>
     </View>

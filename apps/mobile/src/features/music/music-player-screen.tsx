@@ -46,6 +46,7 @@ export default function MusicPlayerScreen() {
   const [progressWidth, setProgressWidth] = useState(1);
   const [timerNow, setTimerNow] = useState(() => Date.now());
   const moreButtonRef = useRef<View>(null);
+  const screenRef = useRef<View>(null);
   const queueInitialisedKeyRef = useRef<string | null>(null);
   const current = player.currentTrack;
   const duration = player.duration || (current?.durationMs ?? 0) / 1000;
@@ -123,8 +124,10 @@ export default function MusicPlayerScreen() {
   };
 
   const openMore = () => moreButtonRef.current?.measureInWindow((x, y, width, height) => {
-    setMoreMenuPosition({ right: Math.max(spacing.md, window.width - x - width), top: y + height + 4 });
-    setMoreOpen(true);
+    screenRef.current?.measureInWindow((screenX, screenY) => {
+      setMoreMenuPosition({ right: Math.max(spacing.md, window.width - screenX - x - width), top: y - screenY + height + 4 });
+      setMoreOpen(true);
+    });
   });
 
   const chooseSleepTimer = () => {
@@ -141,7 +144,7 @@ export default function MusicPlayerScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView ref={screenRef} style={styles.safe}>
       <View style={styles.header}>
         <View style={styles.headerSide}><Pressable accessibilityLabel="最小化播放器" onPress={minimize} style={styles.headerButton}><SymbolView name={{ android: 'keyboard_arrow_down', ios: 'chevron.down', web: 'keyboard_arrow_down' }} size={24} tintColor={colors.inkSoft} type="hierarchical" /></Pressable></View>
         <View style={styles.headerCopy}><Text style={styles.headerTitle}>播放详情</Text><Text numberOfLines={1} style={styles.headerMeta}>{current ? currentQueueIndex >= 0 ? `${currentQueueIndex + 1} / ${player.queue.length}` : '当前曲目' : '未开始播放'}</Text></View>
@@ -247,7 +250,7 @@ function ScrollingTrackTitle({ title }: { title: string }) {
   );
 }
 
-function QueueSheet({ currentTrackId, onClose, onSelect, open }: { currentTrackId: string | null; onClose(): void; onSelect(track: MusicTrack): void; open: boolean }) {
+export function QueueSheet({ currentTrackId, onClose, onSelect, open }: { currentTrackId: string | null; onClose(): void; onSelect(track: MusicTrack): void; open: boolean }) {
   const insets = useSafeAreaInsets();
   const player = useMusicPlayer();
   const { media, musicCollectionEntries, musicTracks, people } = useAppState();
