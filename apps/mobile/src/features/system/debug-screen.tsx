@@ -14,8 +14,9 @@ import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import { useAppState } from '../../application/state/app-state';
 import { getLastBirthdayNotificationResponse, getScheduledNotificationCount, expoBirthdayNotificationAdapter, scheduleDebugNotification } from '../../infrastructure/notifications/expo-notifications';
 import { AndroidUpdateDialog } from './android-update-dialog';
-import { checkForAndroidUpdate, getCurrentAndroidVersion } from './android-update';
+import { checkForAndroidUpdate } from './android-update';
 import type { AndroidUpdateCheckResult, AndroidUpdateManifest } from './android-update';
+import { getCurrentAppVersion } from './app-version';
 import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { ToolPageHeader } from '../../shared/components/tool-page-header';
 import { feedback } from '../../shared/feedback';
@@ -54,7 +55,7 @@ export default function DebugScreen() {
   const [scheduledNotificationCount, setScheduledNotificationCount] = useState<number | null>(null);
   const [updateDiagnostic, setUpdateDiagnostic] = useState<{ label: string; durationMs: number } | null>(null);
   const [updateChecking, setUpdateChecking] = useState(false);
-  const currentVersion = getCurrentAndroidVersion();
+  const currentVersion = getCurrentAppVersion();
 
   const refreshPermission = async () => setPermission(await expoBirthdayNotificationAdapter.getPermission());
 
@@ -231,7 +232,7 @@ export default function DebugScreen() {
       <View style={styles.runtimeCard}>
         <StatusRow icon="device" label="平台" value={Platform.OS === 'ios' ? 'iOS' : Platform.OS === 'android' ? 'Android' : Platform.OS} />
         <View style={styles.separator} /><StatusRow icon="layers" label="运行方式" value={Platform.OS === 'android' && isRunningInExpoGo() ? 'Expo Go（受限）' : '开发构建 / 独立构建'} />
-        <View style={styles.separator} /><StatusRow icon="tag" label="应用版本" value={`v${currentVersion.versionName} (${currentVersion.versionCode})`} />
+        <View style={styles.separator} /><StatusRow icon="tag" label="应用版本" value={currentVersion.versionCode !== null ? `v${currentVersion.versionName} (${currentVersion.versionCode})` : `v${currentVersion.versionName}`} />
         <View style={styles.separator} /><StatusRow icon="database" label="数据库" value={`v${databaseDiagnostics?.version ?? '—'} (${databaseDiagnostics?.durationMs ?? '—'} ms)`} tone={databaseDiagnostics?.foreignKeyViolations ? 'danger' : 'positive'} />
         <View style={styles.separator} /><StatusRow icon="bell" label="通知权限" value={permission === 'granted' ? '已允许' : permission === 'denied' ? '未允许' : '尚未询问'} tone={permission === 'granted' ? 'positive' : permission === 'denied' ? 'danger' : 'neutral'} />
         <View style={styles.separator} /><StatusRow icon="battery" label="电量" value={formatPowerState(powerState)} tone={powerState?.lowPowerMode ? 'warning' : 'neutral'} />

@@ -9,6 +9,7 @@ import { typography } from '@still-alive/tokens';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
 import { MediaVideo } from '../../shared/components/media-video';
 import { TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { getDesktopBridge } from '../../infrastructure/platform/desktop/desktop-bridge';
 
 const DOUBLE_TAP_DELAY_MS = 280;
 const DOUBLE_TAP_DISTANCE = 36;
@@ -41,7 +42,7 @@ interface InfoRow {
 
 export default function FilePreviewScreen() {
   const router = useRouter();
-  const { width } = useWindowDimensions();
+  const { width, height: windowHeight } = useWindowDimensions();
   const { files: filesParam, index: indexParam } = useLocalSearchParams<{ files?: string; index?: string }>();
   const initialFiles = parsePreviewFiles(filesParam);
   const [currentIndex, setCurrentIndex] = useState(() => clampIndex(Number(indexParam), initialFiles.length));
@@ -57,16 +58,35 @@ export default function FilePreviewScreen() {
   const handleImageSize = useCallback((index: number, size: Size) => {
     setImageSizes((current) => current[index]?.width === size.width && current[index]?.height === size.height ? current : { ...current, [index]: size });
   }, []);
+  const desktopPlatform = getDesktopBridge()?.app.platform ?? '';
+  const desktopTopInset = desktopPlatform === 'darwin' ? 30 : 0;
+  const desktopWindowControlsInset = desktopPlatform === 'win32' || desktopPlatform === 'linux' ? 138 : 0;
+  const desktopPageHeight = desktopPlatform ? Math.max(1, windowHeight - 52 - desktopTopInset) : null;
+
+  useEffect(() => {
+    if (!desktopPlatform) return;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.defaultPrevented || event.key !== 'Escape') return;
+      event.preventDefault();
+      if (router.canGoBack()) router.back();
+      else router.replace('/' as never);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [desktopPlatform, router]);
 
   return (
     <View style={styles.screen}>
       <StatusBar style="light" />
       <SafeAreaView edges={['top', 'bottom']} style={styles.safeArea}>
-        <View style={styles.header}>
+        <View testID="file-preview-header" style={[styles.header, { height: 52 + desktopTopInset, paddingTop: desktopTopInset, paddingRight: 12 + desktopWindowControlsInset }]}>
           <Pressable accessibilityLabel="关闭媒体预览" accessibilityRole="button" hitSlop={8} onPress={() => router.back()} style={({ pressed }) => [styles.closeButton, pressed && styles.controlPressed]}>
             <SymbolView name={{ android: 'close', ios: 'xmark', web: 'close' }} size={21} tintColor="#FFFFFF" type="hierarchical" />
           </Pressable>
-          {initialFiles.length ? <Text accessibilityLiveRegion="polite" style={styles.counter}>{currentIndex + 1} / {initialFiles.length}</Text> : null}
+          <View style={styles.headerCenter}>
+            {initialFiles.length ? <Text accessibilityLiveRegion="polite" style={styles.counter}>{currentIndex + 1} / {initialFiles.length}</Text> : null}
+            {currentFile?.name ? <Text numberOfLines={1} style={styles.headerName}>{currentFile.name}</Text> : null}
+          </View>
           {currentFile ? <Pressable accessibilityLabel="查看媒体信息" accessibilityRole="button" hitSlop={8} onPress={() => setInfoOpen(true)} style={({ pressed }) => [styles.infoButton, pressed && styles.controlPressed]}><SymbolView name={{ android: 'info', ios: 'info.circle', web: 'info' }} size={21} tintColor="#FFFFFF" type="hierarchical" /></Pressable> : <View style={styles.headerSpacer} />}
         </View>
         <FlatList
@@ -78,7 +98,7 @@ export default function FilePreviewScreen() {
           ListEmptyComponent={<View style={[styles.empty, { width }]}><Text style={styles.emptyText}>媒体不可用</Text></View>}
           onMomentumScrollEnd={handleScrollEnd}
           pagingEnabled
-          renderItem={({ item, index }) => <View style={[styles.page, { width }]}>{isVideoFile(item) ? <MediaVideo active={index === currentIndex} style={styles.video} uri={item.url} /> : <ZoomableImage active={index === currentIndex} index={index} onSourceSize={(size) => handleImageSize(index, size)} uri={item.url} />}</View>}
+          renderItem={({ item, index }) => <View style={[styles.page, { width }, desktopPageHeight ? { height: desktopPageHeight } : null]}>{isVideoFile(item) ? <MediaVideo active={index === currentIndex} style={styles.video} uri={item.url} /> : <ZoomableImage active={index === currentIndex} index={index} onSourceSize={(size) => handleImageSize(index, size)} uri={item.url} />}</View>}
           showsHorizontalScrollIndicator={false}
           style={styles.preview}
         />
@@ -239,7 +259,11 @@ function ZoomableImage({ active, index, onSourceSize, uri }: { active: boolean; 
   };
 
   const handleLoad = (event: NativeSyntheticEvent<ImageLoadEventData>) => {
-    const { width, height } = event.nativeEvent.source;
+    const sourceSize = event.nativeEvent.source;
+    const target = event.target as unknown as { naturalWidth?: number; naturalHeight?: number } | null;
+    const width = sourceSize?.width || target?.naturalWidth || 0;
+    const height = sourceSize?.height || target?.naturalHeight || 0;
+    if (!width || !height) return;
     onSourceSize({ width, height });
     const pixelRatio = PixelRatio.get();
     setSource({ width: width / pixelRatio, height: height / pixelRatio });
@@ -365,4 +389,6 @@ const styles = StyleSheet.create({
   infoRowDetail: { marginTop: 2, color: 'rgba(255, 255, 255, 0.4)', fontSize: 11 },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   emptyText: { color: 'rgba(255, 255, 255, 0.64)', fontSize: 14 },
+  headerCenter: { flex: 1, minWidth: 0, alignItems: 'center' },
+  headerName: { maxWidth: '100%', marginTop: 1, color: 'rgba(255, 255, 255, 0.5)', fontSize: 11 },
 });

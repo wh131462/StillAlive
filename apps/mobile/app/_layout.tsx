@@ -26,7 +26,24 @@ import { MediaLibraryPickerProvider } from '../src/application/components/media-
 import { DesktopShell } from '../src/application/components/desktop-shell';
 import { isDesktopShell } from '../src/infrastructure/platform/desktop/desktop-bridge';
 
+function isFilePreviewWindow(): boolean {
+  return Platform.OS === 'web' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('previewWindow') === '1';
+}
+
 export default function RootLayout() {
+  if (isFilePreviewWindow()) return <FilePreviewWindowRoot />;
+  return <MainLayout />;
+}
+
+function FilePreviewWindowRoot() {
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <Stack screenOptions={{ contentStyle: { backgroundColor: colors.paper }, headerShown: false }} />
+    </GestureHandlerRootView>
+  );
+}
+
+function MainLayout() {
   const router = useRouter();
   const segments = useSegments();
   const route = segments.join('/') || 'index';
