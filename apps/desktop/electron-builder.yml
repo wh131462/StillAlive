@@ -23,7 +23,12 @@ extraResources:
 mac:
   category: public.app-category.productivity
   icon: build/icon.png
-  identity: null
+  # 本地 ad-hoc 签名；不自动发现或使用钥匙串里的 Developer ID 证书。
+  identity: "-"
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  notarize: false
   extendInfo:
     NSMicrophoneUsageDescription: 仍在需要使用麦克风来录制语音记录。
   target:

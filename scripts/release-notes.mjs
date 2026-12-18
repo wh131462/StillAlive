@@ -33,9 +33,9 @@ const downloadTable = [
 ].join('\n');
 const macInstall = target === 'android' ? '' : `
 
-## macOS 安装说明（当前构建未签名 / 未公证）
+## macOS 安装说明（当前构建使用 ad-hoc 本地签名 / 未公证）
 
-当前 DMG 为未签名构建。首次安装时如果 macOS 提示“无法验证开发者”或“已损坏，无法打开”，可以任选下面的方法：
+当前 DMG 使用 ad-hoc 本地签名，未使用 Developer ID 公证。首次安装时如果 macOS 提示“无法验证开发者”或“已损坏，无法打开”，可以任选下面的方法：
 
 1. 打开 DMG，把“仍在”拖入「应用程序」。
 2. 在「终端」中执行 \`sudo spctl --master-disable\`，然后打开「系统设置 → 隐私与安全性 → 安全性」，把“允许从以下位置下载的应用程序”设为“任何来源”，再尝试打开应用。此设置会影响整台 Mac，安装完成后可按需要改回“App Store 与已认可的开发者”。
