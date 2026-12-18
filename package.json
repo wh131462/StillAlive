@@ -24,6 +24,7 @@
     "desktop:test:e2e:reader": "pnpm --filter @still-alive/desktop test:e2e:reader",
     "desktop:test:e2e:music": "pnpm --filter @still-alive/desktop test:e2e:music",
     "desktop:test:e2e:ai": "pnpm --filter @still-alive/desktop test:e2e:ai",
+    "desktop:test:e2e:update": "pnpm --filter @still-alive/desktop test:e2e:update",
     "desktop:test:e2e:ledger": "pnpm --filter @still-alive/desktop test:e2e:ledger",
     "desktop:test:e2e:backup-fixture": "pnpm --filter @still-alive/desktop test:e2e:backup-fixture",
     "desktop:test:e2e:ci": "pnpm --filter @still-alive/desktop test:e2e:ci",
