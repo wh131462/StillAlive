@@ -220,89 +220,93 @@ export default function SpaceScreen() {
       {!ready ? <Text style={styles.stateMessage}>正在打开你的本地记录…</Text> : null}
       {error ? <Text style={styles.errorMessage}>本地记录暂时无法打开：{error}</Text> : null}
 
-      <Pressable
-        accessibilityHint="点击切换卡片内容"
-        accessibilityLabel={showMemoryTrace ? '记忆追踪，点击返回打卡记录' : '打卡记录，点击查看记忆追踪'}
-        accessibilityRole="button"
-        onPress={() => setShowMemoryTrace((current) => !current)}
-        style={({ pressed }) => [styles.checkCard, !showMemoryTrace && todayCheckIn && styles.checkCardDone, showMemoryTrace && styles.memoryTraceCard, pressed && styles.cardPressed]}
-      >
+      <View style={[styles.checkCard, !showMemoryTrace && todayCheckIn && styles.checkCardDone, showMemoryTrace && styles.memoryTraceCard]}>
         <View pointerEvents="none" style={[styles.checkCardAccent, !showMemoryTrace && !todayCheckIn && styles.checkCardPendingAccent]} />
-        <View style={styles.cardMetaRow}>
+        <Pressable
+          accessibilityHint="点击切换卡片内容"
+          accessibilityLabel={showMemoryTrace ? '记忆追踪，点击返回打卡记录' : '打卡记录，点击查看记忆追踪'}
+          accessibilityRole="button"
+          onPress={() => setShowMemoryTrace((current) => !current)}
+          style={({ pressed }) => pressed && styles.cardPressed}
+        >
+          <View style={styles.cardMetaRow}>
+            {showMemoryTrace ? (
+              <Text style={[styles.cardMeta, styles.memoryTraceMeta]}>MEMORY TRACE</Text>
+            ) : (
+              <View style={styles.cardMetaGroup}>
+                <Text style={styles.cardMeta}>TODAY</Text>
+                <Text style={styles.cardMetaDate}>{today.slice(5).replace('-', '.')}</Text>
+              </View>
+            )}
+            <View style={styles.cardPageDots}>
+              <View style={[styles.cardPageDot, !showMemoryTrace && styles.cardPageDotActive, !showMemoryTrace && !todayCheckIn && styles.cardPageDotPending]} />
+              <View style={[styles.cardPageDot, showMemoryTrace && styles.memoryPageDotActive]} />
+            </View>
+          </View>
           {showMemoryTrace ? (
-            <Text style={[styles.cardMeta, styles.memoryTraceMeta]}>MEMORY TRACE</Text>
+            <View style={styles.cardBody}>
+              <Text style={styles.memoryTraceDescription}>{latestRecordedDay ? `最近一次留下在 ${formatChineseDate(latestRecordedDay)}。` : '从今天开始，留下第一段属于你的时间。'}</Text>
+              <View style={styles.memoryTraceStats}>
+                <View style={styles.memoryTraceStat}><Text style={styles.memoryTraceValue}>{recordedDays}</Text><Text style={styles.memoryTraceLabel}>记录天数</Text></View>
+                <View style={styles.memoryTraceDivider} />
+                <View style={styles.memoryTraceStat}><Text style={styles.memoryTraceValue}>{posts.length}</Text><Text style={styles.memoryTraceLabel}>记录</Text></View>
+                <View style={styles.memoryTraceDivider} />
+                <View style={styles.memoryTraceStat}><Text style={styles.memoryTraceValue}>{visualMediaCount}</Text><Text style={styles.memoryTraceLabel}>影像</Text></View>
+                <View style={styles.memoryTraceDivider} />
+                <View style={styles.memoryTraceStat}><Text style={styles.memoryTraceValue}>{voiceCount}</Text><Text style={styles.memoryTraceLabel}>语音</Text></View>
+              </View>
+            </View>
           ) : (
-            <View style={styles.cardMetaGroup}>
-              <Text style={styles.cardMeta}>TODAY</Text>
-              <Text style={styles.cardMetaDate}>{today.slice(5).replace('-', '.')}</Text>
+            <View style={styles.cardBody}>
+              <Text style={styles.cardTitle}>
+                {!todayCheckIn
+                  ? returningAfterBreak ? '欢迎回来，今天也可以重新开始' : '为今天留一个坐标'
+                  : hasWritten
+                    ? <>今天已记下 <Text style={styles.cardTitleCount}>{todayPosts.length}</Text> 条</>
+                    : todayCheckIn.city ? `今天已在${todayCheckIn.city}留下坐标` : '今天，已经留下了坐标'}
+              </Text>
             </View>
           )}
-          <View style={styles.cardPageDots}>
-            <View style={[styles.cardPageDot, !showMemoryTrace && styles.cardPageDotActive, !showMemoryTrace && !todayCheckIn && styles.cardPageDotPending]} />
-            <View style={[styles.cardPageDot, showMemoryTrace && styles.memoryPageDotActive]} />
-          </View>
-        </View>
-        {showMemoryTrace ? (
-          <View style={styles.cardBody}>
-            <Text style={styles.memoryTraceDescription}>{latestRecordedDay ? `最近一次留下在 ${formatChineseDate(latestRecordedDay)}。` : '从今天开始，留下第一段属于你的时间。'}</Text>
-            <View style={styles.memoryTraceStats}>
-              <View style={styles.memoryTraceStat}><Text style={styles.memoryTraceValue}>{recordedDays}</Text><Text style={styles.memoryTraceLabel}>记录天数</Text></View>
-              <View style={styles.memoryTraceDivider} />
-              <View style={styles.memoryTraceStat}><Text style={styles.memoryTraceValue}>{posts.length}</Text><Text style={styles.memoryTraceLabel}>记录</Text></View>
-              <View style={styles.memoryTraceDivider} />
-              <View style={styles.memoryTraceStat}><Text style={styles.memoryTraceValue}>{visualMediaCount}</Text><Text style={styles.memoryTraceLabel}>影像</Text></View>
-              <View style={styles.memoryTraceDivider} />
-              <View style={styles.memoryTraceStat}><Text style={styles.memoryTraceValue}>{voiceCount}</Text><Text style={styles.memoryTraceLabel}>语音</Text></View>
-            </View>
-          </View>
-        ) : (
-          <View style={styles.cardBody}>
-            <Text style={styles.cardTitle}>
-              {!todayCheckIn
-                ? returningAfterBreak ? '欢迎回来，今天也可以重新开始' : '为今天留一个坐标'
-                : hasWritten
-                  ? <>今天已记下 <Text style={styles.cardTitleCount}>{todayPosts.length}</Text> 条</>
-                  : todayCheckIn.city ? `今天已在${todayCheckIn.city}留下坐标` : '今天，已经留下了坐标'}
-            </Text>
-            <View style={styles.heroActions}>
-              <Pressable
-                accessibilityRole="button"
-                disabled={!ready || Boolean(error) || checkingIn}
-                onPress={(event) => { event.stopPropagation(); void handlePrimaryAction(); }}
-                style={({ pressed }) => [styles.primaryButton, (!ready || Boolean(error) || checkingIn) && styles.disabled, pressed && styles.pressed]}
-              >
-                <SymbolView
-                  name={todayCheckIn ? { android: 'edit', ios: 'square.and.pencil', web: 'edit' } : { android: 'location_on', ios: 'mappin.and.ellipse', web: 'location_on' }}
-                  size={16}
-                  tintColor={colors.onLife}
-                  type="hierarchical"
-                />
-                <Text style={styles.primaryButtonText}>
-                  {checkingIn ? '正在打卡…' : !todayCheckIn ? '打卡' : '写一条记录'}
-                </Text>
-              </Pressable>
-              <Pressable
-                accessibilityLabel="快速拍照或图文记录"
-                accessibilityRole="button"
-                disabled={!ready || Boolean(error)}
-                onPress={(event) => { event.stopPropagation(); handleQuickPhoto(); }}
-                style={({ pressed }) => [styles.quickSubButton, (!ready || Boolean(error)) && styles.disabled, pressed && styles.pressed]}
-              >
-                <SymbolView name={{ android: 'photo_camera', ios: 'camera', web: 'photo_camera' }} size={18} tintColor={colors.life} type="hierarchical" />
-              </Pressable>
-              <Pressable
-                accessibilityLabel="留下今日坐标"
-                accessibilityRole="button"
-                disabled={!ready || Boolean(error) || checkingIn}
-                onPress={(event) => { event.stopPropagation(); void handleCheckIn(); }}
-                style={({ pressed }) => [styles.quickSubButton, (!ready || Boolean(error) || checkingIn) && styles.disabled, pressed && styles.pressed]}
-              >
-                <SymbolView name={{ android: 'my_location', ios: 'location', web: 'my_location' }} size={18} tintColor={colors.life} type="hierarchical" />
-              </Pressable>
-            </View>
+        </Pressable>
+        {showMemoryTrace ? null : (
+          <View style={styles.heroActions}>
+            <Pressable
+              accessibilityRole="button"
+              disabled={!ready || Boolean(error) || checkingIn}
+              onPress={(event) => { event.stopPropagation(); void handlePrimaryAction(); }}
+              style={({ pressed }) => [styles.primaryButton, (!ready || Boolean(error) || checkingIn) && styles.disabled, pressed && styles.pressed]}
+            >
+              <SymbolView
+                name={todayCheckIn ? { android: 'edit', ios: 'square.and.pencil', web: 'edit' } : { android: 'location_on', ios: 'mappin.and.ellipse', web: 'location_on' }}
+                size={16}
+                tintColor={colors.onLife}
+                type="hierarchical"
+              />
+              <Text style={styles.primaryButtonText}>
+                {checkingIn ? '正在打卡…' : !todayCheckIn ? '打卡' : '写一条记录'}
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityLabel="快速拍照或图文记录"
+              accessibilityRole="button"
+              disabled={!ready || Boolean(error)}
+              onPress={(event) => { event.stopPropagation(); handleQuickPhoto(); }}
+              style={({ pressed }) => [styles.quickSubButton, (!ready || Boolean(error)) && styles.disabled, pressed && styles.pressed]}
+            >
+              <SymbolView name={{ android: 'photo_camera', ios: 'camera', web: 'photo_camera' }} size={18} tintColor={colors.life} type="hierarchical" />
+            </Pressable>
+            <Pressable
+              accessibilityLabel="留下今日坐标"
+              accessibilityRole="button"
+              disabled={!ready || Boolean(error) || checkingIn}
+              onPress={(event) => { event.stopPropagation(); void handleCheckIn(); }}
+              style={({ pressed }) => [styles.quickSubButton, (!ready || Boolean(error) || checkingIn) && styles.disabled, pressed && styles.pressed]}
+            >
+              <SymbolView name={{ android: 'my_location', ios: 'location', web: 'my_location' }} size={18} tintColor={colors.life} type="hierarchical" />
+            </Pressable>
           </View>
         )}
-      </Pressable>
+      </View>
 
       {upcomingBirthday ? (
         <Pressable accessibilityRole="button" onPress={() => router.push(`/person/${upcomingBirthday.person.id}`)} style={({ pressed }) => [styles.birthdayCard, pressed && styles.pressed]}>
