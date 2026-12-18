@@ -2,7 +2,7 @@ import { type ComponentProps, useCallback, useEffect, useMemo, useRef, useState 
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { StatusBar } from 'expo-status-bar';
-import { Animated, FlatList, type ImageLoadEventData, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, PanResponder, PixelRatio, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, FlatList, type ImageLoadEventData, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, PanResponder, PixelRatio, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SelectedPreviewFile } from './file-preview.types';
 import { typography } from '@still-alive/tokens';
@@ -59,7 +59,7 @@ export default function FilePreviewScreen() {
     setImageSizes((current) => current[index]?.width === size.width && current[index]?.height === size.height ? current : { ...current, [index]: size });
   }, []);
   const desktopPlatform = getDesktopBridge()?.app.platform ?? '';
-  const desktopTopInset = desktopPlatform === 'darwin' ? 30 : 0;
+  const desktopTopInset = desktopPlatform === 'darwin' ? 44 : 0;
   const desktopWindowControlsInset = desktopPlatform === 'win32' || desktopPlatform === 'linux' ? 138 : 0;
   const desktopPageHeight = desktopPlatform ? Math.max(1, windowHeight - 52 - desktopTopInset) : null;
 
@@ -100,7 +100,7 @@ export default function FilePreviewScreen() {
           pagingEnabled
           renderItem={({ item, index }) => <View style={[styles.page, { width }, desktopPageHeight ? { height: desktopPageHeight } : null]}>{isVideoFile(item) ? <MediaVideo active={index === currentIndex} style={styles.video} uri={item.url} /> : <ZoomableImage active={index === currentIndex} index={index} onSourceSize={(size) => handleImageSize(index, size)} uri={item.url} />}</View>}
           showsHorizontalScrollIndicator={false}
-          style={styles.preview}
+         style={styles.preview}
         />
       </SafeAreaView>
       <ImageInfoSheet file={currentFile} onClose={() => setInfoOpen(false)} open={infoOpen} size={currentSize} />
@@ -151,9 +151,9 @@ function ZoomableImage({ active, index, onSourceSize, uri }: { active: boolean; 
     translateRef.current = boundedTranslation;
     if (animated) {
       Animated.parallel([
-        Animated.spring(scale, { toValue: boundedScale, damping: 22, stiffness: 240, mass: 0.75, overshootClamping: true, useNativeDriver: true }),
-        Animated.spring(translateX, { toValue: boundedTranslation.x, damping: 22, stiffness: 240, mass: 0.75, overshootClamping: true, useNativeDriver: true }),
-        Animated.spring(translateY, { toValue: boundedTranslation.y, damping: 22, stiffness: 240, mass: 0.75, overshootClamping: true, useNativeDriver: true }),
+        Animated.spring(scale, { toValue: boundedScale, damping: 22, stiffness: 240, mass: 0.75, overshootClamping: true, useNativeDriver: Platform.OS !== 'web' }),
+        Animated.spring(translateX, { toValue: boundedTranslation.x, damping: 22, stiffness: 240, mass: 0.75, overshootClamping: true, useNativeDriver: Platform.OS !== 'web' }),
+        Animated.spring(translateY, { toValue: boundedTranslation.y, damping: 22, stiffness: 240, mass: 0.75, overshootClamping: true, useNativeDriver: Platform.OS !== 'web' }),
       ]).start();
       return;
     }
@@ -277,7 +277,7 @@ function ZoomableImage({ active, index, onSourceSize, uri }: { active: boolean; 
           onLoad={handleLoad}
           resizeMode="contain"
           source={{ uri }}
-          style={[styles.zoomImage, displaySize, { transform: [{ translateX }, { translateY }, { scale }] }]}
+         style={[styles.zoomImage, displaySize, { transform: [{ translateX }, { translateY }, { scale }] }]}
         />
       </Pressable>
     </View>
