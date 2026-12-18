@@ -3,6 +3,7 @@ const { getDefaultConfig } = require('expo/metro-config');
 
 const config = getDefaultConfig(__dirname);
 const avifShim = path.resolve(__dirname, 'src/shims/jsquash-avif.ts');
+const pdfShim = path.resolve(__dirname, 'src/shims/react-native-pdf.ts');
 const desktopPlatformRoot = path.resolve(__dirname, 'src/infrastructure/platform/desktop');
 
 const originalGetModulesRunBeforeMainModule = config.serializer.getModulesRunBeforeMainModule;
@@ -16,6 +17,9 @@ config.serializer.getModulesRunBeforeMainModule = (entryFilePath) => {
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (moduleName === '@jsquash/avif') return { filePath: avifShim, type: 'sourceFile' };
   if (platform === 'web') {
+    if (process.env.STILL_ALIVE_DESKTOP_WEB === '1' && moduleName === 'react-native-pdf') {
+      return { filePath: pdfShim, type: 'sourceFile' };
+    }
     if (moduleName === 'expo-sqlite') return { filePath: path.join(desktopPlatformRoot, 'expo-sqlite.web.tsx'), type: 'sourceFile' };
     if (moduleName === 'expo-secure-store') return { filePath: path.join(desktopPlatformRoot, 'expo-secure-store.web.ts'), type: 'sourceFile' };
     if (moduleName === 'expo-screen-capture') return { filePath: path.join(desktopPlatformRoot, 'expo-screen-capture.web.ts'), type: 'sourceFile' };
