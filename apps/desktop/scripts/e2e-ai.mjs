@@ -65,6 +65,8 @@ try {
   const sidebar = page.getByTestId('desktop-ai-history');
   await sidebar.waitFor({ timeout: 10_000 });
   await sidebar.getByText('还没有历史对话', { exact: true }).waitFor({ timeout: 5_000 });
+  if (await page.getByRole('button', { name: '历史对话', exact: true }).count()) throw new Error('桌面端仍保留移动端历史弹窗入口');
+  if (await page.getByRole('button', { name: '新对话', exact: true }).count() !== 1) throw new Error('桌面端新对话按钮应只有一个');
 
   await page.getByPlaceholder('问点什么…').fill('本地测试问题');
   await page.getByLabel('发送', { exact: true }).click();
@@ -74,11 +76,16 @@ try {
   const chatCall = calls.find((call) => call.url === 'https://ai.local.test/chat/completions' && call.body?.includes('本地测试问题'));
   if (!chatCall) throw new Error('没有捕捉到带本地问题的 AI 请求');
 
-  await page.getByLabel('侧栏新对话').click();
+  await page.getByRole('button', { name: '新对话', exact: true }).click();
   await sidebar.getByText('本地测试问题', { exact: true }).click();
   await page.getByText('这是本地模拟的 AI 回复。', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 15_000 });
 
-  console.log('[e2e:ai] 桌面 AI 设置 → 添加服务商 → 侧栏会话列表 → 发送本地模拟请求 → 显示回复 → 切换历史会话：通过');
+  await page.getByRole('button', { name: '收起历史对话' }).click();
+  if (await sidebar.count()) throw new Error('收起后历史列表仍然显示');
+  await page.getByRole('button', { name: '显示历史对话' }).click();
+  await sidebar.waitFor({ timeout: 5_000 });
+
+  console.log('[e2e:ai] 桌面 AI 设置 → 添加服务商 → 侧栏会话列表 → 发送本地模拟请求 → 显示回复 → 切换历史会话 → 收起/展开历史列表：通过');
 } finally {
   if (app) await app.close().catch(() => undefined);
   rmSync(directory, { recursive: true, force: true });

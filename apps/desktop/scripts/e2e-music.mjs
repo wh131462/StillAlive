@@ -91,12 +91,16 @@ try {
   await page.getByText('music-b', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 10_000 });
   await page.getByRole('link', { name: '空间' }).first().click();
   await page.waitForURL('app://stillalive/', { timeout: 10_000 });
-  const expandMiniPlayer = page.getByLabel(/展开迷你播放器，正在播放/);
-  await expandMiniPlayer.waitFor({ timeout: 10_000 });
-  if (!(await expandMiniPlayer.getAttribute('aria-label')).includes('music-b')) throw new Error('跨页面迷你播放器丢失当前曲目');
-  await expandMiniPlayer.click();
-  await page.getByLabel('暂停音乐').waitFor({ timeout: 5_000 });
-  await page.getByLabel('打开音乐播放页').click();
+  const desktopMusicBar = page.getByTestId('desktop-music-bar');
+  await desktopMusicBar.waitFor({ timeout: 10_000 });
+  if (!(await desktopMusicBar.innerText()).includes('music-b')) throw new Error('跨页面迷你播放器丢失当前曲目');
+  await desktopMusicBar.getByLabel('暂停音乐').waitFor({ timeout: 5_000 });
+  await desktopMusicBar.getByLabel('播放队列').click();
+  await page.getByLabel('播放队列，向下拖动关闭').waitFor({ timeout: 5_000 });
+  if (new URL(page.url()).pathname !== '/') throw new Error('打开播放队列不应跳转到播放详情');
+  await page.keyboard.press('Escape');
+  await page.getByLabel('播放队列，向下拖动关闭').waitFor({ state: 'detached', timeout: 5_000 });
+  await desktopMusicBar.getByLabel('打开音乐播放页').click();
   await page.waitForURL('**/music-player', { timeout: 10_000 });
   await page.getByText('music-b', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 10_000 });
   await page.getByLabel('暂停', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 5_000 });
@@ -113,6 +117,16 @@ try {
   await page.waitForURL('**/music-player', { timeout: 10_000 });
   await page.getByLabel('暂停', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 10_000 });
   await page.waitForFunction(() => document.body.innerText.includes('0:01'), null, { timeout: 10_000 });
+
+  await page.getByLabel('更多播放操作').click();
+  await page.locator('[role="menu"]').waitFor({ timeout: 5_000 });
+  const moreMenuBounds = await page.evaluate(() => {
+    const menu = document.querySelector('[role="menu"]')?.getBoundingClientRect();
+    const button = [...document.querySelectorAll('[role="button"]')].find((el) => el.getAttribute('aria-label') === '更多播放操作')?.getBoundingClientRect();
+    return menu && button ? { menu: { top: menu.top, right: menu.right }, button: { top: button.top, right: button.right, bottom: button.bottom } } : null;
+  });
+  if (!moreMenuBounds) throw new Error('找不到更多菜单或其触发按钮');
+  if (Math.abs(moreMenuBounds.menu.right - moreMenuBounds.button.right) > 2 || Math.abs(moreMenuBounds.menu.top - moreMenuBounds.button.bottom - 4) > 3) throw new Error(`更多菜单错位：${JSON.stringify(moreMenuBounds)}`);
 
   console.log('[e2e:music] 桌面 WAV/QMC0 导入 → Rust N-API 解锁 → expo-audio 播放/暂停 → 下一首切换 → 跨页面迷你播放器保持状态 → 返回播放页：通过');
 } finally {
