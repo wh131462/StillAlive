@@ -1,4 +1,4 @@
-import type { Book, BookFormat, BookParseStatus, ReaderTocItem, ReadingPreferences } from '@still-alive/types';
+import type { Book, BookExcerpt, BookFormat, BookParseStatus, ReaderTocItem, ReadingPreferences } from '@still-alive/types';
 
 export type BookLocator =
   | { type: 'epub-cfi'; cfi: string; href: string | null; chapterTitle: string | null; progression: number }
@@ -187,6 +187,21 @@ export function locatorFromBook(book: Pick<Book, 'format' | 'location' | 'locati
     if (cfi || href) return createReflowLocator(cfi, href, book.chapterTitle ?? null, book.progress);
   }
   return { type: 'manual', location: book.location, chapterTitle: book.chapterTitle ?? null };
+}
+
+export function locatorFromExcerpt(excerpt: Pick<BookExcerpt, 'location' | 'locationType' | 'chapterTitle'>): BookLocator | null {
+  const location = excerpt.location?.trim() ?? '';
+  if (!location) return null;
+  const chapterTitle = excerpt.chapterTitle ?? null;
+  if (excerpt.locationType === 'pdf-page' || /^(?:pdf|page):\d+$/.test(location)) return createPdfLocator(pageFromBookLocation(location));
+  if (excerpt.locationType === 'reflow-cfi' || location.startsWith('reflow:') || location.startsWith('reflow-href:')) {
+    if (location.startsWith('reflow-href:')) return createReflowLocator('', location.slice('reflow-href:'.length), chapterTitle, 0);
+    return createReflowLocator(location.replace(/^reflow:/, ''), null, chapterTitle, 0);
+  }
+  if (excerpt.locationType === 'epub-cfi' || location.startsWith('epubcfi(')) {
+    return location.startsWith('epubcfi(') ? createEpubLocator(location, null, chapterTitle, 0) : createEpubLocator('', location, chapterTitle, 0);
+  }
+  return null;
 }
 
 export function createBookLocation(page: number): string {

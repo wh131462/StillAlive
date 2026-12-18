@@ -15,7 +15,7 @@ import { BookReader } from './book-reader-view';
 import { useAppState } from '../../application/state/app-state';
 import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import type { BookLocator, ReaderLocationEvent, ReaderSelection, ReaderSurfaceHandle } from './book-reader';
-import { createEpubLocator, createPdfLocator, createReflowLocator, detectReaderCapability, locatorFromBook, pageFromBookLocation, ReaderSessionController, readingPreferencesForBook, serializeBookLocator, updateDefaultReadingPreferencesJson, updateReadingPreferencesJson } from './book-reader';
+import { createEpubLocator, createPdfLocator, createReflowLocator, detectReaderCapability, locatorFromBook, locatorFromExcerpt, pageFromBookLocation, ReaderSessionController, readingPreferencesForBook, serializeBookLocator, updateDefaultReadingPreferencesJson, updateReadingPreferencesJson } from './book-reader';
 import { getDesktopBridge, isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
 
 type ReaderSheet = 'library' | 'display' | 'font' | 'jump' | 'info' | null;
@@ -49,6 +49,7 @@ export default function ReaderScreen() {
   }, [book, posts, readingNoteSources]);
   const readerRef = useRef<ReaderSurfaceHandle>(null);
   const openedExcerptRef = useRef<string | null>(null);
+  const jumpedExcerptRef = useRef<string | null>(null);
   const pendingLocationRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestLocationEventRef = useRef<ReaderLocationEvent | null>(null);
   const latestLocationKeyRef = useRef<string | null>(null);
@@ -56,6 +57,7 @@ export default function ReaderScreen() {
   const lastLightThemeRef = useRef<ReaderTheme>('paper');
   const controlsProgress = useRef(new Animated.Value(0)).current;
   const [controlsVisible, setControlsVisible] = useState(desktop);
+  const [readyBookId, setReadyBookId] = useState<string | null>(null);
   const [desktopPanel, setDesktopPanel] = useState<LibraryTab | null>(desktop ? 'excerpts' : null);
   const [desktopTocOpen, setDesktopTocOpen] = useState(desktop);
   const [fullscreen, setFullscreen] = useState(false);
@@ -77,6 +79,16 @@ export default function ReaderScreen() {
     bookRef.current = book;
   }, [book]);
 
+  const jumpToExcerpt = useCallback((excerpt: BookExcerpt) => {
+    const locator = locatorFromExcerpt(excerpt);
+    if (!locator) {
+      feedback.notice('这条书摘没有可跳转的位置');
+      return;
+    }
+    readerRef.current?.goTo(locator);
+    setSheet(null);
+  }, []);
+
   useEffect(() => {
     if (!excerptId || openedExcerptRef.current === excerptId) return;
     if (!excerpts.some((excerpt) => excerpt.id === excerptId)) return;
@@ -85,6 +97,14 @@ export default function ReaderScreen() {
     if (desktop) setDesktopPanel('excerpts');
     else setSheet('library');
   }, [desktop, excerptId, excerpts]);
+
+  useEffect(() => {
+    if (!excerptId || !book || readyBookId !== book.id || jumpedExcerptRef.current === excerptId) return;
+    const excerpt = excerpts.find((item) => item.id === excerptId);
+    if (!excerpt) return;
+    jumpedExcerptRef.current = excerptId;
+    jumpToExcerpt(excerpt);
+  }, [book, excerptId, excerpts, jumpToExcerpt, readyBookId]);
 
   useEffect(() => {
     if (sheet !== 'font' || fontsLoaded) return;
@@ -375,6 +395,7 @@ export default function ReaderScreen() {
             onSelection={handleSelection}
             onTocChange={handleTocChange}
             onReady={() => {
+              setReadyBookId(book.id);
               if (bookRef.current?.engineVersion !== session.adapter.engineVersion) persistBookPatch({ engineVersion: session.adapter.engineVersion });
             }}
             onMetadata={handleMetadata}
@@ -449,7 +470,7 @@ export default function ReaderScreen() {
               </View>
               {controlsVisible && desktopPanel === 'excerpts' ? (
                 <View testID="desktop-reader-notes" style={[styles.desktopReaderSidebar, styles.desktopReaderNotes, { paddingTop: 56 + desktopTopInset, borderLeftColor: palette.line, backgroundColor: palette.surface }]}>
-                  <DesktopExcerptPanel draft={excerptDraft} excerpts={excerpts} highlights={session.capabilities.highlights} manual={!session.capabilities.selection || !pendingSelection} onChangeDraft={setExcerptDraft} onCreateNote={() => writeNote()} onDelete={removeExcerpt} onSave={() => void saveExcerpt()} onWrite={writeNote} palette={palette} />
+                  <DesktopExcerptPanel draft={excerptDraft} excerpts={excerpts} highlights={session.capabilities.highlights} manual={!session.capabilities.selection || !pendingSelection} onChangeDraft={setExcerptDraft} onCreateNote={() => writeNote()} onDelete={removeExcerpt} onLocate={jumpToExcerpt} onSave={() => void saveExcerpt()} onWrite={writeNote} palette={palette} />
                 </View>
               ) : null}
               {controlsVisible && desktopPanel === 'notes' ? (
@@ -592,7 +613,7 @@ export default function ReaderScreen() {
           if (locator) readerRef.current?.goTo(locator);
           setSheet(null);
         }} palette={palette} /> : null}
-        {libraryTab === 'excerpts' ? <ExcerptPanel draft={excerptDraft} excerpts={excerpts} highlights={session.capabilities.highlights} manual={!session.capabilities.selection || !pendingSelection} onChangeDraft={setExcerptDraft} onDelete={removeExcerpt} onSave={() => void saveExcerpt()} onWrite={writeNote} palette={palette} /> : null}
+        {libraryTab === 'excerpts' ? <ExcerptPanel draft={excerptDraft} excerpts={excerpts} highlights={session.capabilities.highlights} manual={!session.capabilities.selection || !pendingSelection} onChangeDraft={setExcerptDraft} onDelete={removeExcerpt} onLocate={jumpToExcerpt} onSave={() => void saveExcerpt()} onWrite={writeNote} palette={palette} /> : null}
         {libraryTab === 'notes' ? <View style={styles.notesPanel}><Text style={[styles.notesTitle, { color: palette.text }]}>关于《{book.title}》</Text><Text style={[styles.notesCopy, { color: palette.muted }]}>笔记会进入时间线，并保留当前书籍来源。</Text><Pressable onPress={() => writeNote()} style={[styles.primaryAction, { backgroundColor: palette.accent }]}><Text style={styles.primaryActionText}>写读书笔记</Text></Pressable></View> : null}
       </ReaderSheetShell>
 
@@ -703,7 +724,7 @@ function DesktopTocPanel({ items, currentHref, onSelect, palette }: { items: Rea
   </>;
 }
 
-function DesktopExcerptPanel({ draft, excerpts, highlights, manual, onChangeDraft, onCreateNote, onDelete, onSave, onWrite, palette }: { draft: string; excerpts: BookExcerpt[]; highlights: boolean; manual: boolean; onChangeDraft(value: string): void; onCreateNote(): void; onDelete(id: string): void; onSave(): void; onWrite(id: string): void; palette: ReturnType<typeof readerPalette> }) {
+function DesktopExcerptPanel({ draft, excerpts, highlights, manual, onChangeDraft, onCreateNote, onDelete, onLocate, onSave, onWrite, palette }: { draft: string; excerpts: BookExcerpt[]; highlights: boolean; manual: boolean; onChangeDraft(value: string): void; onCreateNote(): void; onDelete(id: string): void; onLocate(excerpt: BookExcerpt): void; onSave(): void; onWrite(id: string): void; palette: ReturnType<typeof readerPalette> }) {
   const hint = manual ? '未选中文本，保存时会绑定当前阅读位置。' : highlights ? '已带入选区文字，保存后可回显高亮。' : '已带入选区文字，将以摘抄保留。';
   return <>
     <DesktopPaneHeading actionLabel="写读书笔记" countLabel={`${excerpts.length} 条`} label="书摘" onAction={onCreateNote} palette={palette} />
@@ -712,12 +733,14 @@ function DesktopExcerptPanel({ draft, excerpts, highlights, manual, onChangeDraf
     <Pressable accessibilityRole="button" disabled={!draft.trim()} onPress={onSave} style={({ pressed }) => [styles.desktopExcerptSave, { backgroundColor: palette.accent }, !draft.trim() && styles.disabled, pressed && styles.pressed]}><Text style={[styles.desktopExcerptSaveText, { color: palette.background }]}>保存书摘</Text></Pressable>
     <ScrollView contentContainerStyle={styles.desktopPaneList} keyboardShouldPersistTaps="handled" style={styles.desktopPaneScroll}>
       {excerpts.map((excerpt) => <View key={excerpt.id} style={[styles.desktopExcerptCard, { borderColor: palette.line }]}>
-        <Text numberOfLines={6} style={[styles.desktopExcerptQuote, { color: palette.text }]}>{excerpt.text}</Text>
-        {excerpt.note ? <Text numberOfLines={3} style={[styles.desktopExcerptNote, { color: palette.muted }]}>{excerpt.note}</Text> : null}
-        <View style={styles.desktopExcerptMeta}>
-          <Text numberOfLines={1} style={[styles.desktopExcerptLocation, { color: palette.muted }]}>{formatExcerptLocation(excerpt)}</Text>
-          <Text style={[styles.desktopExcerptDate, { color: palette.muted }]}>{formatExcerptDate(excerpt.createdAt)}</Text>
-        </View>
+        <Pressable accessibilityHint="跳转到原文位置" accessibilityLabel={`跳到书摘位置：${excerpt.text}`} accessibilityRole="button" onPress={() => onLocate(excerpt)} style={({ pressed }) => pressed && styles.pressed}>
+          <Text numberOfLines={6} style={[styles.desktopExcerptQuote, { color: palette.text }]}>{excerpt.text}</Text>
+          {excerpt.note ? <Text numberOfLines={3} style={[styles.desktopExcerptNote, { color: palette.muted }]}>{excerpt.note}</Text> : null}
+          <View style={styles.desktopExcerptMeta}>
+            <Text numberOfLines={1} style={[styles.desktopExcerptLocation, { color: palette.muted }]}>{formatExcerptLocation(excerpt)}</Text>
+            <Text style={[styles.desktopExcerptDate, { color: palette.muted }]}>{formatExcerptDate(excerpt.createdAt)}</Text>
+          </View>
+        </Pressable>
         <View style={styles.desktopExcerptActions}>
           <Pressable accessibilityLabel="引用书摘写观后感" accessibilityRole="button" onPress={() => onWrite(excerpt.id)} style={({ pressed }) => [styles.desktopExcerptAction, pressed && styles.pressed]}><SymbolView name={{ android: 'edit_note', ios: 'square.and.pencil', web: 'edit_note' }} size={14} tintColor={palette.accent} type="hierarchical" /><Text style={[styles.desktopExcerptActionText, { color: palette.accent }]}>写观后感</Text></Pressable>
           <Pressable accessibilityLabel="删除书摘" accessibilityRole="button" onPress={() => onDelete(excerpt.id)} style={({ pressed }) => [styles.desktopExcerptDelete, pressed && styles.pressed]}><SymbolView name={{ android: 'delete_outline', ios: 'trash', web: 'delete_outline' }} size={15} tintColor={colors.danger} type="hierarchical" /></Pressable>
@@ -773,13 +796,32 @@ function ReadingInfoRow({ label, palette, value }: { label: string; palette: Ret
   return <View style={[styles.readingInfoRow, { borderBottomColor: palette.line }]}><Text style={[styles.readingInfoLabel, { color: palette.muted }]}>{label}</Text><Text numberOfLines={2} style={[styles.readingInfoValue, { color: palette.text }]}>{value}</Text></View>;
 }
 
-function ExcerptPanel({ draft, excerpts, highlights, manual, onChangeDraft, onDelete, onSave, onWrite, palette }: { draft: string; excerpts: BookExcerpt[]; highlights: boolean; manual: boolean; onChangeDraft(value: string): void; onDelete(id: string): void; onSave(): void; onWrite(id: string): void; palette: ReturnType<typeof readerPalette> }) {
+function ExcerptPanel({ draft, excerpts, highlights, manual, onChangeDraft, onDelete, onLocate, onSave, onWrite, palette }: { draft: string; excerpts: BookExcerpt[]; highlights: boolean; manual: boolean; onChangeDraft(value: string): void; onDelete(id: string): void; onLocate(excerpt: BookExcerpt): void; onSave(): void; onWrite(id: string): void; palette: ReturnType<typeof readerPalette> }) {
   const hint = manual
     ? '手动录入的书摘会绑定当前阅读位置。'
     : highlights
       ? '已从阅读器选区取得文字，保存后会恢复高亮。'
       : '已从阅读器选区取得文字，保存后会作为摘抄保留；当前格式不支持高亮回显。';
-  return <View style={styles.excerptPanel}><Text style={[styles.sheetHint, { color: palette.muted }]}>{hint}</Text><TextInput maxLength={20_000} multiline onChangeText={onChangeDraft} placeholder="输入摘抄内容" placeholderTextColor={palette.muted} style={[styles.excerptInput, { backgroundColor: palette.background, color: palette.text }]} textAlignVertical="top" value={draft} /><Pressable disabled={!draft.trim()} onPress={onSave} style={({ pressed }) => [styles.primaryAction, { backgroundColor: palette.accent }, !draft.trim() && styles.disabled, pressed && styles.pressed]}><Text style={styles.primaryActionText}>保存书摘</Text></Pressable><ScrollView contentContainerStyle={styles.toolList} keyboardShouldPersistTaps="handled" style={styles.excerptScroll}>{excerpts.map((excerpt) => <View key={excerpt.id} style={[styles.excerpt, { borderTopColor: palette.line }]}><Text numberOfLines={5} style={[styles.quote, { color: palette.text }]}>{excerpt.text}</Text><View style={styles.excerptFooter}><Text style={[styles.excerptLocation, { color: palette.muted }]}>{formatExcerptLocation(excerpt)}</Text><View style={styles.excerptActions}><IconButton label="引用书摘写观后感" name={{ android: 'edit_note', ios: 'square.and.pencil', web: 'edit_note' }} onPress={() => onWrite(excerpt.id)} tint={palette.accent} /><IconButton label="删除书摘" name={{ android: 'delete_outline', ios: 'trash', web: 'delete_outline' }} onPress={() => onDelete(excerpt.id)} tint={colors.danger} /></View></View></View>)}{excerpts.length === 0 ? <Text style={[styles.emptyText, { color: palette.muted }]}>还没有书摘</Text> : null}</ScrollView></View>;
+  return <View style={styles.excerptPanel}>
+    <Text style={[styles.sheetHint, { color: palette.muted }]}>{hint}</Text>
+    <TextInput maxLength={20_000} multiline onChangeText={onChangeDraft} placeholder="输入摘抄内容" placeholderTextColor={palette.muted} style={[styles.excerptInput, { backgroundColor: palette.background, color: palette.text }]} textAlignVertical="top" value={draft} />
+    <Pressable disabled={!draft.trim()} onPress={onSave} style={({ pressed }) => [styles.primaryAction, { backgroundColor: palette.accent }, !draft.trim() && styles.disabled, pressed && styles.pressed]}><Text style={styles.primaryActionText}>保存书摘</Text></Pressable>
+    <ScrollView contentContainerStyle={styles.toolList} keyboardShouldPersistTaps="handled" style={styles.excerptScroll}>
+      {excerpts.map((excerpt) => <View key={excerpt.id} style={[styles.excerpt, { borderTopColor: palette.line }]}>
+        <Pressable accessibilityHint="跳转到原文位置" accessibilityLabel={`跳到书摘位置：${excerpt.text}`} accessibilityRole="button" onPress={() => onLocate(excerpt)} style={({ pressed }) => pressed && styles.pressed}>
+          <Text numberOfLines={5} style={[styles.quote, { color: palette.text }]}>{excerpt.text}</Text>
+        </Pressable>
+        <View style={styles.excerptFooter}>
+          <Text style={[styles.excerptLocation, { color: palette.muted }]}>{formatExcerptLocation(excerpt)}</Text>
+          <View style={styles.excerptActions}>
+            <IconButton label="引用书摘写观后感" name={{ android: 'edit_note', ios: 'square.and.pencil', web: 'edit_note' }} onPress={() => onWrite(excerpt.id)} tint={palette.accent} />
+            <IconButton label="删除书摘" name={{ android: 'delete_outline', ios: 'trash', web: 'delete_outline' }} onPress={() => onDelete(excerpt.id)} tint={colors.danger} />
+          </View>
+        </View>
+      </View>)}
+      {excerpts.length === 0 ? <Text style={[styles.emptyText, { color: palette.muted }]}>还没有书摘</Text> : null}
+    </ScrollView>
+  </View>;
 }
 
 function DesktopReaderAction({ accessibilityLabel, active = false, disabled = false, icon, label, onPress, palette }: { accessibilityLabel?: string; active?: boolean; disabled?: boolean; icon?: ComponentProps<typeof SymbolView>['name']; label?: string; onPress(): void; palette: ReturnType<typeof readerPalette> }) {
