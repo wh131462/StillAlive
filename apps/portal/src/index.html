@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#F3F2EC" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#111713" media="(prefers-color-scheme: dark)" />
-    <meta name="description" content="仍在是一款本地优先的个人生活记录应用。Android、macOS、Windows 与 Linux 客户端已就绪；打卡、日记、回看与 AI 助手，记录只保存在你的设备。" />
+    <meta name="description" content="仍在是一款本地优先的个人生活记录应用。点一下确认今天也在，用文字、照片和语音留下此刻；无需注册，记录只保存在你的设备。" />
     <meta property="og:title" content="仍在 - 给生活留一个位置" />
-    <meta property="og:description" content="每天留下一点，慢慢得到一份属于自己的生命档案。手机与桌面端都已就位。" />
+    <meta property="og:description" content="每天留下一点，慢慢得到一份属于自己的生命档案。仍在是一款本地优先的个人生活记录应用。" />
     <title>仍在 - 给生活留一个位置</title>
     <link rel="icon" type="image/svg+xml" href="__BASE__assets/favicon.svg" />
     <script>document.documentElement.classList.add('js');</script>
@@ -23,12 +23,12 @@
           <span class="brand-name"><b>仍在</b><small>Still Alive</small></span>
         </a>
         <nav class="site-nav" id="site-nav" aria-label="主导航">
-          <a href="#desktop">桌面端</a>
           <a href="#record">如何记录</a>
           <a href="#review">如何回看</a>
           <a href="#spaces">我的空间</a>
           <a href="#ai">AI 助手</a>
           <a href="#care">产品原则</a>
+          <a href="#desktop">桌面端</a>
           <a class="nav-cta" href="#download">下载客户端</a>
         </nav>
         <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" data-menu-toggle>
@@ -41,7 +41,7 @@
     <main id="main">
       <section class="hero" id="top">
         <div class="hero-head">
-          <p class="eyebrow">本地优先的个人生活记录</p>
+          <p class="eyebrow">本地优先的个人生命记录</p>
           <h1>
             <span class="hero-line"><span>不必每天写日记。</span></span>
             <span class="hero-line hero-line-em"><span>只是别让生活悄悄经过。</span></span>
@@ -49,10 +49,10 @@
         </div>
         <div class="hero-lower">
           <div class="hero-copy">
-            <p class="hero-lead">Android、macOS、Windows 与 Linux 客户端已就绪。无需注册，记录只保存在你的设备上。</p>
+            <p class="hero-lead">仍在是一款本地优先的个人生活记录应用。点一下确认今天也在；想写时，留下一句话、一张照片或一段声音。无需注册，记录只保存在你的设备上。</p>
             <div class="hero-actions">
               <a class="button button-primary has-icon" href="#download"><span>下载客户端</span><span class="button-icon" aria-hidden="true">&darr;</span></a>
-              <a class="button button-ghost" href="#desktop">看看桌面端</a>
+              <a class="button button-ghost" href="#record">了解仍在</a>
             </div>
           </div>
           <figure class="hero-visual">
@@ -79,104 +79,6 @@
             <p class="fragment-text">还有 3 天。今年想早点准备。</p>
           </li>
         </ul>
-      </section>
-
-      <section class="download" id="download" aria-labelledby="download-title">
-        <div class="download-shell">
-          <div class="download-head" data-reveal>
-            <h2 id="download-title">选择你的客户端。</h2>
-            <p class="section-lead">用哪个设备，就在哪里开始。桌面端与 Android 版已就绪。</p>
-          </div>
-
-          <ul class="client-list" data-reveal>
-            <li class="client" data-platform="macos">
-              <div class="client-head">
-                <h3>macOS</h3>
-                <p class="client-meta">v__DESKTOP_VERSION__ <span class="client-here" data-platform-match hidden>当前设备</span></p>
-              </div>
-              <div class="client-links">
-                <a href="__MAC_ARM64_URL__">Apple 芯片 <span>.dmg</span> <i aria-hidden="true">&darr;</i></a>
-                <a href="__MAC_X64_URL__">Intel 芯片 <span>.dmg</span> <i aria-hidden="true">&darr;</i></a>
-              </div>
-            </li>
-            <li class="client" data-platform="windows">
-              <div class="client-head">
-                <h3>Windows</h3>
-                <p class="client-meta">v__DESKTOP_VERSION__ <span class="client-here" data-platform-match hidden>当前设备</span></p>
-              </div>
-              <div class="client-links">
-                <a href="__WIN_X64_URL__">Windows x64 <span>.exe</span> <i aria-hidden="true">&darr;</i></a>
-              </div>
-            </li>
-            <li class="client" data-platform="linux">
-              <div class="client-head">
-                <h3>Linux</h3>
-                <p class="client-meta">v__DESKTOP_VERSION__ <span class="client-here" data-platform-match hidden>当前设备</span></p>
-              </div>
-              <div class="client-links">
-                <a href="__LINUX_APPIMAGE_URL__">AppImage <span>x64</span> <i aria-hidden="true">&darr;</i></a>
-                <a href="__LINUX_DEB_URL__">Debian 包 <span>.deb</span> <i aria-hidden="true">&darr;</i></a>
-              </div>
-            </li>
-            <li class="client" data-platform="android">
-              <div class="client-head">
-                <h3>Android</h3>
-                <p class="client-meta">v__VERSION__ <span class="client-here" data-platform-match hidden>当前设备</span></p>
-              </div>
-              <div class="client-links">
-                <a href="__APK_URL__">下载 APK <span>.apk</span> <i aria-hidden="true">&darr;</i></a>
-              </div>
-            </li>
-            <li class="client client-unavailable" data-platform="ios">
-              <div class="client-head">
-                <h3>iPhone</h3>
-                <p class="client-meta">暂未提供下载</p>
-              </div>
-            </li>
-          </ul>
-
-          <div class="download-foot" data-reveal>
-            <details class="download-notes">
-              <summary>查看本次更新</summary>
-              <div class="download-release-notes">
-                <div><h4>桌面端</h4><p>__DESKTOP_NOTES__</p></div>
-                <div><h4>Android</h4><p>__RELEASE_NOTES__</p></div>
-              </div>
-            </details>
-            <p class="download-hint">macOS 安装包尚未签名，首次打开如被系统拦截，请在访达中右键选择&ldquo;打开&rdquo;。</p>
-          </div>
-        </div>
-      </section>
-
-      <section class="section desktop" id="desktop">
-        <div class="section-head desktop-head" data-reveal>
-          <h2>桌面端，<br />不只是把手机界面拉宽。</h2>
-          <p class="section-lead">侧栏导航、并排的列表与详情、键盘快捷键和右键菜单。为鼠标与窗口重新排过，数据与备份格式保持不变。</p>
-        </div>
-        <figure class="desktop-visual" data-reveal>
-          <div class="window-shell">
-            <img src="__BASE__assets/desktop/desktop-command.webp" width="1240" height="284" loading="lazy" decoding="async" alt="仍在桌面端按下 ⌘K 打开的命令面板，搜索“河”返回一条记录" />
-          </div>
-          <figcaption><span>搜索 · ⌘K</span><span>记录、人物与功能</span></figcaption>
-        </figure>
-        <div class="desktop-notes" data-reveal style="--reveal-delay: 100ms">
-          <article>
-            <h3>并排</h3>
-            <p>列表与详情、日历与时间线、目录与正文，可以在同一屏里打开。</p>
-          </article>
-          <article>
-            <h3>键盘和菜单</h3>
-            <p><kbd>&#x2318;K</kbd> 搜索，<kbd>&#x2318;N</kbd> 新建记录；Windows 与 Linux 上换成 Ctrl。常用操作也在右键菜单里。</p>
-          </article>
-          <article>
-            <h3>搬得走的备份</h3>
-            <p>手机与桌面端不做同步，但共用同一种 ZIP 备份，可以互相导入恢复。</p>
-          </article>
-          <article>
-            <h3>窗口里的收藏</h3>
-            <p>相册、音乐盒、书架、账本和密码本，在侧栏里都留着入口。</p>
-          </article>
-        </div>
       </section>
 
       <section class="section record" id="record">
@@ -329,6 +231,104 @@
         </div>
       </section>
 
+      <section class="section desktop" id="desktop">
+        <div class="section-head desktop-head" data-reveal>
+          <h2>同一个仍在，<br />也在桌面上。</h2>
+          <p class="section-lead">大窗口里，记录与回看更从容：列表和详情、日历和时间线可以并排。手机与桌面不做同步，但共用同一种备份，可以互相导入恢复。</p>
+        </div>
+        <figure class="desktop-visual" data-reveal>
+          <div class="window-shell">
+            <img src="__BASE__assets/desktop/desktop-command.webp" width="1240" height="284" loading="lazy" decoding="async" alt="仍在桌面端按下 ⌘K 打开的命令面板，搜索“河”返回一条记录" />
+          </div>
+          <figcaption><span>搜索 · ⌘K</span><span>记录、人物与功能</span></figcaption>
+        </figure>
+        <div class="desktop-notes" data-reveal style="--reveal-delay: 100ms">
+          <article>
+            <h3>并排</h3>
+            <p>列表与详情、日历与时间线、目录与正文，可以在同一屏里打开。</p>
+          </article>
+          <article>
+            <h3>键盘和菜单</h3>
+            <p><kbd>&#x2318;K</kbd> 搜索，<kbd>&#x2318;N</kbd> 新建记录；Windows 与 Linux 上换成 Ctrl。常用操作也在右键菜单里。</p>
+          </article>
+          <article>
+            <h3>搬得走的备份</h3>
+            <p>手机与桌面端不做同步，但共用同一种 ZIP 备份，可以互相导入恢复。</p>
+          </article>
+          <article>
+            <h3>窗口里的收藏</h3>
+            <p>相册、音乐盒、书架、账本和密码本，在侧栏里都留着入口。</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="download" id="download" aria-labelledby="download-title">
+        <div class="download-shell">
+          <div class="download-head" data-reveal>
+            <h2 id="download-title">选择你的客户端。</h2>
+            <p class="section-lead">用哪个设备，就在哪里开始。桌面端与 Android 版已就绪。</p>
+          </div>
+
+          <ul class="client-list" data-reveal>
+            <li class="client" data-platform="macos">
+              <div class="client-head">
+                <h3>macOS</h3>
+                <p class="client-meta">v__DESKTOP_VERSION__ <span class="client-here" data-platform-match hidden>当前设备</span></p>
+              </div>
+              <div class="client-links">
+                <a href="__MAC_ARM64_URL__">Apple 芯片 <span>.dmg</span> <i aria-hidden="true">&darr;</i></a>
+                <a href="__MAC_X64_URL__">Intel 芯片 <span>.dmg</span> <i aria-hidden="true">&darr;</i></a>
+              </div>
+            </li>
+            <li class="client" data-platform="windows">
+              <div class="client-head">
+                <h3>Windows</h3>
+                <p class="client-meta">v__DESKTOP_VERSION__ <span class="client-here" data-platform-match hidden>当前设备</span></p>
+              </div>
+              <div class="client-links">
+                <a href="__WIN_X64_URL__">Windows x64 <span>.exe</span> <i aria-hidden="true">&darr;</i></a>
+              </div>
+            </li>
+            <li class="client" data-platform="linux">
+              <div class="client-head">
+                <h3>Linux</h3>
+                <p class="client-meta">v__DESKTOP_VERSION__ <span class="client-here" data-platform-match hidden>当前设备</span></p>
+              </div>
+              <div class="client-links">
+                <a href="__LINUX_APPIMAGE_URL__">AppImage <span>x64</span> <i aria-hidden="true">&darr;</i></a>
+                <a href="__LINUX_DEB_URL__">Debian 包 <span>.deb</span> <i aria-hidden="true">&darr;</i></a>
+              </div>
+            </li>
+            <li class="client" data-platform="android">
+              <div class="client-head">
+                <h3>Android</h3>
+                <p class="client-meta">v__VERSION__ <span class="client-here" data-platform-match hidden>当前设备</span></p>
+              </div>
+              <div class="client-links">
+                <a href="__APK_URL__">下载 APK <span>.apk</span> <i aria-hidden="true">&darr;</i></a>
+              </div>
+            </li>
+            <li class="client client-unavailable" data-platform="ios">
+              <div class="client-head">
+                <h3>iPhone</h3>
+                <p class="client-meta">暂未提供下载</p>
+              </div>
+            </li>
+          </ul>
+
+          <div class="download-foot" data-reveal>
+            <details class="download-notes">
+              <summary>查看本次更新</summary>
+              <div class="download-release-notes">
+                <div><h4>桌面端</h4><p>__DESKTOP_NOTES__</p></div>
+                <div><h4>Android</h4><p>__RELEASE_NOTES__</p></div>
+              </div>
+            </details>
+            <p class="download-hint">macOS 安装包尚未签名，首次打开如被系统拦截，请在访达中右键选择&ldquo;打开&rdquo;。</p>
+          </div>
+        </div>
+      </section>
+
       <section class="closing">
         <div class="closing-orbit" aria-hidden="true"></div>
         <div class="closing-inner" data-reveal>
@@ -346,10 +346,12 @@
         <span class="brand-name"><b>仍在</b><small>Still Alive</small></span>
       </a>
       <div class="footer-links">
-        <a href="#desktop">桌面端</a>
         <a href="#record">如何记录</a>
+        <a href="#review">如何回看</a>
+        <a href="#spaces">我的空间</a>
         <a href="#ai">AI 助手</a>
         <a href="#care">产品原则</a>
+        <a href="#desktop">桌面端</a>
         <a href="__BASE__privacy/">隐私协议</a>
       </div>
       <div class="footer-meta"><span>&copy; 2026 Still Alive</span></div>

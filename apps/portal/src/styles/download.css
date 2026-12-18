@@ -1,5 +1,6 @@
-/* 下载区：一张沉下来的深绿客户端卡片，让平台下载成为第二个视觉锚点。 */
+/* 下载区：产品介绍之后，一张沉下来的深绿客户端卡片给出各平台入口。 */
 .download { padding: clamp(82px, 7vw, 112px) var(--gutter) 0; }
+.section + .download { padding-top: 0; }
 .download-shell { position: relative; isolation: isolate; overflow: hidden; padding: clamp(30px, 5vw, 72px); border-radius: var(--radius-window); background: var(--band-bg); color: var(--band-ink); box-shadow: var(--shadow); }
 .download-shell::before { content: ""; position: absolute; z-index: -1; top: -26%; right: -8%; width: 46%; aspect-ratio: 1; border: 1px solid var(--band-line); border-radius: 50%; }
 .download-shell::after { content: ""; position: absolute; z-index: -1; top: 40px; right: 64px; width: 52px; aspect-ratio: 1; border-radius: 50%; background: var(--sun); opacity: .9; }

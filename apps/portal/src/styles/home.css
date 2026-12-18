@@ -16,7 +16,7 @@
 .hero-visual::after { content: ""; position: absolute; z-index: -1; top: 4%; right: -5%; width: 31%; aspect-ratio: 1; border: 1px solid var(--life-line); border-radius: 50%; }
 .hero-visual figcaption { display: flex; justify-content: space-between; gap: 16px; margin-top: 14px; padding: 0 2px; color: var(--meta); font: 600 10.5px/1.5 var(--font-mono); letter-spacing: .08em; }
 
-/* 记录片段：首屏与下载区之间的一条时间样张。 */
+/* 记录片段：首屏之后的一条时间样张。 */
 .fragments { margin: 0 var(--gutter); }
 .fragments-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); list-style: none; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .fragment { padding: 24px 28px 28px 0; }
