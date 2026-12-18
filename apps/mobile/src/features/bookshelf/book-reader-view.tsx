@@ -272,9 +272,9 @@ const PdfBookReader = forwardRef<ReaderSurfaceHandle, BookReaderProps>(function 
           onScaleChanged={() => {}}
           onError={(cause) => onError(cause instanceof Error ? cause.message : String(cause))}
           renderActivityIndicator={(progress) => <LoadingReader color={palette.muted} label={progress > 0 ? `正在载入 ${Math.round(progress * 100)}%` : '正在载入'} progress={progress} />}
-          style={[styles.readerFill, styles.pdfDocument]}
+         style={[styles.readerFill, styles.pdfDocument]}
         />
-        {loaded && pdfAppearance.overlay ? <View pointerEvents="none" style={[styles.pdfThemeOverlay, pdfAppearance.overlay]} /> : null}
+        {loaded && pdfAppearance.overlay ? <View style={[[styles.pdfThemeOverlay, pdfAppearance.overlay], { pointerEvents: 'none' }]} /> : null}
       </View>
     </View>
   );

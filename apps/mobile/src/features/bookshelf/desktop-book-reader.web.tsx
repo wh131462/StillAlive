@@ -235,7 +235,7 @@ const DesktopEpubReader = forwardRef<ReaderSurfaceHandle, BookReaderProps>(funct
     <View style={[styles.wrap, { backgroundColor: props.palette.background, paddingTop: props.contentPadding.top, paddingBottom: props.contentPadding.bottom }]}>
       <View ref={containerRef} style={styles.host} />
       {loading ? (
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.loading, { backgroundColor: props.palette.background }]}>
+        <View style={[[StyleSheet.absoluteFill, styles.loading, { backgroundColor: props.palette.background }], { pointerEvents: 'none' }]}>
           <ActivityIndicator color={props.palette.muted} />
           <Text style={[styles.loadingText, { color: props.palette.muted }]}>正在排版</Text>
         </View>
@@ -439,10 +439,10 @@ const DesktopPdfReader = forwardRef<ReaderSurfaceHandle, BookReaderProps>(functi
           const { width, height } = event.nativeEvent.layout;
           setLayout((current) => (current.width === width && current.height === height ? current : { width, height }));
         }}
-        style={styles.pdfHost}
+       style={styles.pdfHost}
       />
       {loading || rendering ? (
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.loading, { backgroundColor: props.palette.background }]}>
+        <View style={[[StyleSheet.absoluteFill, styles.loading, { backgroundColor: props.palette.background }], { pointerEvents: 'none' }]}>
           <ActivityIndicator color={props.palette.muted} />
           <Text style={[styles.loadingText, { color: props.palette.muted }]}>{loading ? '正在打开 PDF' : '正在渲染页面'}</Text>
         </View>

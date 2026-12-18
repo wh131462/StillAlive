@@ -13,6 +13,8 @@ import { AiResultSheet } from '../ai/ai-result-sheet';
 import { feedback } from '../../shared/feedback';
 import { ToolPageHeader } from '../../shared/components/tool-page-header';
 import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
+import { desktopContentStyle } from '../../shared/theme/desktop-layout';
 
 interface ExcerptGroup {
   key: string;
@@ -132,14 +134,16 @@ export function ExcerptsContent({ showIntro = true }: { showIntro?: boolean }) {
           </View>
           <Text style={styles.groupCount}>{group.items.length} 条</Text>
         </View>
-        {group.items.map((excerpt) => <Pressable key={excerpt.id} accessibilityLabel="打开书摘" accessibilityRole="button" onPress={() => openExcerpt(excerpt)} style={({ pressed }) => [styles.excerpt, pressed && styles.pressed]}>
-          <Text numberOfLines={5} style={styles.quote}>{excerpt.text}</Text>
-          {excerpt.note ? <Text numberOfLines={2} style={styles.note}>备注：{excerpt.note}</Text> : null}
+        {group.items.map((excerpt) => <View key={excerpt.id} style={styles.excerpt}>
+          <Pressable accessibilityLabel="打开书摘" accessibilityRole="button" onPress={() => openExcerpt(excerpt)} style={({ pressed }) => pressed && styles.pressed}>
+            <Text numberOfLines={5} style={styles.quote}>{excerpt.text}</Text>
+            {excerpt.note ? <Text numberOfLines={2} style={styles.note}>备注：{excerpt.note}</Text> : null}
+          </Pressable>
           <View style={styles.excerptFooter}>
             <Text style={styles.location}>{excerpt.chapterTitle || excerpt.locationType || '手动摘抄'} / {formatDate(excerpt.createdAt)}</Text>
             <Pressable accessibilityLabel="书摘操作" accessibilityRole="button" hitSlop={8} onPress={(event) => { event.stopPropagation(); openActions(excerpt); }} style={styles.moreButton}><SymbolView name={{ android: 'more_horiz', ios: 'ellipsis', web: 'more_horiz' }} size={18} tintColor={colors.inkFaint} type="hierarchical" /></Pressable>
           </View>
-        </Pressable>)}
+        </View>)}
       </View>)}
     <AiResultSheet actionLabel="写入备注" error={aiSheet.error} hint="基于这条摘抄生成。" loading={aiSheet.loading} onAction={saveAiExplanation} onClose={() => setAiSheet((current) => ({ ...current, open: false }))} open={aiSheet.open} text={aiSheet.text} title="AI 解读" />
   </>;
@@ -149,7 +153,7 @@ export default function ExcerptsScreen() {
   const router = useRouter();
   return <SafeAreaView style={styles.safeArea}>
     <ToolPageHeader onBack={() => router.back()} title="全部书摘" />
-    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+    <ScrollView contentContainerStyle={[styles.content, isDesktopShell() && desktopContentStyle]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       <ExcerptsContent />
     </ScrollView>
   </SafeAreaView>;

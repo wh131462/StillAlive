@@ -150,7 +150,7 @@ const PdfBookReader = forwardRef<ReaderSurfaceHandle, BookReaderProps>(function 
       }}
       onError={(cause) => onError(cause instanceof Error ? cause.message : String(cause))}
       renderActivityIndicator={() => <LoadingReader label="正在载入" color={palette.muted} />}
-      style={[styles.fill, { backgroundColor: palette.background }]}
+     style={[styles.fill, { backgroundColor: palette.background }]}
     />
   );
 });

@@ -113,12 +113,25 @@ export function BookListDetail({ embedded = false, listId, onClose }: { embedded
     : <SafeAreaView style={styles.safe}><ToolPageHeader onBack={() => router.back()} title="书单" /><View style={styles.missing}><Text style={styles.emptyTitle}>书单不存在</Text><Text style={styles.emptyText}>它可能已经被删除。</Text></View></SafeAreaView>;
 
   const body = <>
-    <ToolPageHeader onBack={leave} right={<ToolPageHeaderAction accessibilityLabel="管理书单" onPress={() => setManageVisible(true)}><SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} size={20} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction>} showBackOnDesktop={embedded} title={list.name} />
+    {embedded ? null : <ToolPageHeader onBack={leave} right={<ToolPageHeaderAction accessibilityLabel="管理书单" onPress={() => setManageVisible(true)}><SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} size={20} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction>} title={list.name} />}
 
-    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      <View style={styles.summary}><BookListCover books={listBooks} media={media} size={86} /><View style={styles.summaryCopy}><Text numberOfLines={2} style={styles.summaryTitle}>{list.name}</Text><Text style={styles.summaryMeta}>{listBooks.length} 本书</Text></View></View>
-      <View style={styles.listHeader}><View style={styles.listTitleRow}><Text style={styles.listTitle}>书籍</Text><Text style={styles.listCount}>{listBooks.length}</Text></View><Pressable accessibilityLabel="添加书籍" onPress={openPicker} style={styles.addButton}><SymbolView name={{ android: 'library_add', ios: 'books.vertical.fill', web: 'library_add' }} size={20} tintColor={colors.life} type="hierarchical" /></Pressable></View>
-      {listBooks.length ? listBooks.map((book) => <BookRow key={book.id} book={book} media={media} onPress={() => openBook(book)} onRemove={() => confirmRemove(book)} />) : <View style={styles.empty}><Text style={styles.emptyTitle}>书单还是空的</Text><Pressable accessibilityRole="button" onPress={openPicker} style={({ pressed }) => [styles.emptyAction, pressed && styles.pressed]}><SymbolView name={{ android: 'library_add', ios: 'books.vertical.fill', web: 'library_add' }} size={18} tintColor={colors.life} type="hierarchical" /><Text style={styles.emptyActionText}>添加书籍</Text></Pressable></View>}
+    <ScrollView contentContainerStyle={[styles.content, embedded && styles.desktopContent]} showsVerticalScrollIndicator={false}>
+      {embedded ? (
+        <View style={[styles.desktopListHead, { borderBottomColor: colors.line }]}>
+          <BookListCover books={listBooks} media={media} size={54} />
+          <View style={styles.desktopListHeadCopy}>
+            <Text style={styles.desktopListKicker}>书单</Text>
+            <Text numberOfLines={1} style={styles.desktopListTitle}>{list.name}</Text>
+            <Text style={styles.summaryMeta}>{listBooks.length} 本书</Text>
+          </View>
+          <Pressable accessibilityLabel="添加书籍" onPress={openPicker} style={({ pressed }) => [styles.desktopListAdd, { borderColor: colors.line }, pressed && styles.pressed]}><SymbolView name={{ android: 'library_add', ios: 'books.vertical.fill', web: 'library_add' }} size={16} tintColor={colors.life} type="hierarchical" /><Text style={styles.desktopListAddText}>添加书籍</Text></Pressable>
+          <Pressable accessibilityLabel="管理书单" accessibilityRole="button" onPress={() => setManageVisible(true)} style={({ pressed }) => [styles.desktopListManage, { borderColor: colors.line }, pressed && styles.pressed]}><SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} size={18} tintColor={colors.inkSoft} type="hierarchical" /></Pressable>
+        </View>
+      ) : <>
+        <View style={styles.summary}><BookListCover books={listBooks} media={media} size={86} /><View style={styles.summaryCopy}><Text numberOfLines={2} style={styles.summaryTitle}>{list.name}</Text><Text style={styles.summaryMeta}>{listBooks.length} 本书</Text></View></View>
+        <View style={styles.listHeader}><View style={styles.listTitleRow}><Text style={styles.listTitle}>书籍</Text><Text style={styles.listCount}>{listBooks.length}</Text></View><Pressable accessibilityLabel="添加书籍" onPress={openPicker} style={styles.addButton}><SymbolView name={{ android: 'library_add', ios: 'books.vertical.fill', web: 'library_add' }} size={20} tintColor={colors.life} type="hierarchical" /></Pressable></View>
+      </>}
+      {listBooks.length ? listBooks.map((book) => <BookRow embedded={embedded} key={book.id} book={book} media={media} onPress={() => openBook(book)} onRemove={() => confirmRemove(book)} />) : <View style={[styles.empty, embedded && styles.desktopEmpty]}><Text style={styles.emptyTitle}>书单还是空的</Text><Pressable accessibilityRole="button" onPress={openPicker} style={({ pressed }) => [styles.emptyAction, pressed && styles.pressed]}><SymbolView name={{ android: 'library_add', ios: 'books.vertical.fill', web: 'library_add' }} size={18} tintColor={colors.life} type="hierarchical" /><Text style={styles.emptyActionText}>添加书籍</Text></Pressable></View>}
     </ScrollView>
 
     <DraggableBottomSheet onClose={() => setPickerVisible(false)} open={pickerVisible} sheetStyle={[styles.pickerSheet, { paddingBottom: Math.max(spacing.lg, insets.bottom + spacing.md) }]}>
@@ -143,8 +156,8 @@ export function BookListDetail({ embedded = false, listId, onClose }: { embedded
   return <SafeAreaView style={styles.safe}>{body}</SafeAreaView>;
 }
 
-function BookRow({ book, media, onPress, onRemove }: { book: Book; media: Media[]; onPress(): void; onRemove(): void }) {
-  return <View style={styles.bookRow}><Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.bookMain, pressed && styles.pressed]}><BookThumb book={book} media={media} /><View style={styles.bookCopy}><Text numberOfLines={2} style={styles.bookTitle}>{book.title}</Text><View style={styles.bookMetaRow}><Text numberOfLines={1} style={styles.bookMetaText}>{book.author || '作者未知'}</Text><Text style={styles.bookProgress}>{progressLabel(book)}</Text></View></View></Pressable><Pressable accessibilityLabel={`将 ${book.title} 移出书单`} onPress={onRemove} style={styles.removeButton}><SymbolView name={{ android: 'remove_circle_outline', ios: 'minus.circle', web: 'remove_circle_outline' }} size={20} tintColor={colors.inkFaint} type="hierarchical" /></Pressable></View>;
+function BookRow({ embedded, book, media, onPress, onRemove }: { embedded: boolean; book: Book; media: Media[]; onPress(): void; onRemove(): void }) {
+  return <View style={[styles.bookRow, embedded && styles.desktopBookRow]}><Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.bookMain, pressed && styles.pressed]}><BookThumb book={book} media={media} /><View style={styles.bookCopy}><Text numberOfLines={2} style={styles.bookTitle}>{book.title}</Text><View style={styles.bookMetaRow}><Text numberOfLines={1} style={styles.bookMetaText}>{bookAuthorLabel(book.author)}</Text><View style={styles.formatBadge}><Text style={styles.formatBadgeText}>{book.format.toUpperCase()}</Text></View><Text numberOfLines={1} style={styles.bookProgress}>{progressLabel(book)}</Text></View></View></Pressable><Pressable accessibilityLabel={`将 ${book.title} 移出书单`} onPress={onRemove} style={styles.removeButton}><SymbolView name={{ android: 'remove_circle_outline', ios: 'minus.circle', web: 'remove_circle_outline' }} size={20} tintColor={colors.inkFaint} type="hierarchical" /></Pressable></View>;
 }
 
 function BookThumb({ book, media }: { book: Book; media: Media[] }) {
@@ -164,10 +177,24 @@ function progressLabel(book: Book): string {
   return `阅读至 ${Math.round(book.progress * 100)}%`;
 }
 
+function bookAuthorLabel(author: string | null | undefined): string {
+  const value = author?.trim() ?? '';
+  return !value || /[\u0000-\u001f\u007f]|þÿ|¢/.test(value) ? '作者未知' : value;
+}
+
 const styles = createThemedStyles(() => ({
   safe: { flex: 1, backgroundColor: colors.paper },
   embeddedRoot: { flex: 1, minHeight: 0, backgroundColor: colors.paper },
   content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl },
+  desktopContent: { paddingTop: 0 },
+  desktopListHead: { paddingTop: spacing.lg, paddingBottom: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth },
+  desktopListHeadCopy: { flex: 1, minWidth: 0 },
+  desktopListKicker: { color: colors.life, fontFamily: typography.mono, fontSize: 10, letterSpacing: 1.1 },
+  desktopListTitle: { marginTop: 3, color: colors.ink, fontFamily: typography.display, fontSize: 26, lineHeight: 32 },
+  desktopListAdd: { minHeight: 32, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderRadius: 8, backgroundColor: colors.sheet },
+  desktopListAddText: { color: colors.life, fontSize: 11, fontWeight: '600' },
+  desktopListManage: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 8, backgroundColor: colors.sheet },
+  desktopEmpty: { marginTop: spacing.lg, padding: spacing.xl, alignItems: 'flex-start', borderColor: colors.line, backgroundColor: colors.sheetSubtle },
   missing: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
   summary: { paddingTop: spacing.md, paddingBottom: spacing.lg, flexDirection: 'row', alignItems: 'center' },
   summaryCopy: { flex: 1, minWidth: 0, marginLeft: spacing.md },
@@ -179,17 +206,18 @@ const styles = createThemedStyles(() => ({
   listCount: { marginLeft: spacing.sm, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS },
   addButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   bookRow: { minHeight: 82, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
+  desktopBookRow: { height: 82, marginTop: spacing.sm, paddingHorizontal: spacing.sm, borderWidth: 1, borderBottomWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet, boxShadow: '0 8px 20px rgba(23, 61, 48, 0.04)' },
   bookMain: { flex: 1, minWidth: 0, minHeight: 82, flexDirection: 'row', alignItems: 'center' },
   bookCover: { width: 38, height: 52, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderRadius: 6 },
   coverImage: { width: '100%', height: '100%' },
   coverInitial: { color: colors.ink, fontFamily: typography.display, fontSize: 16 },
   bookCopy: { flex: 1, minWidth: 0, marginLeft: spacing.md },
-  bookTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 14, lineHeight: 20 },
+  bookTitle: { minHeight: 40, color: colors.ink, fontFamily: typography.display, fontSize: 14, lineHeight: 20 },
   bookMetaRow: { marginTop: 4, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  bookMetaText: { flexShrink: 1, color: colors.inkFaint, fontSize: 11 },
-  bookProgress: { flexShrink: 0, color: colors.inkSoft, fontSize: 11, ...TABULAR_NUMS },
-  formatBadge: { paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, backgroundColor: colors.sheetSubtle },
-  formatBadgeText: { color: colors.inkSoft, fontFamily: typography.mono, fontSize: 11 },
+  bookMetaText: { flex: 1, minWidth: 0, color: colors.inkFaint, fontSize: 11, lineHeight: 15 },
+  bookProgress: { flexShrink: 0, color: colors.inkSoft, fontSize: 11, lineHeight: 15, ...TABULAR_NUMS },
+  formatBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 5, backgroundColor: colors.lifeLight },
+  formatBadgeText: { color: colors.life, fontFamily: typography.mono, fontSize: 10 },
   removeButton: { width: 44, height: 54, alignItems: 'center', justifyContent: 'center' },
   empty: { marginTop: spacing.xl, padding: spacing.xl, alignItems: 'center', borderWidth: 1, borderColor: colors.line, backgroundColor: colors.sheet, borderRadius: 14 },
   emptyTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 18 },

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentProps } from 'react';
 import { ActivityIndicator, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import type { ViewStyle } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
@@ -23,6 +24,10 @@ import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-br
 import { ExcerptsContent } from './excerpts-screen';
 
 type SortMode = 'reading' | 'imported' | 'title';
+
+const DESKTOP_BOOK_PAGE_SHEEN = { backgroundImage: 'repeating-linear-gradient(90deg, rgba(255,255,255,0.9) 0px, rgba(255,255,255,0.9) 2px, rgba(120,110,86,0.28) 2px, rgba(120,110,86,0.28) 3px)' } as unknown as ViewStyle;
+const DESKTOP_BOOK_SPINE_SHEEN = { backgroundImage: 'linear-gradient(90deg, rgba(0,0,0,0.28), rgba(255,255,255,0.15) 55%, rgba(0,0,0,0.10))' } as unknown as ViewStyle;
+const DESKTOP_BOOK_COVER_SHEEN = { backgroundImage: 'linear-gradient(90deg, rgba(0,0,0,0.16), rgba(255,255,255,0.02) 12%, rgba(255,255,255,0.1) 74%, rgba(0,0,0,0.12)), linear-gradient(180deg, rgba(255,255,255,0.08), transparent 28%, rgba(0,0,0,0.05))' } as unknown as ViewStyle;
 
 export default function BookshelfScreen() {
   const router = useRouter();
@@ -58,6 +63,15 @@ export default function BookshelfScreen() {
   const [desktopGridWidth, setDesktopGridWidth] = useState(0);
   const [desktopSection, setDesktopSection] = useState<'books' | 'excerpts'>('books');
   const [desktopListId, setDesktopListId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!desktopListId) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('[aria-modal="true"]')) return;
+      setDesktopListId(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [desktopListId]);
 
   booksRef.current = books;
   discardMediaRef.current = discardMedia;
@@ -124,6 +138,8 @@ export default function BookshelfScreen() {
         return compareDates(bReadAt ?? b.createdAt, aReadAt ?? a.createdAt);
       });
   }, [books, search, sort]);
+
+  const featuredBook = search.trim() ? null : continueBook ?? visible.find((book) => book.parseStatus === 'ready') ?? null;
 
   const createList = async () => {
     if (!listName.trim()) return;
@@ -436,6 +452,8 @@ export default function BookshelfScreen() {
   const desktopGridAvailable = desktopGridWidth || 900;
   const desktopBookColumns = Math.max(2, Math.floor((desktopGridAvailable + desktopBookGap) / (150 + desktopBookGap)));
   const desktopBookWidth = (desktopGridAvailable - desktopBookGap * (desktopBookColumns - 1)) / desktopBookColumns;
+  const desktopBookCoverHeight = Math.ceil((desktopBookWidth - 20) / 0.72);
+  const desktopBookHeight = desktopBookCoverHeight + 106;
 
   return <SafeAreaView style={styles.safe}>
     <ToolPageHeader
@@ -445,7 +463,7 @@ export default function BookshelfScreen() {
           <ToolPageHeaderTextAction accessibilityLabel={importing ? '正在导入书籍' : '导入书籍'} disabled={importing} label={importing ? '正在导入…' : '导入书籍'} onPress={() => setImportOptionsVisible(true)} />
         </View>
       ) : <ToolPageHeaderAction accessibilityLabel={importing ? '正在导入书籍' : '导入书籍'} disabled={importing} onPress={() => setImportOptionsVisible(true)}>{importing ? <ActivityIndicator color={colors.life} size="small" /> : <SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={20} tintColor={colors.life} type="hierarchical" />}</ToolPageHeaderAction>}
-      title="我的书架"
+      title="书架"
     />
     {desktop ? (
       <View style={styles.desktopBody}>
@@ -507,18 +525,20 @@ export default function BookshelfScreen() {
             </View>
           </View>
           {importProgress ? <View style={styles.importProgress}><ActivityIndicator color={colors.life} size="small" /><View style={styles.importProgressCopy}><Text style={styles.importProgressTitle}>正在导入 {importProgress.current} / {importProgress.total}</Text><View style={styles.importProgressTrack}><View style={[styles.importProgressFill, { width: `${Math.round(importProgress.current / importProgress.total * 100)}%` }]} /></View></View></View> : null}
-          {continueBook ? <Pressable accessibilityRole="button" onPress={() => openBook(continueBook)} style={({ pressed }) => [styles.desktopContinue, pressed && styles.pressed]}>
-            <BookCover book={continueBook} media={media} size="medium" />
+          {featuredBook ? <Pressable accessibilityLabel={`${continueBook ? '继续阅读' : '开始阅读'}《${featuredBook.title}》`} accessibilityRole="button" onPress={() => openBook(featuredBook)} style={({ pressed }) => [styles.desktopContinue, pressed && styles.pressed]}>
+            <View style={styles.desktopContinueCover}><BookCover book={featuredBook} media={media} size="large" /></View>
             <View style={styles.desktopContinueCopy}>
-              <Text style={styles.desktopContinueEyebrow}>继续阅读</Text>
-              <Text numberOfLines={1} style={styles.desktopContinueTitle}>{continueBook.title}</Text>
-              <Text numberOfLines={1} style={styles.desktopContinueMeta}>{continueBook.author || '作者未知'}{continueBook.chapterTitle ? ` · ${continueBook.chapterTitle}` : ''}</Text>
-              <ProgressBar book={continueBook} />
+              <Text style={styles.desktopContinueEyebrow}>{continueBook ? '继续阅读' : '开始阅读'}</Text>
+              <Text numberOfLines={1} style={styles.desktopContinueTitle}>{featuredBook.title}</Text>
+              <Text numberOfLines={1} style={styles.desktopContinueMeta}>{bookAuthorLabel(featuredBook.author)}{featuredBook.chapterTitle ? ` · ${featuredBook.chapterTitle}` : ''}</Text>
+              <View style={styles.desktopContinueTrack}><View style={[styles.desktopContinueFill, { width: `${Math.round(Math.max(0, Math.min(1, featuredBook.progress)) * 100)}%` }]} /></View>
             </View>
-            <Text style={styles.desktopContinueProgress}>{progressLabel(continueBook)}</Text>
-            <SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} size={18} tintColor={colors.inkFaint} type="hierarchical" />
+            <View style={styles.desktopContinueAside}>
+              <Text style={styles.desktopContinueProgress}>{progressLabel(featuredBook)}</Text>
+              <View style={styles.desktopContinueArrow}><SymbolView name={{ android: 'arrow_forward', ios: 'arrow.right', web: 'arrow_forward' }} size={18} tintColor={colors.life} type="hierarchical" /></View>
+            </View>
           </Pressable> : null}
-          {visible.length ? <View onLayout={(event) => setDesktopGridWidth(event.nativeEvent.layout.width)} style={styles.desktopBookGrid}>{visible.map((book) => <View key={book.id} style={[styles.desktopBookCell, { width: desktopBookWidth }]}><DesktopBookCard book={book} media={media} onMore={() => setActionBook(book)} onPress={() => openBook(book)} /></View>)}</View> : <EmptyState hasBooks={books.length > 0} onImport={() => setImportOptionsVisible(true)} />}
+          {visible.length ? <View onLayout={(event) => setDesktopGridWidth(event.nativeEvent.layout.width)} style={styles.desktopBookGrid}>{visible.map((book) => <View key={book.id} style={[styles.desktopBookCell, { width: desktopBookWidth, height: desktopBookHeight }]}><DesktopBookCard book={book} coverHeight={desktopBookCoverHeight} media={media} onMore={() => setActionBook(book)} onPress={() => openBook(book)} /></View>)}<Pressable accessibilityLabel="添加书籍" accessibilityRole="button" onPress={() => setImportOptionsVisible(true)} style={({ pressed }) => [styles.desktopBookCell, styles.desktopBookImport, { width: desktopBookWidth, height: desktopBookHeight }, pressed && styles.pressed]}><View testID="desktop-book-stage" style={[styles.desktopBookImportStage, { height: desktopBookCoverHeight }]}><View style={styles.desktopBookImportSpine} /><View style={styles.desktopBookImportCover}><View style={styles.desktopBookImportIcon}><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={22} tintColor={colors.life} type="hierarchical" /></View></View></View><Text style={styles.desktopBookImportTitle}>添加书籍</Text><Text style={styles.desktopBookImportText}>PDF · EPUB · TXT</Text></Pressable></View> : <EmptyState hasBooks={books.length > 0} onImport={() => setImportOptionsVisible(true)} />}
         </ScrollView>
         )}
       </View>
@@ -604,7 +624,7 @@ function ContinueReading({ book, media, onPress }: { book: Book; media: Media[];
     <View style={styles.sectionHeader}><Text style={styles.sectionEyebrow}>CONTINUE READING</Text><Text style={styles.sectionHint}>上次读到这里</Text></View>
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.continueCard, pressed && styles.pressed]}>
       <BookCover book={book} media={media} size="large" />
-      <View style={styles.continueCopy}><Text numberOfLines={2} style={styles.continueTitle}>{book.title}</Text><Text numberOfLines={1} style={styles.continueMeta}>{book.author || '作者未知'}{book.chapterTitle ? `，${book.chapterTitle}` : ''}</Text><ProgressBar book={book} /><Text style={styles.continueProgress}>{progressLabel(book)}</Text></View>
+      <View style={styles.continueCopy}><Text numberOfLines={2} style={styles.continueTitle}>{book.title}</Text><Text numberOfLines={1} style={styles.continueMeta}>{bookAuthorLabel(book.author)}{book.chapterTitle ? `，${book.chapterTitle}` : ''}</Text><ProgressBar book={book} /><Text style={styles.continueProgress}>{progressLabel(book)}</Text></View>
       <View style={styles.continueAction}><SymbolView name={{ android: 'play_arrow', ios: 'play.fill', web: 'play_arrow' }} size={17} tintColor={colors.onLife} type="hierarchical" /></View>
     </Pressable>
   </View>;
@@ -616,24 +636,44 @@ function BookRow({ book, media, onMore, onPress }: { book: Book; media: Media[];
   return <View style={styles.row}>
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.rowMain, pressed && styles.pressed]}>
       <BookCover book={book} media={media} size="medium" />
-      <View style={styles.rowCopy}><Text numberOfLines={2} style={styles.rowTitle}>{book.title}</Text><Text numberOfLines={1} style={styles.rowAuthor}>{book.author || '作者未知'}</Text><View style={styles.rowMeta}><Text style={[styles.formatTag, !readable && styles.formatTagWarm, failed && styles.formatTagDanger]}>{formatLabel(book.format)}</Text><Text style={[styles.rowPosition, !readable && styles.rowPositionWarm, failed && styles.rowPositionDanger]}>{readable ? readingStatusLabel(book) : statusLabel(book)}</Text>{readable ? <Text style={styles.rowProgress}>{progressPercentage(book)}</Text> : null}</View></View>
+      <View style={styles.rowCopy}><Text numberOfLines={2} style={styles.rowTitle}>{book.title}</Text><Text numberOfLines={1} style={styles.rowAuthor}>{bookAuthorLabel(book.author)}</Text><View style={styles.rowMeta}><Text style={[styles.formatTag, !readable && styles.formatTagWarm, failed && styles.formatTagDanger]}>{formatLabel(book.format)}</Text><Text style={[styles.rowPosition, !readable && styles.rowPositionWarm, failed && styles.rowPositionDanger]}>{readable ? readingStatusLabel(book) : statusLabel(book)}</Text>{readable ? <Text style={styles.rowProgress}>{progressPercentage(book)}</Text> : null}</View></View>
     </Pressable>
     <Pressable accessibilityLabel={`管理 ${book.title}`} accessibilityRole="button" onPress={onMore} style={({ pressed }) => [styles.moreButton, pressed && styles.pressed]}><SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} size={20} tintColor={colors.inkFaint} type="hierarchical" /></Pressable>
   </View>;
 }
 
-function DesktopBookCard({ book, media, onMore, onPress }: { book: Book; media: Media[]; onMore(): void; onPress(): void }) {
+function DesktopBookCover({ book, media }: { book: Book; media: Media[] }) {
+  const cover = book.coverMediaId ? media.find((item) => item.id === book.coverMediaId) : undefined;
+  const initial = book.title.trim().slice(0, 1) || '书';
+  return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.desktopBookCover, { backgroundColor: coverColor(book) }]}>
+    {cover ? <Image resizeMode="cover" source={{ uri: cover.localPath }} style={styles.desktopBookCoverImage} /> : <View style={styles.desktopBookCoverArt}>
+      <Text style={styles.desktopBookCoverFormat}>{formatLabel(book.format)}</Text>
+      <Text style={styles.desktopBookCoverInitial}>{initial}</Text>
+    </View>}
+    <View style={[styles.desktopBookCoverSheen, DESKTOP_BOOK_COVER_SHEEN]} />
+  </View>;
+}
+
+function DesktopBookCard({ book, coverHeight, media, onMore, onPress }: { book: Book; coverHeight: number; media: Media[]; onMore(): void; onPress(): void }) {
   const readable = book.parseStatus === 'ready';
+  const inProgress = readable && book.progress > 0 && book.progress < 1;
   return <View style={styles.desktopBookCard}>
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.desktopBookMain, pressed && styles.pressed]}>
-      <BookCover book={book} media={media} size="grid" />
-      <Text numberOfLines={2} style={styles.desktopBookTitle}>{book.title}</Text>
-      <Text numberOfLines={1} style={styles.desktopBookAuthor}>{book.author || '作者未知'}</Text>
-      <View style={styles.desktopBookMeta}>
-        <Text style={styles.formatTag}>{formatLabel(book.format)}</Text>
-        <Text style={styles.desktopBookProgress}>{readable ? progressPercentage(book) : statusLabel(book)}</Text>
+      <View testID="desktop-book-stage" style={[styles.desktopBookStage, { height: coverHeight }]}>
+        <View style={[styles.desktopBookPageStack, DESKTOP_BOOK_PAGE_SHEEN]} />
+        <View style={[styles.desktopBookSpine, { backgroundColor: coverColor(book) }, DESKTOP_BOOK_SPINE_SHEEN]} />
+        <View style={styles.desktopBookFront}><DesktopBookCover book={book} media={media} /></View>
+        {inProgress ? <View style={styles.desktopBookRibbon} /> : null}
       </View>
-      {readable ? <ProgressBar book={book} /> : null}
+      <View style={styles.desktopBookInfo}>
+        <Text numberOfLines={2} style={styles.desktopBookTitle}>{book.title}</Text>
+        <Text numberOfLines={1} style={styles.desktopBookAuthor}>{bookAuthorLabel(book.author)}</Text>
+        <View style={styles.desktopBookMeta}>
+          <Text style={styles.formatTag}>{formatLabel(book.format)}</Text>
+          <Text numberOfLines={1} style={styles.desktopBookProgress}>{readable ? progressPercentage(book) : statusLabel(book)}</Text>
+        </View>
+        {readable ? <ProgressBar book={book} /> : <View style={styles.desktopBookProgressPlaceholder} />}
+      </View>
     </Pressable>
     <Pressable accessibilityLabel={`管理 ${book.title}`} accessibilityRole="button" onPress={onMore} style={({ pressed }) => [styles.desktopBookMore, pressed && styles.pressed]}><SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} size={18} tintColor={colors.inkFaint} type="hierarchical" /></Pressable>
   </View>;
@@ -669,6 +709,11 @@ function statusMessage(book: Book): string {
   if (book.parseStatus === 'failed') return '文件解析失败，原始文件仍保留在书架，可以重新导入其他版本。';
   return '当前版本无法打开这本书，原始文件仍保留在书架。';
 }
+function bookAuthorLabel(author: string | null | undefined): string {
+  const value = author?.trim() ?? '';
+  return !value || /[\u0000-\u001f\u007f]|þÿ|¢/.test(value) ? '作者未知' : value;
+}
+
 function progressLabel(book: Book): string {
   if (book.progress <= 0 && !book.location) return '尚未阅读';
   if (book.format === 'pdf') return book.pageCount ? `第 ${pageFromBookLocation(book.location)} / ${book.pageCount} 页` : `第 ${pageFromBookLocation(book.location)} 页`;
@@ -844,20 +889,45 @@ const styles = createThemedStyles(() => ({
   desktopSortItemActive: { backgroundColor: colors.lifeLight },
   desktopSortText: { color: colors.inkFaint, fontSize: typography.size.meta },
   desktopSortTextActive: { color: colors.life, fontWeight: '700' },
-  desktopContinue: { marginTop: spacing.lg, padding: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 12, backgroundColor: colors.lifeLight },
+  desktopContinue: { marginTop: spacing.lg, padding: 22, flexDirection: 'row', alignItems: 'center', gap: spacing.lg, overflow: 'hidden', borderRadius: 18, backgroundColor: colors.life, boxShadow: '0 20px 48px rgba(23, 61, 48, 0.18)' },
+  desktopContinueCover: { borderRadius: 10, boxShadow: '0 10px 20px rgba(0, 0, 0, 0.2)' },
   desktopContinueCopy: { flex: 1, minWidth: 0 },
-  desktopContinueEyebrow: { color: colors.life, fontFamily: typography.mono, fontSize: typography.size.meta, letterSpacing: 1 },
-  desktopContinueTitle: { marginTop: 3, color: colors.ink, fontFamily: typography.display, fontSize: 16 },
-  desktopContinueMeta: { marginTop: 3, color: colors.inkSoft, fontSize: typography.size.meta },
-  desktopContinueProgress: { color: colors.lifeDeep, fontFamily: typography.mono, fontSize: typography.size.meta, ...TABULAR_NUMS },
+  desktopContinueEyebrow: { color: colors.onLifeMuted, fontFamily: typography.mono, fontSize: 10, letterSpacing: 1.5, fontWeight: '700' },
+  desktopContinueTitle: { marginTop: 5, color: colors.onLife, fontFamily: typography.display, fontSize: 22, lineHeight: 29 },
+  desktopContinueMeta: { marginTop: 4, color: colors.onLifeMuted, fontSize: typography.size.meta },
+  desktopContinueTrack: { height: 4, marginTop: 14, overflow: 'hidden', borderRadius: 2, backgroundColor: colors.onLifeLine },
+  desktopContinueFill: { height: '100%', borderRadius: 2, backgroundColor: colors.onLife },
+  desktopContinueAside: { alignSelf: 'stretch', flexShrink: 0, alignItems: 'flex-end', justifyContent: 'space-between' },
+  desktopContinueProgress: { color: colors.onLifeMuted, fontFamily: typography.mono, fontSize: typography.size.meta, ...TABULAR_NUMS },
+  desktopContinueArrow: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: colors.onLife },
   desktopBookGrid: { marginTop: spacing.lg, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg },
   desktopBookCell: { minWidth: 0 },
-  desktopBookCard: { position: 'relative' },
-  desktopBookMain: { minWidth: 0 },
-  desktopBookMore: { position: 'absolute', top: 6, right: 6, width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
-  desktopBookTitle: { marginTop: spacing.sm, color: colors.ink, fontFamily: typography.display, fontSize: 14, lineHeight: 19 },
-  desktopBookAuthor: { marginTop: 2, color: colors.inkFaint, fontSize: typography.size.meta },
-  desktopBookMeta: { marginTop: 6, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  desktopBookCard: { position: 'relative', flex: 1, paddingHorizontal: 3, overflow: 'visible' },
+  desktopBookStage: { position: 'relative', width: '100%', marginTop: 2 },
+  desktopBookPageStack: { position: 'absolute', top: 4, bottom: 4, left: 10, right: -2, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, borderRadius: 5, backgroundColor: colors.paper, boxShadow: '2px 3px 6px rgba(20, 30, 24, 0.08)' },
+  desktopBookSpine: { position: 'absolute', top: 0, left: 0, bottom: 0, width: 9, overflow: 'hidden', borderTopLeftRadius: 5, borderBottomLeftRadius: 5 },
+  desktopBookFront: { position: 'absolute', top: 0, left: 9, right: 5, bottom: 0, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(29, 36, 32, 0.10)', borderTopRightRadius: 6, borderBottomRightRadius: 6, borderTopLeftRadius: 2, borderBottomLeftRadius: 2, boxShadow: '2px 6px 14px rgba(20, 30, 24, 0.16), 0 1px 1px rgba(0, 0, 0, 0.08)' },
+  desktopBookRibbon: { position: 'absolute', top: -3, right: 56, zIndex: 3, width: 12, height: 34, borderRadius: 2, borderBottomLeftRadius: 4, borderBottomRightRadius: 4, backgroundColor: colors.sun, boxShadow: '0 3px 6px rgba(23, 61, 48, 0.22)' },
+  desktopBookCover: { flex: 1, overflow: 'hidden' },
+  desktopBookCoverImage: { width: '100%', height: '100%' },
+  desktopBookCoverArt: { flex: 1, padding: 10, alignItems: 'center', justifyContent: 'center' },
+  desktopBookCoverFormat: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9, letterSpacing: 0.8 },
+  desktopBookCoverInitial: { marginTop: 4, color: colors.ink, fontFamily: typography.display, fontSize: 46, lineHeight: 54, textAlign: 'center' },
+  desktopBookCoverSheen: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  desktopBookInfo: { minHeight: 0 },
+  desktopBookImport: { minHeight: 0, paddingHorizontal: 3 },
+  desktopBookImportStage: { position: 'relative', width: '100%' },
+  desktopBookImportSpine: { position: 'absolute', top: 0, left: 0, bottom: 0, width: 9, borderTopLeftRadius: 5, borderBottomLeftRadius: 5, backgroundColor: colors.lifeLight, opacity: 0.7 },
+  desktopBookImportCover: { position: 'absolute', top: 0, left: 9, right: 5, bottom: 0, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderStyle: 'dashed', borderColor: colors.line, borderRadius: 6 },
+  desktopBookImportIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: colors.lifeLight },
+  desktopBookImportTitle: { marginTop: spacing.sm, color: colors.ink, fontFamily: typography.display, fontSize: 15, lineHeight: 21 },
+  desktopBookImportText: { marginTop: 3, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 10, letterSpacing: 0.6 },
+  desktopBookMain: { flex: 1, minWidth: 0 },
+  desktopBookMore: { position: 'absolute', top: 16, right: 16, width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
+  desktopBookTitle: { minHeight: 42, marginTop: spacing.sm, color: colors.ink, fontFamily: typography.display, fontSize: 15, lineHeight: 21 },
+  desktopBookAuthor: { marginTop: 3, color: colors.inkFaint, fontSize: typography.size.meta, lineHeight: 15 },
+  desktopBookMeta: { marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   desktopBookProgress: { marginLeft: 'auto', color: colors.inkFaint, fontFamily: typography.mono, fontSize: typography.size.meta, ...TABULAR_NUMS },
+  desktopBookProgressPlaceholder: { height: 4, marginTop: 7, borderRadius: 2, backgroundColor: colors.lineSoft },
   coverGrid: { width: '100%', aspectRatio: 0.72 },
 }));
