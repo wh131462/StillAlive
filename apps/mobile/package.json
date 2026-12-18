@@ -33,6 +33,7 @@
   },
   "dependencies": {
     "@epubjs-react-native/core": "^1.4.7",
+    "@eternalheart/react-file-preview": "^1.8.0",
     "@expo-google-fonts/material-symbols": "0.4.41",
     "@expo/dom-webview": "^57.0.1",
     "@noble/hashes": "1.8.0",
