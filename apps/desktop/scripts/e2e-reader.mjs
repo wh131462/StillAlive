@@ -79,7 +79,11 @@ try {
   let contentFrame = await waitForContent('第一章 初见');
   if (await page.getByLabel('返回书架').count()) throw new Error('桌面阅读页仍显示返回书架按钮');
   if (await page.getByRole('link', { name: '空间' }).count()) throw new Error('桌面阅读页仍显示应用壳');
-  await page.waitForFunction(() => { const bar = document.querySelector('[data-testid="desktop-reader-topbar"]'); return Boolean(bar) && getComputedStyle(bar).pointerEvents === 'none'; }, null, { timeout: 10_000 });
+  await page.waitForFunction(() => {
+    const bar = document.querySelector('[data-testid="desktop-reader-topbar"]');
+    return Boolean(bar) && getComputedStyle(bar).pointerEvents !== 'none' && Boolean(document.querySelector('[data-testid="desktop-reader-toc"]'));
+  }, null, { timeout: 10_000 });
+  await page.getByTestId('desktop-reader-notes').waitFor({ timeout: 10_000 });
 
   await contentFrame.evaluate(() => {
     document.dispatchEvent(new WheelEvent('wheel', { deltaY: 320, bubbles: true, cancelable: true }));
@@ -121,13 +125,11 @@ try {
   await page.getByText('桌面 EPUB 测试', { exact: true }).filter({ visible: true }).first().click();
   contentFrame = await waitForContent('第二章 再见');
   await page.getByText('50%', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 10_000 });
-  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: '退出阅读', exact: true }).click();
   await page.waitForURL('**/bookshelf', { timeout: 10_000 });
 
   await page.getByText('测试书', { exact: true }).filter({ visible: true }).first().click();
   await waitForContent('这是桌面端书架的测试内容。');
-  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: '退出阅读', exact: true }).click();
   await page.waitForURL('**/bookshelf', { timeout: 10_000 });
 
@@ -135,8 +137,6 @@ try {
   await waitForBodyText('1 / 2', 15_000);
   await page.keyboard.press('PageDown');
   await page.waitForFunction(() => document.body.innerText.includes('2/2 100%'), null, { timeout: 10_000 });
-  await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: '目录', exact: true }).click();
 
   const desktopToc = page.getByTestId('desktop-reader-toc');
   await desktopToc.getByText('Chapter One', { exact: true }).waitFor({ timeout: 10_000 });

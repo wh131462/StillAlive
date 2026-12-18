@@ -108,6 +108,7 @@ try {
   await page.getByRole('button', { name: '添加人物' }).click();
   await page.getByPlaceholder('名字').fill('桌面端测试人物');
   await page.getByRole('button', { name: '创建人物' }).click();
+  await page.getByRole('button', { name: '查看桌面端测试人物的人物详情' }).click();
   await page.waitForURL('**/person/*', { timeout: 10_000 });
   await page.getByRole('link', { name: '人物列表：桌面端测试人物' }).waitFor({ timeout: 10_000 });
   await page.getByRole('link', { name: '人物列表：桌面端测试人物' }).click({ button: 'right' });

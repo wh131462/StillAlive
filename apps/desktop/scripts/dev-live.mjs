@@ -4,10 +4,12 @@ import { createRequire } from 'node:module';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { copyWebPdfAssets } from '../../mobile/scripts/web-pdf-assets.mjs';
 
 const desktopRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const mobileRoot = path.resolve(desktopRoot, '..', 'mobile');
 const expoCli = path.join(mobileRoot, 'node_modules', 'expo', 'bin', 'cli');
+const devPublicFolder = path.join(mobileRoot, '.expo', 'desktop-web-public');
 const electronBinary = createRequire(import.meta.url)('electron');
 const isWindows = process.platform === 'win32';
 
@@ -231,6 +233,7 @@ async function main() {
 
   const port = await choosePort();
   devServerUrl = `http://localhost:${port}`;
+  copyWebPdfAssets(devPublicFolder);
   console.log(`[desktop:live] 启动 Expo Web dev server：${devServerUrl}`);
   const expoChild = spawn(
     process.execPath,
@@ -238,7 +241,12 @@ async function main() {
     {
       cwd: mobileRoot,
       stdio: 'inherit',
-      env: { ...process.env, STILL_ALIVE_DESKTOP_WEB: '1', BROWSER: 'none' }
+      env: {
+        ...process.env,
+        STILL_ALIVE_DESKTOP_WEB: '1',
+        BROWSER: 'none',
+        EXPO_PUBLIC_FOLDER: path.relative(mobileRoot, devPublicFolder)
+      }
     }
   );
   expoProcess = expoChild;
