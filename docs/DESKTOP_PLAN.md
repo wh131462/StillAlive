@@ -40,7 +40,7 @@
 | 进程通信 | preload `contextBridge` + typed IPC | 接口类型放在 `packages/types` |
 | 原生桥 | `napi-rs` 或等价原生绑定 | 只封装现有音乐解锁 crate |
 | 打包 | electron-builder | dmg/zip、NSIS、AppImage/deb |
-| 更新 | Android `latest.json` / 桌面 `latest-desktop.json` 独立清单 | 现有 ad-hoc 本地签名 DMG 直接打开下载链接；后续接入 Developer ID 签名后可接 electron-updater |
+| 更新 | Android `latest.json` / 桌面 `latest-desktop.json` 独立清单 | 应用内下载对应平台的 ad-hoc 本地签名安装包；后续接入 Developer ID 签名后可接 electron-updater |
 | 测试 | Vitest、Playwright Electron E2E、Cargo test、三端 CI smoke | 备份 fixture 互导作为跨端验收 |
 
 ## 4. 架构
@@ -113,7 +113,7 @@ packages/tokens/   共享设计 token
 | 书籍封面缩略图 | pdf.js 渲染 / 主进程生成 |
 | 系统字体 | 主进程枚举并暴露字体列表 |
 | 定位 | 系统定位能力；不可用时保留手动编辑入口 |
-| 自动更新 | 读取 GitHub Release `latest-desktop.json`，打开对应平台安装包下载 |
+| 自动更新 | 读取 GitHub Release `latest-desktop.json`，应用内下载对应平台安装包 |
 | 音乐容器解锁 | 复用 Rust crate（`napi-rs` 绑定） |
 | APK 安装、Play 内更新、Android 常驻通知、截屏保护 | 桌面不提供 |
 
@@ -163,7 +163,7 @@ packages/tokens/   共享设计 token
 - Android 更新清单为 `release/latest.json`（旧客户端仍读取 `releases/latest/download/latest.json`，这个文件名不能改）；桌面更新清单为 `release/latest-desktop.json`。两者各自包含版本号、releaseNotes 与下载地址，互不覆盖。
 - Android 版本使用 `apps/mobile/app.json` 的 `expo.version` / `expo.android.versionCode`；桌面版本使用 `apps/desktop/package.json`。`scripts/release.mjs` 会询问 `target: all | android | desktop`，只更新选中端的版本和清单。提交消息分别为 `feat: vX.Y.Z`（all）、`feat(android): vX.Y.Z`、`feat(desktop): vX.Y.Z`；为避免独立版本号撞 tag，tag 分别为 `vX.Y.Z`、`android-vX.Y.Z`、`desktop-vX.Y.Z`。`all` 要求两端版本一致。
 - `.github/workflows/release.yml` 的 `plan` job 解析 target 与 tag，只构建选中的平台；`workflow_dispatch` 可选择 `all` / `android` / `desktop`（也可填 version 做校验）。`publish` 仍会把两份清单都附到新 Release，保证两条 `releases/latest/download/latest*.json` 永远存在。桌面-only 发布时会从上一版 Release 复制 Android APK 到新 Release，以兼容仍用 `/releases/latest/download/still-alive-pro-v*.apk` 拼下载地址的旧 Android 客户端。
-- 新版 Android 更新检查优先使用清单中的绝对 `apkUrl`（`/releases/download/<tag>/...`），同时保留旧的 latest 下载候选。桌面端打包后启动约 2.5 秒静默请求 GitHub 的 `releases/latest/download/latest-desktop.json`（同时尝试 gh-proxy 镜像），比较 `versionName`；发现新版会弹出更新信息对话框，展示当前/最新版本、更新说明与当前平台安装包下载入口。应用菜单的「检查更新…」（macOS 在主应用菜单，其他平台在帮助菜单）与「关于」页提供手动检查入口。`STILL_ALIVE_DESKTOP_UPDATE_URL` 可覆盖为另一个桌面清单或包含 `latest-desktop.json` 的目录。
+- 新版 Android 更新检查优先使用清单中的绝对 `apkUrl`（`/releases/download/<tag>/...`），同时保留旧的 latest 下载候选。桌面端打包后启动约 2.5 秒静默请求 GitHub 的 `releases/latest/download/latest-desktop.json`（同时尝试 gh-proxy 镜像），比较 `versionName`；发现新版会弹出更新信息对话框，展示当前/最新版本与更新说明，点击「下载更新」后由主进程在应用内显示进度并下载当前平台安装包，完成后可打开安装包。应用菜单的「检查更新…」（macOS 在主应用菜单，其他平台在帮助菜单）与「关于」页提供手动检查入口。`STILL_ALIVE_DESKTOP_UPDATE_URL` 可覆盖为另一个桌面清单或包含 `latest-desktop.json` 的目录。
 - 当前 macOS DMG 使用 ad-hoc 本地签名、未公证；因此采用下载安装包后手动安装，不在应用内 Squirrel 更新。发布说明中写明首次打开可能被 Gatekeeper 拦截及处理方式。`scripts/release-notes.mjs` 会按 target 生成对应平台的下载表和安装说明。
 - 后续若启用 Developer ID 公证与 Windows Authenticode 签名，可再切回 electron-updater 的静默下载/安装流程。CI 代码质量门禁 `Desktop CI` 与发布工作流相互独立。
 
