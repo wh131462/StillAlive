@@ -17,6 +17,7 @@ import { MbtiPickerField } from '../people/mbti-picker';
 import type { DateParts } from '../people/date-time-picker';
 import { birthdayForCalendar, birthdayFromDateString, constellationForBirthday, zodiacForBirthday } from '../people/person-profile';
 import { createThemedStyles } from '../../shared/theme/app-theme';
+import { desktopFormStyle } from '../../shared/theme/desktop-layout';
 import { pickMediaFromCamera, pickMediaFromLibrary } from '../../infrastructure/platform/media-picker';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
 import { InitialAvatar } from '../../shared/components/initial-avatar';
@@ -125,8 +126,8 @@ export default function ProfileScreen() {
   };
 
   return <SafeAreaView style={styles.safeArea}><AppKeyboardAvoidingView style={styles.flex}>
-    <ToolPageHeader backDisabled={saving} onBack={() => router.back()} right={<ToolPageHeaderTextAction disabled={saving} label={saving ? '保存中' : '保存'} onPress={() => void save()} />} title="个人信息" />
-    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+    <ToolPageHeader backDisabled={saving} onBack={() => router.back()} right={<ToolPageHeaderTextAction disabled={saving} label={saving ? '保存中' : '保存'} onPress={() => void save()} />} title="个人资料" />
+    <ScrollView contentContainerStyle={[styles.content, isDesktopShell() && desktopFormStyle]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       <Pressable accessibilityHint="可以拍照或从照片中选择" accessibilityLabel={avatarUri ? '更换头像' : '添加头像'} accessibilityRole="button" onPress={() => setAvatarSourcePickerOpen(true)} style={({ pressed }) => [styles.avatarButton, pressed && styles.avatarPressed]}><View><InitialAvatar imageLabel="我的头像" label={(nickname || profileName).trim()} seed="self" size={100} style={styles.avatar} uri={avatarUri} /><View style={styles.cameraBadge}><SymbolView name={{ android: 'photo_camera', ios: 'camera.fill', web: 'photo_camera' }} size={15} tintColor={colors.onLife} type="hierarchical" /></View></View></Pressable>
 
       <Field label="姓名" maxLength={40} onChangeText={setProfileName} placeholder="你的姓名" value={profileName} />

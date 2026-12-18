@@ -180,7 +180,7 @@ export default function ProfileCollectionImportScreen() {
         {differences.length ? <Pressable accessibilityRole="button" disabled={busy || !selectedFields.length} onPress={() => void confirmImport()} style={[styles.primaryButton, (busy || !selectedFields.length) && styles.primaryButtonDisabled]}><Text style={styles.primaryButtonText}>{busy ? '正在保存…' : `保存选中的 ${selectedFields.length} 项`}</Text></Pressable> : null}
       </>}
     </ScrollView>
-    {Platform.OS === 'ios' && isNativeProfileCollectionCryptoAvailable ? null : <View pointerEvents="none" style={styles.cryptoWorker}><ProfileCollectionCrypto command={cryptoCommand} dom={{ style: styles.cryptoDom }} onResult={handleCryptoResult} /></View>}
+    {Platform.OS === 'ios' && isNativeProfileCollectionCryptoAvailable ? null : <View style={[styles.cryptoWorker, { pointerEvents: 'none' }]}><ProfileCollectionCrypto command={cryptoCommand} dom={{ style: styles.cryptoDom }} onResult={handleCryptoResult} /></View>}
   </SafeAreaView>;
 }
 

@@ -11,6 +11,7 @@ import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import ProfileCollectionCrypto from './profile-collection-crypto.dom';
 import type { ProfileCollectionCryptoCommand, ProfileCollectionCryptoResult } from './profile-collection-crypto.types';
 import { useAppState } from '../../application/state/app-state';
+import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
 import { encodeProfileCollectionInvitation, PROFILE_COLLECTION_INVITATION_DAYS, profileCollectionInvitationUrl } from './profile-collection';
 import type { ProfileCollectionInvitationV1, ProfileCollectionTagOption } from './profile-collection';
 import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
@@ -39,6 +40,7 @@ export default function ProfileCollectionInviteScreen() {
   const [createdInvite, setCreatedInvite] = useState<{ id: string; link: string; expiresAt: string } | null>(null);
   const [cryptoCommand, setCryptoCommand] = useState<ProfileCollectionCryptoCommand | null>(null);
   const activeCryptoIdRef = useRef<number | null>(null);
+  const desktop = isDesktopShell();
 
   useEffect(() => {
     if (!requestId) return;
@@ -57,15 +59,6 @@ export default function ProfileCollectionInviteScreen() {
     return () => { active = false; };
   }, [getProfileCollectionRequest, requestId]);
 
-  const shareInvite = useCallback(async (link: string) => {
-    try {
-      const result = await Share.share({ message: `我最近在「仍在」记录关于你的点滴，如果你愿意，很希望能邀请你一同参与。点击链接就能填写，完成后把回信链接分享给我就好。\n\n${link}`, url: link, title: '有些事，想听你自己说' });
-      if (result.action === Share.dismissedAction) feedback.notice('邀请已创建，可以稍后复制或再次分享');
-    } catch (cause: unknown) {
-      feedback.alert('分享失败，但邀请已创建', cause instanceof Error ? cause.message : '可以在下方复制链接后手动发送。');
-    }
-  }, []);
-
   const copyInvite = useCallback(async (link: string) => {
     try {
       await Clipboard.setStringAsync(link);
@@ -74,6 +67,19 @@ export default function ProfileCollectionInviteScreen() {
       feedback.alert('复制失败', cause instanceof Error ? cause.message : '请手动选择链接复制。');
     }
   }, []);
+
+  const shareInvite = useCallback(async (link: string) => {
+    if (isDesktopShell()) {
+      await copyInvite(link);
+      return;
+    }
+    try {
+      const result = await Share.share({ message: `我最近在「仍在」记录关于你的点滴，如果你愿意，很希望能邀请你一同参与。点击链接就能填写，完成后把回信链接分享给我就好。\n\n${link}`, url: link, title: '有些事，想听你自己说' });
+      if (result.action === Share.dismissedAction) feedback.notice('邀请已创建，可以稍后复制或再次分享');
+    } catch (cause: unknown) {
+      feedback.alert('分享失败，但邀请已创建', cause instanceof Error ? cause.message : '可以在下方复制链接后手动发送。');
+    }
+  }, [copyInvite]);
 
   const toggleField = (field: ProfileCollectionField) => setSelectedFields((current) => current.includes(field) ? current.filter((item) => item !== field) : [...current, field]);
 
@@ -150,11 +156,11 @@ export default function ProfileCollectionInviteScreen() {
         <View style={styles.successCard}>
           <Text style={styles.successEyebrow}>INVITATION READY</Text>
           <Text style={styles.successTitle}>邀请已经准备好</Text>
-          <Text style={styles.successText}>7 天内有效。关闭分享面板也没关系，链接会保留在这里。</Text>
+          <Text style={styles.successText}>{desktop ? '7 天内有效。链接已复制，可以直接发给对方。' : '7 天内有效。关闭分享面板也没关系，链接会保留在这里。'}</Text>
           <Text selectable style={styles.linkText}>{createdInvite.link}</Text>
           <Text style={styles.expiryText}>有效至 {formatExpiry(createdInvite.expiresAt)}</Text>
           <Pressable accessibilityRole="button" onPress={() => void copyInvite(createdInvite.link)} style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}><Text style={styles.primaryButtonText}>复制邀请链接</Text></Pressable>
-          <Pressable accessibilityRole="button" onPress={() => void shareInvite(createdInvite.link)} style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}><Text style={styles.secondaryButtonText}>再次分享</Text></Pressable>
+          {desktop ? null : <Pressable accessibilityRole="button" onPress={() => void shareInvite(createdInvite.link)} style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}><Text style={styles.secondaryButtonText}>再次分享</Text></Pressable>}
           <Pressable accessibilityRole="button" onPress={() => router.back()} style={({ pressed }) => [styles.doneButton, pressed && styles.pressed]}><Text style={styles.doneButtonText}>完成</Text></Pressable>
         </View>
       ) : <>
@@ -167,10 +173,10 @@ export default function ProfileCollectionInviteScreen() {
           </Pressable>;
         })}
       </View>
-      <Pressable accessibilityRole="button" disabled={busy || !selectedFields.length} onPress={createInvitation} style={[styles.primaryButton, (busy || !selectedFields.length) && styles.primaryButtonDisabled]}><Text style={styles.primaryButtonText}>{busy ? '正在生成安全邀请…' : '生成邀请并分享'}</Text></Pressable>
+      <Pressable accessibilityRole="button" disabled={busy || !selectedFields.length} onPress={createInvitation} style={[styles.primaryButton, (busy || !selectedFields.length) && styles.primaryButtonDisabled]}><Text style={styles.primaryButtonText}>{busy ? '正在生成安全邀请…' : desktop ? '生成邀请并复制链接' : '生成邀请并分享'}</Text></Pressable>
       </>}
     </ScrollView>
-    {Platform.OS === 'ios' && isNativeProfileCollectionCryptoAvailable ? null : <View pointerEvents="none" style={styles.cryptoWorker}><ProfileCollectionCrypto command={cryptoCommand} dom={{ style: styles.cryptoDom }} onResult={handleCryptoResult} /></View>}
+    {Platform.OS === 'ios' && isNativeProfileCollectionCryptoAvailable ? null : <View style={[styles.cryptoWorker, { pointerEvents: 'none' }]}><ProfileCollectionCrypto command={cryptoCommand} dom={{ style: styles.cryptoDom }} onResult={handleCryptoResult} /></View>}
   </SafeAreaView>;
 }
 
