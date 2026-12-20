@@ -147,16 +147,12 @@ const DESKTOP_INTERACTION_CSS = `
 }
 [data-testid="desktop-sidebar"] [role="button"]:focus-visible,
 [data-testid="desktop-sidebar"] [role="link"]:focus-visible { outline-color: var(--still-gold, #D4A84F); }
+input:focus,
 input:focus-visible,
+textarea:focus,
 textarea:focus-visible {
-  outline: 2px solid var(--still-focus, #1E5C45);
-  outline-offset: 1px;
+  outline: none;
 }
-[data-testid="ai-chat-composer-input"]:focus-visible { outline: none; }
-[role="search"]:focus-within { border-color: var(--still-focus, #1E5C45); }
-[role="search"] input:focus-visible { outline: none; }
-[data-testid="desktop-command-input"]:focus-visible { outline: none; }
-[data-testid="desktop-command-input-row"]:focus-within { border-bottom-color: var(--still-focus, #1E5C45); }
 [data-testid="desktop-topbar"], [data-testid="desktop-sidebar-brand"] {
   -webkit-app-region: drag;
   -webkit-user-select: none;
