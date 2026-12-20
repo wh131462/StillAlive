@@ -58,7 +58,7 @@ pnpm desktop:start  # 启动桌面端
 ```bash
 pnpm desktop:test:e2e          # 侧栏、菜单新建/搜索、人物并排列表、关系树缩放
 pnpm desktop:test:e2e:backup   # 导出备份、校验 manifest/data、导入并恢复
-pnpm desktop:test:e2e:media    # 本地图片选择、媒体协议加载、保存到记录
+pnpm desktop:test:e2e:media    # 本地图片选择、拖放、剪贴板图片/文件粘贴、媒体协议加载、保存到记录
 pnpm desktop:test:e2e:routes   # 25 个桌面路由、安全存储、密码本创建/锁定/解锁
 pnpm desktop:test:e2e:vault-backup  # 含 vault.enc 的备份导出与恢复
 pnpm desktop:test:e2e:reader   # EPUB/TXT 导入、epub.js 阅读、翻页进度、选区摘抄
