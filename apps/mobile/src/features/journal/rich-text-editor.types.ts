@@ -52,6 +52,21 @@ export interface EditorAudio {
   uri: string;
 }
 
+export interface EditorPastePayload {
+  files: File[];
+  html: string;
+  markdown: string;
+  text: string;
+  uriList: string;
+}
+
+export type EditorPasteOperation =
+  | { type: 'images'; images: EditorImage[] }
+  | { type: 'audio'; audio: EditorAudio }
+  | { type: 'markdown'; markdown: string }
+  | { type: 'text'; text: string }
+  | { type: 'html'; html: string; images?: EditorImage[] };
+
 export interface EditorDateCardUpdate { from: string; to: string; kind: 'date' | 'datetime'; index: number; }
 
 export interface EditorImageReplacement extends EditorImage {

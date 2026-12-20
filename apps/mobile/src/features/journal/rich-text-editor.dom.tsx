@@ -1,14 +1,14 @@
 'use dom';
 
 import { useEffect, useMemo, useRef } from 'react';
-import DOMPurify from 'dompurify';
 import TurndownService from 'turndown';
 import { gfm } from 'turndown-plugin-gfm';
 import type { DOMProps } from 'expo/dom';
-import type { EditorAudio, EditorCommand, EditorDateCardUpdate, EditorImage, EditorImageReplacement, EditorMediaSource, EditorTheme } from './rich-text-editor.types';
+import type { EditorAudio, EditorCommand, EditorDateCardUpdate, EditorImage, EditorImageReplacement, EditorMediaSource, EditorPasteOperation, EditorPastePayload, EditorTheme } from './rich-text-editor.types';
 import { richTextSurfaceCss } from './rich-text-content-css';
-import { decorateRichTextContent, renderRichTextMarkdown, RICH_TEXT_AUDIO_ORIGIN, RICH_TEXT_MEDIA_ORIGIN } from './rich-text-markdown';
+import { decodeRichTextUriPart, decorateRichTextContent, renderRichTextMarkdown, RICH_TEXT_AUDIO_ORIGIN, RICH_TEXT_MEDIA_ORIGIN, sanitizeRichTextHtml } from './rich-text-markdown';
 import { createAudioEmbed, formatAudioDuration } from './embedded-media';
+import { clipboardFiles } from './editor-clipboard';
 
 const VIDEO_CONTROLS_HIDE_DELAY_MS = 2200;
 const videoControlsHideTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
@@ -28,6 +28,8 @@ interface RichTextEditorProps {
   onReplaceImage(mediaId: string): void;
   onStopRecording(): void;
   onDateCardPress(value: string, kind: 'date' | 'datetime', index: number): void;
+  onPasteContent?(payload: EditorPastePayload): Promise<EditorPasteOperation[] | null> | EditorPasteOperation[] | null;
+  onPasteDiscard?(operations: EditorPasteOperation[]): void | Promise<void>;
   desktop?: boolean;
   dom?: DOMProps;
 }
@@ -47,12 +49,15 @@ export default function RichTextEditor({
   onReplaceImage,
   onStopRecording,
   onDateCardPress,
+  onPasteContent,
+  onPasteDiscard,
   desktop = false,
 }: RichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
   const savedRangeRef = useRef<Range | null>(null);
   const pendingEmptyBlockRef = useRef<HTMLElement | null>(null);
   const lastCommandRef = useRef(0);
+  const pasteProcessingRef = useRef(false);
   const mediaRef = useRef<EditorMediaSource[]>([]);
   const historyRef = useRef({ current: initialMarkdown, redo: [] as string[], undo: [] as string[] });
 
@@ -236,13 +241,57 @@ export default function RichTextEditor({
   };
 
   const handlePaste = (event: React.ClipboardEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    const html = event.clipboardData.getData('text/html');
-    const text = event.clipboardData.getData('text/plain');
-    if (html) document.execCommand('insertHTML', false, DOMPurify.sanitize(html, { USE_PROFILES: { html: true } }));
-    else document.execCommand('insertText', false, text);
     const editor = editorRef.current;
     if (!editor) return;
+    const clipboard = event.clipboardData;
+    if (desktop && clipboard && onPasteContent) {
+      event.preventDefault();
+      if (pasteProcessingRef.current) return;
+      saveSelection(editor, savedRangeRef);
+      const savedRange = savedRangeRef.current?.cloneRange() ?? null;
+      const payload: EditorPastePayload = {
+        files: clipboardFiles(clipboard),
+        html: clipboard.getData('text/html'),
+        markdown: clipboard.getData('text/markdown'),
+        text: clipboard.getData('text/plain'),
+        uriList: clipboard.getData('text/uri-list'),
+      };
+      if (!payload.files.length && !payload.html && !payload.markdown && !payload.text && !payload.uriList) return;
+      pasteProcessingRef.current = true;
+      void (async () => {
+        try {
+          const operations = await onPasteContent(payload);
+          if (!operations?.length) return;
+          if (!editor.isConnected) {
+            await onPasteDiscard?.(operations);
+            return;
+          }
+          if (!await waitForEditable(editor) || !editor.isConnected) {
+            await onPasteDiscard?.(operations);
+            return;
+          }
+          editor.focus({ preventScroll: true });
+          restoreSelection(editor, savedRange ?? savedRangeRef.current);
+          applyPasteOperations(editor, operations);
+          pendingEmptyBlockRef.current = null;
+          decorateEditor(editor, mediaRef.current);
+          saveSelection(editor, savedRangeRef);
+          commitEditorChange(editor);
+          emitFormats(editor, onFormatsChange);
+          requestAnimationFrame(scrollSelectionIntoView);
+        } catch (cause) {
+          console.error('桌面端粘贴处理失败', cause);
+        } finally {
+          pasteProcessingRef.current = false;
+        }
+      })();
+      return;
+    }
+    event.preventDefault();
+    const html = clipboard.getData('text/html');
+    const text = clipboard.getData('text/plain');
+    if (html) insertHtml(sanitizeRichTextHtml(html));
+    else document.execCommand('insertText', false, text);
     pendingEmptyBlockRef.current = null;
     decorateEditor(editor, mediaRef.current);
     saveSelection(editor, savedRangeRef);
@@ -487,7 +536,8 @@ function decorateEditor(editor: HTMLDivElement, media: EditorMediaSource[]) {
   editor.querySelectorAll<HTMLImageElement>('img').forEach((image) => {
     if (image.src.startsWith(RICH_TEXT_AUDIO_ORIGIN)) {
       const url = new URL(image.src);
-      const id = decodeURIComponent(url.pathname.slice(url.pathname.lastIndexOf('/') + 1));
+      const id = decodeRichTextUriPart(url.pathname.slice(url.pathname.lastIndexOf('/') + 1));
+      if (!id) return;
       const frame = createAudioFrame({ durationMs: Number(url.searchParams.get('duration') ?? 0), id, uri: mediaUris.get(id) ?? '' });
       const paragraph = image.parentElement?.tagName === 'P' && image.parentElement.childNodes.length === 1 ? image.parentElement : null;
       if (paragraph) paragraph.replaceWith(frame);
@@ -495,7 +545,7 @@ function decorateEditor(editor: HTMLDivElement, media: EditorMediaSource[]) {
       return;
     }
     const encodedId = image.src.startsWith(RICH_TEXT_MEDIA_ORIGIN) ? image.src.slice(RICH_TEXT_MEDIA_ORIGIN.length) : null;
-    const id = image.dataset.mediaId ?? (encodedId ? decodeURIComponent(encodedId) : null);
+    const id = image.dataset.mediaId ?? (encodedId ? decodeRichTextUriPart(encodedId) : null);
     if (!id) return;
     const mediaItem = mediaById.get(id);
     if (mediaItem?.mimeType?.startsWith('video/')) {
@@ -963,6 +1013,87 @@ function normalizeListBlocks(items: HTMLLIElement[]) {
 
 function insertHtml(html: string) {
   document.execCommand('insertHTML', false, html);
+}
+
+function waitForEditable(editor: HTMLDivElement): Promise<boolean> {
+  if (editor.isContentEditable) return Promise.resolve(editor.isConnected);
+  return new Promise((resolve) => {
+    const startedAt = Date.now();
+    const check = () => {
+      if (editor.isContentEditable) {
+        resolve(editor.isConnected);
+        return;
+      }
+      if (!editor.isConnected || Date.now() - startedAt > 1500) {
+        resolve(false);
+        return;
+      }
+      setTimeout(check, 16);
+    };
+    setTimeout(check, 0);
+  });
+}
+
+function applyPasteOperations(editor: HTMLDivElement, operations: EditorPasteOperation[]) {
+  for (const [index, operation] of operations.entries()) {
+    const nextType = operations[index + 1]?.type;
+    switch (operation.type) {
+      case 'images':
+        insertImages(operation.images);
+        break;
+      case 'audio':
+        insertAudio(editor, operation.audio);
+        break;
+      case 'markdown':
+        insertHtml(sanitizeRichTextHtml(renderRichTextMarkdown(operation.markdown)));
+        break;
+      case 'text':
+        document.execCommand('insertText', false, operation.text);
+        break;
+      case 'html':
+        insertHtml(sanitizeRichTextHtml(operation.html));
+        if (operation.images?.length) applyPastedHtmlImages(editor, operation.images);
+        break;
+    }
+    if (nextType && (operation.type === 'markdown' || operation.type === 'html')) {
+      leaveInlineFormatting(editor);
+    }
+  }
+}
+
+function leaveInlineFormatting(editor: HTMLDivElement) {
+  const selection = window.getSelection();
+  if (!selection?.rangeCount) return;
+  const range = selection.getRangeAt(0);
+  const element = range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement;
+  if (!element || !editor.contains(element)) return;
+  const inlineSelector = 'strong, b, em, i, del, s, code, a, mark, sub, sup, span';
+  let inline = element.closest<HTMLElement>(inlineSelector);
+  if (!inline || !editor.contains(inline)) return;
+  while (inline.parentElement && inline.parentElement !== editor && inline.parentElement.matches(inlineSelector)) inline = inline.parentElement;
+  let topLevel: Node = inline;
+  while (topLevel.parentElement && topLevel.parentElement !== editor) topLevel = topLevel.parentElement;
+  const trailing = document.createRange();
+  trailing.setStartAfter(inline);
+  trailing.setEnd(topLevel, topLevel.childNodes.length);
+  const trailingFragment = trailing.cloneContents();
+  const hasTrailingContent = trailing.toString().trim().length > 0
+    || Boolean(trailingFragment.querySelector('img, video, audio, figure, table, ul, ol, pre, blockquote'));
+  const after = document.createRange();
+  after.setStartAfter(hasTrailingContent ? inline : topLevel);
+  after.collapse(true);
+  selection.removeAllRanges();
+  selection.addRange(after);
+}
+
+function applyPastedHtmlImages(editor: HTMLDivElement, images: EditorImage[]) {
+  const imagesById = new Map(images.map((image) => [image.id, image]));
+  editor.querySelectorAll<HTMLImageElement>('img[data-media-id]').forEach((image) => {
+    const item = imagesById.get(image.dataset.mediaId ?? '');
+    if (!item) return;
+    image.setAttribute('src', item.uri);
+    image.setAttribute('alt', image.getAttribute('alt') || item.alt || '照片');
+  });
 }
 
 function insertMarkdownContent(markdown: string) {

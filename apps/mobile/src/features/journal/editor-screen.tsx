@@ -27,7 +27,7 @@ import { toDayKey } from '../../shared/core/day-key';
 import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import { AppKeyboardAvoidingView } from '../../shared/components/app-keyboard-avoiding-view';
 import RichTextEditor from './rich-text-editor.dom';
-import type { EditorCommand, EditorCommandType, EditorMediaSource } from './rich-text-editor.types';
+import type { EditorAudio, EditorCommand, EditorCommandType, EditorImage, EditorMediaSource, EditorPasteOperation, EditorPastePayload } from './rich-text-editor.types';
 import { useAppState } from '../../application/state/app-state';
 import { useAi } from '../../application/ai/ai-provider';
 import { buildEditorMessages } from '../../application/ai/ai-tasks';
@@ -54,6 +54,8 @@ import { DatePickerField, TimePickerField } from '../people/date-time-picker';
 import type { DateParts } from '../people/date-time-picker';
 import { isDesktopShell, requireDesktopBridge } from '../../infrastructure/platform/desktop/desktop-bridge';
 import { DesktopEditorSidebar } from './desktop-editor-sidebar';
+import { classifyEditorClipboardFile, fileFromEmbeddedImage } from './editor-clipboard';
+import type { EditorClipboardFileInfo } from './editor-clipboard';
 
 export default function EditorScreen() {
   const router = useRouter();
@@ -81,6 +83,7 @@ export default function EditorScreen() {
   const draftQueueRef = useRef(Promise.resolve());
   const pendingDraftSaveRef = useRef<Promise<void> | null>(null);
   const commandIdRef = useRef(0);
+  const pasteInFlightRef = useRef(false);
   const [body, setBody] = useState('');
   const [musicShare, setMusicShare] = useState<MusicShare | null>(null);
   const [readingSourceRemoved, setReadingSourceRemoved] = useState(false);
@@ -542,9 +545,10 @@ export default function EditorScreen() {
     }
   };
 
+  const availableMediaSlots = () => Math.max(0, 9 - [...body.matchAll(/!\[[^\]]*\]\(media:\/\/([^)]+)\)/g)].length);
+
   const remainingMediaSlots = () => {
-    const currentCount = [...body.matchAll(/!\[[^\]]*\]\(media:\/\/([^)]+)\)/g)].length;
-    const remaining = 9 - currentCount;
+    const remaining = availableMediaSlots();
     if (remaining <= 0) {
       feedback.alert('最多添加 9 个媒体', '可以先删除一张图片或一个视频，再添加新的媒体。');
       return 0;
@@ -552,29 +556,281 @@ export default function EditorScreen() {
     return remaining;
   };
 
-  const importPickedMedia = async (assets: ImagePickerAsset[], limit: number) => {
+  const discardCreatedMedia = async (items: Media[]) => {
+    if (!items.length) return;
+    const ids = new Set(items.map((item) => item.id));
+    createdMediaRef.current = createdMediaRef.current.filter((item) => !ids.has(item.id));
+    await Promise.all(items.map(discardMedia)).catch(() => undefined);
+  };
+
+  const persistMediaAssets = async (assets: ImagePickerAsset[]): Promise<Media[]> => {
     const importedItems: Media[] = [];
     try {
-      setMediaSaving(true);
-      setDraftStatus('正在保存媒体…');
-      for (const asset of assets.slice(0, limit)) {
+      for (const asset of assets) {
         const item = await persistPickedMedia(asset);
         importedItems.push(item);
         await saveMedia(item);
         createdMediaRef.current = [...createdMediaRef.current, item];
       }
-      const editorMediaItems = importedItems.map((item) => ({ id: item.id, mimeType: item.mimeType, uri: editorMediaUri(item), alt: item.mimeType.startsWith('video/') ? '视频' : '照片' }));
-      sendCommand('images', editorMediaItems);
+      return importedItems;
+    } catch (cause) {
+      await discardCreatedMedia(importedItems);
+      throw cause;
+    }
+  };
+
+  const importPickedMedia = async (assets: ImagePickerAsset[], limit: number) => {
+    if (!assets.length || limit <= 0) return;
+    try {
+      setMediaSaving(true);
+      setDraftStatus('正在保存媒体…');
+      const importedItems = await persistMediaAssets(assets.slice(0, limit));
+      if (!importedItems.length) return;
+      sendCommand('images', editorImageItems(importedItems));
       setDraftStatus('媒体已保存到本机');
     } catch (cause: unknown) {
-      await Promise.all(importedItems.map(discardMedia)).catch(() => undefined);
-      const failedIds = new Set(importedItems.map((item) => item.id));
-      createdMediaRef.current = createdMediaRef.current.filter((item) => !failedIds.has(item.id));
       feedback.alert('媒体保存失败', cause instanceof Error ? cause.message : '请稍后重试。');
       setDraftStatus('本地草稿');
     } finally {
       setMediaSaving(false);
     }
+  };
+
+  const writePastedFileToCache = async (file: File, extension: string, prefix: string, index: number): Promise<string> => {
+    const bridge = requireDesktopBridge();
+    const uri = `${bridge.paths.cache}${prefix}-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 8)}${extension}`;
+    await bridge.fs.write(uri, new Uint8Array(await file.arrayBuffer()));
+    return uri;
+  };
+
+  const removeCacheUris = async (uris: string[]) => {
+    if (!uris.length) return;
+    const bridge = requireDesktopBridge();
+    for (const uri of uris) {
+      try {
+        bridge.fs.remove(uri, { recursive: false, idempotent: true });
+      } catch {
+        // 临时缓存清理失败不应影响已经保存到本机的媒体。
+      }
+    }
+  };
+
+  const importPastedVisuals = async (entries: PastedFileEntry[]): Promise<{ images: EditorImage[]; error?: unknown }> => {
+    if (!entries.length) return { images: [] };
+    const tempUris: string[] = [];
+    try {
+      setMediaSaving(true);
+      setDraftStatus('正在保存媒体…');
+      const assets: ImagePickerAsset[] = [];
+      for (const [index, entry] of entries.entries()) {
+        const uri = await writePastedFileToCache(entry.file, entry.info.extension, 'pasted-media', index);
+        tempUris.push(uri);
+        assets.push({
+          uri,
+          width: 0,
+          height: 0,
+          type: entry.info.kind === 'video' ? 'video' : 'image',
+          fileName: pastedFileName(entry.file.name, entry.info.extension),
+          fileSize: entry.file.size,
+          mimeType: entry.info.mimeType,
+        });
+      }
+      const imported = await persistMediaAssets(assets);
+      setDraftStatus('媒体已保存到本机');
+      return { images: editorImageItems(imported) };
+    } catch (cause) {
+      setDraftStatus('本地草稿');
+      return { images: [], error: cause };
+    } finally {
+      await removeCacheUris(tempUris);
+      setMediaSaving(false);
+    }
+  };
+
+  const importPastedAudio = async (entry: PastedFileEntry): Promise<{ audio?: EditorAudio; error?: unknown }> => {
+    const tempUris: string[] = [];
+    let item: Media | null = null;
+    const durationPromise = readAudioDuration(entry.file);
+    try {
+      setMediaSaving(true);
+      setDraftStatus('正在保存音频…');
+      const uri = await writePastedFileToCache(entry.file, entry.info.extension, 'pasted-audio', 0);
+      tempUris.push(uri);
+      item = await persistVoiceRecording(uri, entry.file.name || null);
+      await saveMedia(item);
+      createdMediaRef.current = [...createdMediaRef.current, item];
+      setDraftStatus('音频已保存到本机');
+      return { audio: { id: item.id, durationMs: await durationPromise, uri: editorMediaUri(item) } };
+    } catch (cause) {
+      if (item) await discardCreatedMedia([item]);
+      setDraftStatus('本地草稿');
+      return { error: cause };
+    } finally {
+      await removeCacheUris(tempUris);
+      setMediaSaving(false);
+    }
+  };
+
+  const importHtmlDataImages = async (html: string, remainingSlots: number) => {
+    if (!html.toLowerCase().includes('data:image/')) {
+      return { html, images: [] as EditorImage[], remainingSlots, skippedImages: 0, error: undefined as unknown };
+    }
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    const dataImages = Array.from(template.content.querySelectorAll<HTMLImageElement>('img[src]')).filter((image) => {
+      const src = image.getAttribute('src') ?? '';
+      return src.trim().toLowerCase().startsWith('data:image/');
+    });
+    if (!dataImages.length) return { html, images: [] as EditorImage[], remainingSlots, skippedImages: 0, error: undefined as unknown };
+
+    const removeDataImage = (element: HTMLImageElement) => {
+      const parent = element.parentElement;
+      element.remove();
+      if (parent && !parent.textContent?.trim() && parent.childElementCount === 0 && ['P', 'DIV', 'SPAN'].includes(parent.tagName)) parent.remove();
+    };
+
+    const candidates: Array<{ element: HTMLImageElement; file: File; info: EditorClipboardFileInfo }> = [];
+    for (const image of dataImages) {
+      const src = image.getAttribute('src') ?? '';
+      const file = fileFromEmbeddedImage(src, candidates.length);
+      if (!file) continue;
+      const info = classifyEditorClipboardFile(file);
+      if (info.kind !== 'image') continue;
+      candidates.push({ element: image, file, info });
+    }
+    const accepted = candidates.slice(0, Math.max(0, remainingSlots));
+    const acceptedElements = new Set(accepted.map((entry) => entry.element));
+    const skippedElements = dataImages.filter((image) => !acceptedElements.has(image));
+    for (const image of skippedElements) removeDataImage(image);
+    const skippedImages = skippedElements.length;
+    if (!accepted.length) return { html: template.innerHTML, images: [] as EditorImage[], remainingSlots, skippedImages, error: undefined as unknown };
+
+    const result = await importPastedVisuals(accepted.map(({ file, info }) => ({ file, info })));
+    if (result.error || result.images.length !== accepted.length) {
+      for (const entry of accepted) removeDataImage(entry.element);
+      return { html: template.innerHTML, images: [] as EditorImage[], remainingSlots, skippedImages, error: result.error ?? new Error('内嵌图片保存失败') };
+    }
+    accepted.forEach((entry, index) => {
+      const image = result.images[index];
+      entry.element.removeAttribute('src');
+      entry.element.removeAttribute('srcset');
+      entry.element.setAttribute('data-media-id', image.id);
+      if (!entry.element.getAttribute('alt')) entry.element.setAttribute('alt', '照片');
+    });
+    return { html: template.innerHTML, images: result.images, remainingSlots: remainingSlots - result.images.length, skippedImages, error: undefined as unknown };
+  };
+
+  const importPastedFiles = async (files: File[]): Promise<EditorPasteOperation[]> => {
+    const entries: PastedFileEntry[] = files.map((file) => ({ file, info: classifyEditorClipboardFile(file) }));
+    const operations: EditorPasteOperation[] = [];
+    const problems: string[] = [];
+    const notices: string[] = [];
+    let remaining = availableMediaSlots();
+    let skippedVisuals = 0;
+    let pendingVisuals: PastedFileEntry[] = [];
+
+    const flushVisuals = async () => {
+      if (!pendingVisuals.length) return;
+      const batch = pendingVisuals;
+      pendingVisuals = [];
+      const accepted = batch.slice(0, remaining);
+      skippedVisuals += batch.length - accepted.length;
+      if (!accepted.length) return;
+      const result = await importPastedVisuals(accepted);
+      if (result.error || result.images.length !== accepted.length) {
+        problems.push(`图片或视频保存失败：${errorDetail(result.error ?? new Error('媒体保存失败'))}`);
+        return;
+      }
+      operations.push({ type: 'images', images: result.images });
+      remaining -= result.images.length;
+    };
+
+    for (const entry of entries) {
+      if (entry.info.kind === 'image' || entry.info.kind === 'video') {
+        pendingVisuals.push(entry);
+        continue;
+      }
+      await flushVisuals();
+      if (entry.info.kind === 'audio') {
+        const result = await importPastedAudio(entry);
+        if (result.audio) operations.push({ type: 'audio', audio: result.audio });
+        else if (result.error) problems.push(`${fileLabel(entry.file)}：${errorDetail(result.error)}`);
+        continue;
+      }
+      if (entry.info.kind !== 'markdown' && entry.info.kind !== 'html' && entry.info.kind !== 'text') continue;
+      try {
+        const raw = await entry.file.text();
+        const content = raw.charCodeAt(0) === 0xFEFF ? raw.slice(1) : raw;
+        if (!content) continue;
+        if (entry.info.kind === 'markdown') {
+          operations.push({ type: 'markdown', markdown: content });
+        } else if (entry.info.kind === 'text') {
+          operations.push({ type: 'text', text: content });
+        } else {
+          const prepared = await importHtmlDataImages(content, remaining);
+          remaining = prepared.remainingSlots;
+          if (prepared.error) problems.push(`HTML 内嵌图片保存失败：${errorDetail(prepared.error)}`);
+          if (prepared.skippedImages) notices.push(`有 ${prepared.skippedImages} 张内嵌图片未导入（格式不支持或超出单条记录上限）`);
+          operations.push({ type: 'html', html: prepared.html, images: prepared.images });
+        }
+      } catch (cause) {
+        problems.push(`${fileLabel(entry.file)}：${errorDetail(cause)}`);
+      }
+    }
+    await flushVisuals();
+    if (skippedVisuals) {
+      const message = `单条记录最多 9 个媒体，已跳过 ${skippedVisuals} 个`;
+      if (operations.some((operation) => operation.type === 'images')) notices.push(message);
+      else problems.push(message);
+    }
+
+    const unsupported = entries.filter((entry) => entry.info.kind === 'unsupported');
+    if (unsupported.length) {
+      const names = unsupported.map((entry) => fileLabel(entry.file));
+      problems.push(`不支持 ${names.slice(0, 3).join('、')}${names.length > 3 ? ` 等 ${names.length} 个文件` : ''}。可粘贴图片、视频、音频、Markdown、TXT 或 HTML 文件；书籍与音乐请从对应页面导入。`);
+    }
+
+    if (problems.length) {
+      const title = operations.length ? '部分内容未粘贴' : '无法粘贴这些文件';
+      setTimeout(() => feedback.alert(title, problems.join('\n')), 0);
+    }
+    for (const message of notices) setTimeout(() => feedback.notice(message), 0);
+    return operations;
+  };
+
+  const importPastedHtml = async (html: string): Promise<EditorPasteOperation[]> => {
+    const prepared = await importHtmlDataImages(html, availableMediaSlots());
+    if (prepared.error) setTimeout(() => feedback.alert('内嵌图片保存失败', errorDetail(prepared.error)), 0);
+    if (prepared.skippedImages) setTimeout(() => feedback.notice(`有 ${prepared.skippedImages} 张内嵌图片未导入（格式不支持或超出单条记录上限）`), 0);
+    return [{ type: 'html', html: prepared.html, images: prepared.images }];
+  };
+
+  const handlePasteContent = async (payload: EditorPastePayload): Promise<EditorPasteOperation[] | null> => {
+    if (pasteInFlightRef.current || editorBusy) return null;
+    pasteInFlightRef.current = true;
+    try {
+      if (payload.files.length) return await importPastedFiles(payload.files);
+      if (payload.html) return await importPastedHtml(payload.html);
+      if (payload.markdown) return [{ type: 'markdown', markdown: payload.markdown }];
+      const text = payload.text || textFromUriList(payload.uriList);
+      return text ? [{ type: 'text', text }] : null;
+    } catch (cause) {
+      setTimeout(() => feedback.alert('粘贴失败', errorDetail(cause)), 0);
+      return null;
+    } finally {
+      pasteInFlightRef.current = false;
+    }
+  };
+
+  const discardPastedOperations = async (operations: EditorPasteOperation[]) => {
+    const ids = new Set<string>();
+    for (const operation of operations) {
+      if (operation.type === 'images') operation.images.forEach((image) => ids.add(image.id));
+      else if (operation.type === 'audio') ids.add(operation.audio.id);
+      else if (operation.type === 'html') operation.images?.forEach((image) => ids.add(image.id));
+    }
+    if (!ids.size) return;
+    await discardCreatedMedia(createdMediaRef.current.filter((item) => ids.has(item.id)));
   };
 
   const openImageSourcePicker = () => {
@@ -849,6 +1105,8 @@ export default function EditorScreen() {
             onDateCardPress={openDateCardPicker}
             onFormatsChange={setActiveFormats}
             onMention={openPersonPicker}
+            onPasteContent={desktop ? handlePasteContent : undefined}
+            onPasteDiscard={desktop ? discardPastedOperations : undefined}
             onReplaceImage={(mediaId) => void handleReplaceImage(mediaId)}
             onStopRecording={() => void stopRecording()}
             placeholder={readingSource ? '这段阅读让你想到了什么？\n从这里写下感受…' : musicShare ? '这首歌让你想起了什么？\n从这里写下感受…' : `${isPastEntry ? '那天' : '今天'}有什么，想让以后的自己记得？\n从这里开始写…`}
@@ -1144,6 +1402,60 @@ function ImageSourceOption({ label, onPress }: { label: string; onPress(): void 
       <Text style={styles.imageSourceOptionText}>{label}</Text>
     </Pressable>
   );
+}
+
+interface PastedFileEntry {
+  file: File;
+  info: EditorClipboardFileInfo;
+}
+
+function errorDetail(cause: unknown): string {
+  return cause instanceof Error && cause.message ? cause.message : '请稍后重试。';
+}
+
+function fileLabel(file: File): string {
+  return file.name.trim() || '未命名文件';
+}
+
+function pastedFileName(originalName: string, extension: string): string {
+  const name = originalName.trim();
+  const canonicalExtension = extension.startsWith('.') ? extension : `.${extension}`;
+  if (/\.[a-zA-Z0-9]{1,12}$/.test(name)) return name.replace(/\.[a-zA-Z0-9]{1,12}$/, canonicalExtension);
+  return `${name || 'pasted'}${canonicalExtension}`;
+}
+
+function textFromUriList(uriList: string): string {
+  return uriList.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith('#')).join('\n');
+}
+
+function editorImageItems(items: Media[]): EditorImage[] {
+  return items.map((item) => ({
+    id: item.id,
+    mimeType: item.mimeType,
+    uri: editorMediaUri(item),
+    alt: item.mimeType.startsWith('video/') ? '视频' : '照片',
+  }));
+}
+
+function readAudioDuration(file: File): Promise<number> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const audio = new Audio();
+    let settled = false;
+    const finish = (durationMs: number) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      audio.removeAttribute('src');
+      URL.revokeObjectURL(url);
+      resolve(durationMs);
+    };
+    const timer = setTimeout(() => finish(0), 2500);
+    audio.preload = 'metadata';
+    audio.addEventListener('loadedmetadata', () => finish(Number.isFinite(audio.duration) ? Math.round(audio.duration * 1000) : 0));
+    audio.addEventListener('error', () => finish(0));
+    audio.src = url;
+  });
 }
 
 function LocationOption({ androidIcon, disabled = false, icon, label, onPress }: { androidIcon: AndroidSymbol; disabled?: boolean; icon: SFSymbol; label: string; onPress(): void }) {

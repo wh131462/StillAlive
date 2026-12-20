@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import type { DOMProps } from 'expo/dom';
 import type { EditorMediaSource, EditorTheme } from './rich-text-editor.types';
 import { richTextSurfaceCss } from './rich-text-content-css';
-import { decorateRichTextContent, renderRichTextMarkdown, RICH_TEXT_MEDIA_ORIGIN } from './rich-text-markdown';
+import { decodeRichTextUriPart, decorateRichTextContent, renderRichTextMarkdown, RICH_TEXT_MEDIA_ORIGIN } from './rich-text-markdown';
 
 interface MarkdownViewProps {
   markdown: string;
@@ -64,7 +64,8 @@ export default function MarkdownView({ citations, markdown, maxHeight, media, on
           const mediaById = new Map(media.map((item) => [item.id, item.uri]));
           element.querySelectorAll<HTMLImageElement>('img').forEach((image) => {
             if (!image.src.startsWith(RICH_TEXT_MEDIA_ORIGIN)) return;
-            const uri = mediaById.get(decodeURIComponent(image.src.slice(RICH_TEXT_MEDIA_ORIGIN.length)));
+            const id = decodeRichTextUriPart(image.src.slice(RICH_TEXT_MEDIA_ORIGIN.length));
+            const uri = id ? mediaById.get(id) : undefined;
             if (uri) image.setAttribute('src', uri);
           });
         }}
