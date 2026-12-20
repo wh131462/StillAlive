@@ -43,7 +43,7 @@ export async function persistPickedMedia(asset: ImagePickerAsset): Promise<Media
   }
 }
 
-export async function persistVoiceRecording(uri: string): Promise<Media> {
+export async function persistVoiceRecording(uri: string, originalName?: string | null): Promise<Media> {
   if (uri.startsWith('blob:')) return persistBlobVoiceRecording(uri);
   const id = createLocalId('media');
   writePersistentLog('INFO', 'media.persist.voice.started', { id, uri });
@@ -63,6 +63,7 @@ export async function persistVoiceRecording(uri: string): Promise<Media> {
       height: null,
       checksum: destination.md5 ?? '',
       createdAt: new Date().toISOString(),
+      originalName: originalName ?? null,
       sizeBytes: destination.size,
     };
     writePersistentLog('INFO', 'media.persist.voice.finished', { id: media.id, sizeBytes: media.sizeBytes, localPath: media.localPath });
@@ -203,6 +204,11 @@ function mimeTypeForExtension(extension: string, assetType?: ImagePickerAsset['t
 }
 
 function mimeTypeForAudioExtension(extension: string): string {
+  if (extension === '.mp3') return 'audio/mpeg';
+  if (extension === '.aac') return 'audio/aac';
+  if (extension === '.wav') return 'audio/wav';
+  if (extension === '.flac') return 'audio/flac';
+  if (extension === '.ogg' || extension === '.oga' || extension === '.opus') return 'audio/ogg';
   if (extension === '.webm' || extension === '.weba') return 'audio/webm';
   if (extension === '.caf') return 'audio/x-caf';
   if (extension === '.3gp') return 'audio/3gpp';

@@ -107,7 +107,7 @@ export default function PeopleScreen() {
               </View>
             </Pressable>
             <View style={styles.controls}>
-              <View accessibilityRole="search" style={[styles.searchField, searchFocused && styles.searchFieldFocused]}>
+              <View accessibilityRole="search" style={styles.searchField}>
                 <SymbolView name={{ android: 'search', ios: 'magnifyingglass', web: 'search' }} style={{ pointerEvents: 'none' }} size={18} tintColor={searchFocused ? colors.life : colors.inkFaint} type="hierarchical" />
                 <TextInput
                   accessibilityLabel="搜索人物、关系或印象"
@@ -223,7 +223,6 @@ const styles = createThemedStyles(() => ({
   relationshipTreeAction: { height: 32, position: 'absolute', left: spacing.lg, bottom: 16, zIndex: 3, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderColor: colors.onLifeLine, borderRadius: 12, backgroundColor: 'rgba(250, 249, 245, 0.16)' },
   relationshipTreeActionText: { color: colors.onLife, fontSize: 12, fontWeight: '600' },
   searchField: { height: 48, paddingLeft: spacing.md, paddingRight: 6, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet },
-  searchFieldFocused: { borderColor: colors.life },
   searchInput: { flex: 1, height: '100%', paddingHorizontal: spacing.sm, paddingVertical: 0, color: colors.ink, fontSize: 14 },
   clearButton: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18 },
   clearButtonPressed: { backgroundColor: colors.lifeLight },
