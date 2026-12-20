@@ -6,6 +6,7 @@ import { registerBridgeHandlers } from './bridge';
 import { SqliteService } from './database';
 import { deepLinkUrl, DEEP_LINK_SCHEME, findDeepLinkArgument, parseDeepLink } from './deep-link';
 import { FileService } from './file-service';
+import { installEditableContextMenu } from './context-menu';
 import { installApplicationMenu } from './menu';
 import {
   APP_ORIGIN,
@@ -53,6 +54,7 @@ function focusMainWindow(): void {
 function createAppWindow(): BrowserWindow {
   const window = createMainWindow();
   installApplicationMenu(window);
+  installEditableContextMenu(window);
   installDesktopUpdater(window);
   return window;
 }
