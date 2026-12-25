@@ -41,6 +41,7 @@
     "clean": "turbo run clean && rm -rf .turbo .cache .pnpm-store coverage .nyc_output web-build node_modules/.cache node_modules/.vite node_modules/.parcel-cache apps/*/.turbo apps/*/.cache apps/*/coverage apps/*/.nyc_output apps/*/dist apps/*/web-build packages/*/.turbo packages/*/.cache packages/*/coverage packages/*/.nyc_output packages/*/dist apps/mobile/android/.gradle apps/mobile/android/build apps/mobile/android/app/build apps/mobile/android/app/.cxx apps/mobile/android/app/.externalNativeBuild apps/mobile/ios/build apps/mobile/ios/DerivedData apps/mobile/modules/*/android/.gradle apps/mobile/modules/*/android/build apps/mobile/modules/*/android/.cxx apps/mobile/modules/*/native/build apps/mobile/modules/*/native/target && find . \\( -path './.git' -o -path './node_modules' \\) -prune -o -type f \\( -name '*.tsbuildinfo' -o -name '.eslintcache' -o -name '.stylelintcache' \\) -delete"
   },
   "devDependencies": {
+    "@clack/prompts": "^1.9.0",
     "turbo": "2.10.5",
     "typescript": "~6.0.3"
   },
