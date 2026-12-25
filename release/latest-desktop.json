@@ -1,12 +1,12 @@
 {
-  "versionName": "1.1.34",
-  "releaseUrl": "https://github.com/wh131462/StillAlive/releases/tag/desktop-v1.1.34",
+  "versionName": "1.1.35",
+  "releaseUrl": "https://github.com/wh131462/StillAlive/releases/tag/desktop-v1.1.35",
   "downloads": {
-    "darwin-arm64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.34/StillAlive-1.1.34-mac-arm64.dmg",
-    "darwin-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.34/StillAlive-1.1.34-mac-x64.dmg",
-    "win32-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.34/StillAlive-1.1.34-win-x64.exe",
-    "linux-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.34/StillAlive-1.1.34-linux-x64.AppImage",
-    "linux-x64-deb": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.34/StillAlive-1.1.34-linux-x64.deb"
+    "darwin-arm64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.35/StillAlive-1.1.35-mac-arm64.dmg",
+    "darwin-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.35/StillAlive-1.1.35-mac-x64.dmg",
+    "win32-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.35/StillAlive-1.1.35-win-x64.exe",
+    "linux-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.35/StillAlive-1.1.35-linux-x64.AppImage",
+    "linux-x64-deb": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.35/StillAlive-1.1.35-linux-x64.deb"
   },
-  "releaseNotes": "桌面端编辑记录时可直接粘贴图片、截图、视频和音频，也支持 TXT、Markdown、HTML 文件及 HTML 内嵌图片，多文件按原顺序处理并存入本机。\n编辑区右键菜单新增剪切、复制、粘贴、删除和全选，图片或文件可直接右键粘贴；输入框与搜索框的绿色聚焦描边已移除。."
+  "releaseNotes": "新增本地语音转文字：日记、AI 问答与账本“一句话记账”均可边说边看实时文字，结束后成为可编辑文本；录音仅在本机识别，不上传、不保存。\nAI 问答语音按钮紧邻发送，听写时发送变为结束；桌面端一句话记账改用更符合 macOS 习惯的表单，支持快捷键与悬停反馈。\n模型支持后台下载、实时速度与进度、自动选择最快下载源及重新下载更新，修复重复下载报错的问题。"
 }
