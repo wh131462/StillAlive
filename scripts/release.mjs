@@ -108,17 +108,36 @@ async function printReleasePlan() {
   ].join('\n'));
 }
 
+async function selectReleaseTarget() {
+  // --plan/--ci 在未安装依赖的 CI job 中运行，因此仅在交互式发布时加载交互库。
+  const { cancel, isCancel, select } = await import('@clack/prompts');
+  const target = await select({
+    message: '选择发布目标',
+    options: [
+      { value: 'all', label: 'all', hint: '同时发布 Android 与桌面' },
+      { value: 'android', label: 'android', hint: '仅发布 Android' },
+      { value: 'desktop', label: 'desktop', hint: '仅发布桌面' },
+    ],
+    initialValue: 'all',
+  });
+  if (isCancel(target)) {
+    cancel('已取消，未修改文件。');
+    return null;
+  }
+  return validateTarget(target);
+}
+
 async function prepareInteractiveRelease() {
   if (!process.stdin.isTTY || !process.stdout.isTTY) throw new Error('交互式发布需要在终端中运行');
   ensureCleanWorktree();
   ensureReleaseBranch();
 
   const state = await readReleaseState();
+  const target = await selectReleaseTarget();
+  if (!target) return;
   const terminal = createInterface({ input: process.stdin, output: process.stdout });
 
   try {
-    const targetInput = (await terminal.question('发布目标 [all]（all/android/desktop）：')).trim();
-    const target = validateTarget(targetInput);
     const currentVersion = target === 'desktop'
       ? state.desktopVersion
       : target === 'android'
