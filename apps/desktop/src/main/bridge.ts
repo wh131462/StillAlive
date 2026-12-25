@@ -13,6 +13,17 @@ import { locateByIp } from './location';
 import { openDesktopPreviewWindow } from './preview-window';
 import { cancelDesktopUpdateDownload, downloadDesktopUpdate, openDownloadedDesktopUpdate, requestDesktopUpdateCheck } from './updater';
 import { buildTrustedPrefixes, isTrustedRendererUrl } from './trust';
+import {
+  acceptVoiceSamples,
+  cancelVoiceModelDownload,
+  cancelVoiceSession,
+  configureVoiceInput,
+  deleteVoiceModel,
+  downloadVoiceModel,
+  finishVoiceSession,
+  getVoiceModelStatus,
+  startVoiceSession,
+} from './voice-input';
 
 type SenderGuard = (event: IpcMainEvent | IpcMainInvokeEvent) => void;
 
@@ -101,6 +112,7 @@ export interface BridgeDependencies {
 
 export function registerBridgeHandlers({ paths, database, files, secureStore, notifications }: BridgeDependencies): void {
   const guard = createSenderGuard();
+  configureVoiceInput(files.resolveUri(paths.cache).absolutePath);
 
   const appInfo: DesktopAppInfo = {
     version: app.getVersion(),
@@ -253,4 +265,27 @@ export function registerBridgeHandlers({ paths, database, files, secureStore, no
     const outputPath = files.resolveUri(outputUri).absolutePath;
     return unlockDesktopMusic(inputPath, outputPath);
   });
+
+  handleInvoke(CHANNELS.voiceInputModelStatus, guard, () => getVoiceModelStatus());
+  ipcMain.handle(CHANNELS.voiceInputModelDownload, async (event) => {
+    guard(event);
+    return downloadVoiceModel((progress) => {
+      try { event.sender.send(CHANNELS.voiceInputModelDownloadProgress, progress); } catch { /* 窗口已关闭 */ }
+    });
+  });
+  handleInvoke(CHANNELS.voiceInputModelCancelDownload, guard, () => { cancelVoiceModelDownload(); });
+  handleInvoke(CHANNELS.voiceInputModelDelete, guard, () => deleteVoiceModel());
+  handleInvoke(CHANNELS.voiceInputStart, guard, () => startVoiceSession());
+  handleInvoke(CHANNELS.voiceInputAccept, guard, (...args) => {
+    const sessionId = stringArg(args, 0, 'sessionId');
+    const sampleRate = numberArg(args, 1, 'sampleRate');
+    const raw = args[2];
+    let samples: Float32Array;
+    if (raw instanceof Float32Array) samples = raw;
+    else if (Array.isArray(raw)) samples = Float32Array.from(raw as number[]);
+    else throw new Error('语音采样数据无效');
+    return acceptVoiceSamples(sessionId, sampleRate, samples);
+  });
+  handleInvoke(CHANNELS.voiceInputFinish, guard, (...args) => finishVoiceSession(stringArg(args, 0, 'sessionId')));
+  handleInvoke(CHANNELS.voiceInputCancel, guard, (...args) => { cancelVoiceSession(stringArg(args, 0, 'sessionId')); });
 }

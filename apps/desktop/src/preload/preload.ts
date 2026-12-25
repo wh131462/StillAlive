@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type { DesktopAppInfo, DesktopBridge, DesktopPaths, DesktopUpdateCheckResult, DesktopUpdateDownloadProgress } from '@still-alive/types';
+import type { DesktopAppInfo, DesktopBridge, DesktopPaths, DesktopUpdateCheckResult, DesktopUpdateDownloadProgress, DesktopVoiceInputDownloadProgress } from '@still-alive/types';
 import { CHANNELS } from '../shared/channels';
 
 interface SyncResult<T> {
@@ -90,6 +90,23 @@ const api: DesktopBridge = {
   },
   music: {
     unlock: (inputUri, outputUri) => ipcRenderer.invoke(CHANNELS.musicUnlock, inputUri, outputUri)
+  },
+  voiceInput: {
+    modelStatus: () => ipcRenderer.invoke(CHANNELS.voiceInputModelStatus),
+    downloadModel: () => ipcRenderer.invoke(CHANNELS.voiceInputModelDownload),
+    cancelModelDownload: () => ipcRenderer.invoke(CHANNELS.voiceInputModelCancelDownload),
+    deleteModel: () => ipcRenderer.invoke(CHANNELS.voiceInputModelDelete),
+    onModelDownloadProgress: (listener) => {
+      const handler = (_event: unknown, progress: unknown): void => {
+        if (progress && typeof progress === 'object') listener(progress as DesktopVoiceInputDownloadProgress);
+      };
+      ipcRenderer.on(CHANNELS.voiceInputModelDownloadProgress, handler);
+      return () => ipcRenderer.removeListener(CHANNELS.voiceInputModelDownloadProgress, handler);
+    },
+    start: () => ipcRenderer.invoke(CHANNELS.voiceInputStart),
+    accept: (sessionId, sampleRate, samples) => ipcRenderer.invoke(CHANNELS.voiceInputAccept, sessionId, sampleRate, samples),
+    finish: (sessionId) => ipcRenderer.invoke(CHANNELS.voiceInputFinish, sessionId),
+    cancel: (sessionId) => ipcRenderer.invoke(CHANNELS.voiceInputCancel, sessionId)
   },
   clipboard: {
     writeText: (text) => ipcRenderer.invoke(CHANNELS.clipboardWrite, text),
