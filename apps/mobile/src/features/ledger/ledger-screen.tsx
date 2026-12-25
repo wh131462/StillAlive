@@ -3,7 +3,8 @@ import type { ComponentProps } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import type { TextInputKeyPressEvent } from 'react-native';
 import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import type { DayKey, LedgerTransaction, LedgerTransactionType } from '@still-alive/types';
 import { useAppState } from '../../application/state/app-state';
@@ -32,6 +33,7 @@ const AMOUNT_KEYPAD_ROWS = [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], [
 const KEYPAD_HEIGHT = 200;
 const KEYPAD_ROW_GAP = spacing.xs;
 const KEYPAD_ROW_HEIGHT = (KEYPAD_HEIGHT - KEYPAD_ROW_GAP * (AMOUNT_KEYPAD_ROWS.length - 1)) / AMOUNT_KEYPAD_ROWS.length;
+const AI_ENTRY_EXAMPLES = ['打车 18', '咖啡 25'] as const;
 type Filter = 'all' | LedgerTransactionType;
 
 export default function LedgerScreen() {
@@ -49,6 +51,8 @@ export default function LedgerScreen() {
   const [aiEntryOpen, setAiEntryOpen] = useState(false);
   const [aiEntryText, setAiEntryText] = useState('');
   const [aiEntryBusy, setAiEntryBusy] = useState(false);
+  const [aiEntryError, setAiEntryError] = useState<string | null>(null);
+  const [aiEntryFocused, setAiEntryFocused] = useState(false);
   const [aiDraft, setAiDraft] = useState<LedgerParseResult | null>(null);
   const aiParseAbortRef = useRef<AbortController | null>(null);
   const closeAiEntryRef = useRef<() => void>(() => undefined);
@@ -66,6 +70,7 @@ export default function LedgerScreen() {
   const voiceDictation = useVoiceDictation({
     onFinal: (finalText) => {
       voiceCommittedRef.current = true;
+      setAiEntryError(null);
       const snapshot = voiceSnapshotRef.current;
       if (!snapshot) {
         setAiEntryText(finalText);
@@ -80,6 +85,7 @@ export default function LedgerScreen() {
   });
   const voiceActive = voiceDictation.phase !== 'idle';
   const voicePreview = voiceSnapshotRef.current ? composeTextDictation(voiceSnapshotRef.current, voiceDictation.text) : null;
+  const aiEntryHasText = Boolean(aiEntryText.trim());
 
   useEffect(() => {
     if (voiceDictation.phase === 'preparing') voiceCommittedRef.current = false;
@@ -138,9 +144,23 @@ export default function LedgerScreen() {
     return [...grouped.entries()].sort(([left], [right]) => right.localeCompare(left));
   }, [visibleTransactions]);
 
+  const clearAiEntryDraft = () => {
+    setAiEntryText('');
+    setAiEntryError(null);
+    setAiEntryFocused(false);
+    setAiEntryForcedSelection(null);
+    aiEntrySelectionKnownRef.current = false;
+    aiEntrySelectionRef.current = { start: 0, end: 0 };
+  };
+
   const openCreate = () => { setAiDraft(null); setEditing(null); setFormOpen(true); };
   const openEdit = (transaction: LedgerTransaction) => { setAiDraft(null); setEditing(transaction); setFormOpen(true); };
-  const closeForm = () => { Keyboard.dismiss(); setFormOpen(false); setAiDraft(null); };
+  const closeForm = () => {
+    Keyboard.dismiss();
+    setFormOpen(false);
+    if (aiDraft) clearAiEntryDraft();
+    setAiDraft(null);
+  };
   const editActionTransaction = () => {
     const transaction = actionTransaction;
     setActionTransaction(null);
@@ -158,16 +178,40 @@ export default function LedgerScreen() {
   const closeAiEntry = () => {
     aiParseAbortRef.current?.abort();
     if (voiceDictation.busy) voiceDictation.cancel();
+    Keyboard.dismiss();
+    clearAiEntryDraft();
     setAiEntryHovered(null);
     setAiEntryOpen(false);
   };
 
   const startAiEntryVoice = () => {
     if (voiceDictation.busy || aiEntryBusy) return;
+    setAiEntryError(null);
     voiceSnapshotRef.current = createTextDictationSnapshot(aiEntryText, aiEntrySelectionKnownRef.current ? aiEntrySelectionRef.current : null);
     voiceCommittedRef.current = false;
     Keyboard.dismiss();
     void voiceDictation.start();
+  };
+
+  const selectAiSample = (sample: string) => {
+    setAiEntryText(sample);
+    setAiEntryError(null);
+    aiEntrySelectionRef.current = { start: sample.length, end: sample.length };
+    aiEntrySelectionKnownRef.current = true;
+    setAiEntryForcedSelection({ start: sample.length, end: sample.length });
+    requestAnimationFrame(() => aiEntryInputRef.current?.focus());
+  };
+
+  const editAiEntrySource = () => {
+    if (!aiDraft) return;
+    const end = aiEntryText.length;
+    setFormOpen(false);
+    setEditing(null);
+    setAiDraft(null);
+    setAiEntryError(null);
+    setAiEntryForcedSelection({ start: end, end });
+    setAiEntryOpen(true);
+    requestAnimationFrame(() => aiEntryInputRef.current?.focus());
   };
 
   closeAiEntryRef.current = closeAiEntry;
@@ -176,25 +220,31 @@ export default function LedgerScreen() {
     const text = aiEntryText.trim();
     if (!text || aiEntryBusy || voiceDictation.busy) return;
     if (!ai.enabled) {
-      feedback.alert('AI 功能未启用', '启用后可以一句话记账。');
+      setAiEntryError('AI 功能未启用，暂时无法识别。');
       return;
     }
     setAiEntryBusy(true);
+    setAiEntryError(null);
     const controller = new AbortController();
     aiParseAbortRef.current = controller;
     try {
       const result = await ai.chat(buildLedgerParseMessages({ text, today, categories: LEDGER_CATEGORIES }), { taskId: 'ledger.parse', maxOutputTokens: 300, temperature: 0.2, reasoningEffort: 'off', signal: controller.signal });
       const parsed = parseLedgerParseResponse(result.text, { today, categories: LEDGER_CATEGORIES });
       if (!parsed) {
-        feedback.alert('没看懂这句话', '换个说法试试，例如“昨天午饭 32，打车 18”。');
+        setAiEntryError('没看懂这句话。换成“昨天午饭 32”这样的说法试试。');
+        requestAnimationFrame(() => aiEntryInputRef.current?.focus());
         return;
       }
       setAiEntryOpen(false);
+      setAiEntryFocused(false);
       setEditing(null);
       setAiDraft(parsed);
       setFormOpen(true);
     } catch (cause) {
-      if (!(isAiRequestError(cause) && cause.code === 'cancelled')) feedback.alert('解析失败', aiErrorMessage(cause));
+      if (!(isAiRequestError(cause) && cause.code === 'cancelled')) {
+        setAiEntryError(`识别失败：${aiErrorMessage(cause)}`);
+        requestAnimationFrame(() => aiEntryInputRef.current?.focus());
+      }
     } finally {
       setAiEntryBusy(false);
       aiParseAbortRef.current = null;
@@ -220,7 +270,20 @@ export default function LedgerScreen() {
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [aiEntryOpen, desktop]);
 
-  const parseShortcutHint = desktop && typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform) ? '⌘↩' : 'Ctrl+Enter';
+  const aiEntryKeyboardHint = desktop && typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform) ? '↩ 识别 · ⇧↩ 换行' : 'Enter 识别 · Shift+Enter 换行';
+
+  const handleAiEntryKeyPress = (event: TextInputKeyPressEvent): void => {
+    const native = event.nativeEvent as TextInputKeyPressEvent['nativeEvent'] & {
+      ctrlKey?: boolean;
+      metaKey?: boolean;
+      shiftKey?: boolean;
+      isComposing?: boolean;
+      keyCode?: number;
+    };
+    if (native.key !== 'Enter' || native.shiftKey || native.ctrlKey || native.metaKey || native.isComposing || native.keyCode === 229) return;
+    event.preventDefault();
+    void parseAiEntry();
+  };
 
   const moveMonth = (offset: number) => setActiveMonth(shiftMonth(activeMonth, offset));
 
@@ -315,90 +378,111 @@ export default function LedgerScreen() {
       open={aiEntryOpen}
       sheetStyle={styles.aiSheet}
     >
-      <View style={[styles.aiSheetHeader, desktop && styles.aiDesktopSheetHeader]}>
-        <Text style={[styles.aiSheetTitle, desktop && styles.aiDesktopSheetTitle]}>一句话记账</Text>
-        <Text style={[styles.aiSheetHint, desktop && styles.aiDesktopSheetHint]}>说一句花销，解析结果会先填进表单，确认后才保存。</Text>
-      </View>
-      {desktop ? <Text style={styles.aiDesktopFieldLabel}>花销描述</Text> : null}
-      <View style={[styles.aiInputRow, desktop && styles.aiDesktopInputRow]}>
-        {voiceActive ? (
-          <View style={[styles.aiPreview, desktop && styles.aiDesktopPreview]} testID="ledger-dictation-preview">
-            {voicePreview && voicePreview.value.length > 0 ? (
-              <Text style={[styles.aiPreviewText, desktop && styles.aiDesktopPreviewText]}>
-                {voicePreview.before}
-                <Text style={styles.aiPreviewHighlight}>{voicePreview.dictation}</Text>
-                {voicePreview.after}
-              </Text>
-            ) : <Text style={[styles.aiPreviewPlaceholder, desktop && styles.aiDesktopPreviewText]}>正在听写…</Text>}
-          </View>
-        ) : (
-          <TextInput
-            autoFocus
-            editable={!aiEntryBusy}
-            multiline
-            onChangeText={(text) => { setAiEntryText(text); aiEntrySelectionKnownRef.current = false; }}
-            onSelectionChange={(event) => {
-              aiEntrySelectionRef.current = event.nativeEvent.selection;
-              aiEntrySelectionKnownRef.current = true;
-            }}
-            placeholder={desktop ? '例如：昨天午饭 32，打车 18' : '说一句花销'}
-            placeholderTextColor={colors.inkFaint}
-            ref={aiEntryInputRef}
-            selection={aiEntryForcedSelection ?? undefined}
-            style={[styles.aiInput, desktop && styles.aiDesktopInput]}
-            value={aiEntryText}
-          />
-        )}
-        {!voiceActive ? <VoiceInputButton disabled={aiEntryBusy} downloadProgress={voiceModel.phase === 'downloading' ? voiceModel.progress : undefined} onPress={startAiEntryVoice} size={desktop ? 32 : 36} testID="ledger-voice-input-button" /> : null}
-      </View>
-      {!voiceActive ? (
-        <View style={[styles.aiChips, desktop && styles.aiDesktopChips]}>
-          {['昨天午饭 32', '打车 18', '咖啡 25'].map((sample) => (
+      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <View style={[styles.aiSheetHeader, desktop && styles.aiDesktopSheetHeader]}>
+          <View style={styles.aiHeaderRow}>
+            <View style={styles.aiTitleGroup}>
+              <SymbolView name={{ android: 'auto_awesome', ios: 'sparkles', web: 'auto_awesome' }} size={18} tintColor={colors.life} type="hierarchical" />
+              <Text style={[styles.aiSheetTitle, desktop && styles.aiDesktopSheetTitle]}>一句话记账</Text>
+            </View>
             <Pressable
+              accessibilityLabel="取消并关闭一句话记账"
               accessibilityRole="button"
-              disabled={aiEntryBusy}
-              key={sample}
-              onHoverIn={() => setAiEntryHovered(`chip:${sample}`)}
+              onHoverIn={() => setAiEntryHovered('cancel')}
               onHoverOut={() => setAiEntryHovered(null)}
-              onPress={() => setAiEntryText(sample)}
-              style={({ pressed }) => [styles.aiChip, desktop && styles.aiDesktopChip, aiEntryHovered === `chip:${sample}` && styles.aiChipHover, pressed && styles.pressed, aiEntryBusy && styles.aiDisabled]}
+              onPress={closeAiEntry}
+              style={({ pressed }) => [styles.aiClose, aiEntryHovered === 'cancel' && styles.aiCloseHover, pressed && styles.pressed]}
             >
-              <Text style={styles.aiChipText}>{sample}</Text>
+              <Text style={styles.aiCloseText}>取消</Text>
             </Pressable>
-          ))}
+          </View>
         </View>
-      ) : null}
-      {voiceActive ? (
-        <View style={[styles.aiDictationBarStage, desktop && styles.aiDesktopDictationBarStage]}>
-          <DictationBar elapsedMs={voiceDictation.elapsedMs} onCancel={voiceDictation.cancel} onStop={() => void voiceDictation.stop()} />
+        {desktop ? <Text style={styles.aiDesktopFieldLabel}>花销描述</Text> : null}
+        <View style={[styles.aiComposer, desktop && styles.aiDesktopComposer, (voiceActive || aiEntryFocused) && styles.aiComposerActive]}>
+          {voiceActive ? (
+            <View style={styles.aiPreview} testID="ledger-dictation-preview">
+              {voicePreview && voicePreview.value.length > 0 ? (
+                <Text style={styles.aiPreviewText}>
+                  {voicePreview.before}
+                  <Text style={styles.aiPreviewHighlight}>{voicePreview.dictation}</Text>
+                  {voicePreview.after}
+                </Text>
+              ) : <Text style={styles.aiPreviewPlaceholder}>正在听写…</Text>}
+            </View>
+          ) : (
+            <TextInput
+              accessibilityHint="例如：昨天午饭 32"
+              accessibilityLabel="花销描述"
+              autoFocus
+              editable={!aiEntryBusy}
+              multiline
+              onBlur={() => setAiEntryFocused(false)}
+              onChangeText={(text) => { setAiEntryText(text); setAiEntryError(null); aiEntrySelectionKnownRef.current = false; }}
+              onFocus={() => setAiEntryFocused(true)}
+              onKeyPress={desktop ? handleAiEntryKeyPress : undefined}
+              onSelectionChange={(event) => {
+                aiEntrySelectionRef.current = event.nativeEvent.selection;
+                aiEntrySelectionKnownRef.current = true;
+              }}
+              onSubmitEditing={() => { if (!desktop) void parseAiEntry(); }}
+              placeholder="例如：昨天午饭 32"
+              placeholderTextColor={colors.inkFaint}
+              ref={aiEntryInputRef}
+              returnKeyType={desktop ? 'default' : 'send'}
+              selection={aiEntryForcedSelection ?? undefined}
+              style={styles.aiInput}
+              submitBehavior={desktop ? 'newline' : 'submit'}
+              value={aiEntryText}
+            />
+          )}
+          {!voiceActive ? (
+            <View style={styles.aiComposerActions}>
+              <VoiceInputButton disabled={aiEntryBusy} downloadProgress={voiceModel.phase === 'downloading' ? voiceModel.progress : undefined} onPress={startAiEntryVoice} size={44} testID="ledger-voice-input-button" />
+              {aiEntryHasText ? (
+                <Pressable
+                  accessibilityLabel={aiEntryBusy ? '识别中' : '识别这句话并填入账单'}
+                  accessibilityRole="button"
+                  disabled={aiEntryBusy}
+                  onHoverIn={() => setAiEntryHovered('confirm')}
+                  onHoverOut={() => setAiEntryHovered(null)}
+                  onPress={() => void parseAiEntry()}
+                  style={({ pressed }) => [styles.aiSubmit, aiEntryHovered === 'confirm' && styles.aiSubmitHover, pressed && styles.pressed]}
+                >
+                  {aiEntryBusy ? <ActivityIndicator color={colors.onLife} size="small" /> : null}
+                  <Text style={styles.aiSubmitText}>{aiEntryBusy ? '识别中' : '识别'}</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
         </View>
-      ) : (
-        <View style={[styles.aiActions, desktop && styles.aiDesktopActions]}>
-          {desktop ? <Text style={styles.aiDesktopShortcut}>{parseShortcutHint} 解析</Text> : null}
-          <Pressable
-            accessibilityRole="button"
-            onHoverIn={() => setAiEntryHovered('cancel')}
-            onHoverOut={() => setAiEntryHovered(null)}
-            onPress={closeAiEntry}
-            style={({ pressed }) => [styles.aiCancel, desktop ? styles.aiDesktopCancel : styles.aiActionMobile, aiEntryHovered === 'cancel' && styles.aiCancelHover, pressed && styles.pressed]}
-          >
-            <Text style={styles.aiCancelText}>取消</Text>
-          </Pressable>
-          <Pressable
-            accessibilityLabel="解析这句话"
-            accessibilityRole="button"
-            disabled={!aiEntryText.trim() || aiEntryBusy}
-            onHoverIn={() => setAiEntryHovered('confirm')}
-            onHoverOut={() => setAiEntryHovered(null)}
-            onPress={() => void parseAiEntry()}
-            style={({ pressed }) => [styles.aiConfirm, desktop ? styles.aiDesktopConfirm : styles.aiActionMobile, aiEntryHovered === 'confirm' && styles.aiConfirmHover, (!aiEntryText.trim() || aiEntryBusy) && styles.aiDisabled, pressed && styles.pressed]}
-          >
-            <Text style={styles.aiConfirmText}>{aiEntryBusy ? '解析中…' : '解析'}</Text>
-          </Pressable>
-        </View>
-      )}
+        {aiEntryError && !voiceActive ? <Text accessibilityLiveRegion="polite" accessibilityRole="alert" style={[styles.aiError, desktop && styles.aiDesktopInset]}>{aiEntryError}</Text> : null}
+        {!voiceActive && !aiEntryHasText ? (
+          <View style={[styles.aiExamples, desktop && styles.aiDesktopInset]}>
+            <Text style={styles.aiExamplesLabel}>试试</Text>
+            {AI_ENTRY_EXAMPLES.map((sample) => (
+              <Pressable
+                accessibilityLabel={`试试：${sample}`}
+                accessibilityRole="button"
+                key={sample}
+                onHoverIn={() => setAiEntryHovered(`chip:${sample}`)}
+                onHoverOut={() => setAiEntryHovered(null)}
+                onPress={() => selectAiSample(sample)}
+                style={({ pressed }) => [styles.aiChip, aiEntryHovered === `chip:${sample}` && styles.aiChipHover, pressed && styles.pressed]}
+              >
+                <Text style={styles.aiChipText}>{sample}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+        {desktop && !voiceActive ? <Text style={[styles.aiDesktopShortcut, styles.aiDesktopInset]}>{aiEntryKeyboardHint}</Text> : null}
+        {voiceActive ? (
+          <View style={[styles.aiDictationBarStage, desktop && styles.aiDesktopDictationBarStage]}>
+            <DictationBar elapsedMs={voiceDictation.elapsedMs} waveform={voiceDictation.waveform} onCancel={voiceDictation.cancel} onStop={() => void voiceDictation.stop()} />
+          </View>
+        ) : null}
+      </ScrollView>
     </DraggableBottomSheet>
-    <TransactionSheet draft={aiDraft} editing={editing} open={formOpen} onClose={closeForm} onCreate={createLedgerTransaction} onUpdate={updateLedgerTransaction} today={today} />
+    <TransactionSheet draft={aiDraft} editing={editing} open={formOpen} onClose={closeForm} onEditSource={editAiEntrySource} onCreate={createLedgerTransaction} onUpdate={updateLedgerTransaction} today={today} />
   </SafeAreaView>;
 }
 
@@ -465,8 +549,12 @@ function LedgerActionOption({ destructive = false, icon, label, onPress }: { des
   return <Pressable accessibilityRole="menuitem" onPress={onPress} style={({ pressed }) => [styles.actionOption, pressed && styles.pressed]}><SymbolView name={icon} size={20} tintColor={destructive ? colors.danger : colors.ink} type="hierarchical" /><Text style={[styles.actionOptionText, destructive && styles.actionOptionDanger]}>{label}</Text></Pressable>;
 }
 
-function TransactionSheet({ draft, editing, open, onClose, onCreate, onUpdate, today }: { draft: LedgerParseResult | null; editing: LedgerTransaction | null; open: boolean; onClose(): void; onCreate(transaction: LedgerTransaction): Promise<void>; onUpdate(transaction: LedgerTransaction): Promise<void>; today: DayKey }) {
+function TransactionSheet({ draft, editing, open, onClose, onEditSource, onCreate, onUpdate, today }: { draft: LedgerParseResult | null; editing: LedgerTransaction | null; open: boolean; onClose(): void; onEditSource(): void; onCreate(transaction: LedgerTransaction): Promise<void>; onUpdate(transaction: LedgerTransaction): Promise<void>; today: DayKey }) {
   const desktop = isDesktopShell();
+  const fromAiDraft = !editing && Boolean(draft);
+  const sheetLabel = editing ? '编辑账单' : fromAiDraft ? '确认账单' : '记一笔';
+  const saveLabel = editing ? '保存修改' : '保存这笔';
+  const formAccessibilityLabel = desktop ? `${sheetLabel}，按 Escape 关闭` : `${sheetLabel}，向下拖动关闭`;
   const [type, setType] = useState<LedgerTransactionType>('expense');
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState(LEDGER_CATEGORIES.expense[0]);
@@ -494,9 +582,16 @@ function TransactionSheet({ draft, editing, open, onClose, onCreate, onUpdate, t
     const transaction: LedgerTransaction = { id: editing?.id ?? `ledger_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`, type, amountCents: cents, category, dayKey: dayKey as DayKey, note: note.trim() || null, createdAt: editing?.createdAt ?? now, updatedAt: now };
     try { if (editing) await onUpdate(transaction); else await onCreate(transaction); onClose(); } catch (cause) { feedback.alert('保存失败', cause instanceof Error ? cause.message : '请稍后重试。'); }
   };
-  if (desktop) return <DraggableBottomSheet accessibilityLabel="编辑账单，向下拖动关闭" keyboardAvoiding onClose={onClose} open={open} sheetStyle={styles.desktopSheet}>
+  if (desktop) return <DraggableBottomSheet accessibilityLabel={formAccessibilityLabel} keyboardAvoiding onClose={onClose} open={open} sheetStyle={styles.desktopSheet}>
     <View style={sheetLayoutStyles.desktopSheetContent}>
-      <Text style={sheetLayoutStyles.desktopSheetTitle}>{editing ? '编辑账单' : '记一笔'}</Text>
+      <View style={sheetLayoutStyles.desktopSheetHeader}>
+        <Text style={sheetLayoutStyles.desktopSheetTitle}>{sheetLabel}</Text>
+        {fromAiDraft ? (
+          <Pressable accessibilityLabel="修改原句" accessibilityRole="button" onPress={onEditSource} style={({ pressed }) => [sheetLayoutStyles.editSourceButton, pressed && styles.pressed]}>
+            <Text style={sheetLayoutStyles.editSourceText}>改原句</Text>
+          </Pressable>
+        ) : null}
+      </View>
       <View style={sheetLayoutStyles.desktopTopRow}>
         <View style={sheetLayoutStyles.typeRow}>{(['expense', 'income'] as const).map((item) => <Pressable accessibilityRole="button" accessibilityState={{ selected: type === item }} key={item} onPress={() => { if (item === type) return; setType(item); setCategory(LEDGER_CATEGORIES[item][0]); }} style={[sheetLayoutStyles.typeButton, type === item && sheetLayoutStyles.typeButtonActive]}><Text style={[sheetLayoutStyles.typeButtonText, type === item && sheetLayoutStyles.typeButtonTextActive]}>{item === 'expense' ? '支出' : '收入'}</Text></Pressable>)}</View>
         <DatePickerField fieldStyle={[sheetLayoutStyles.compactDateField, sheetLayoutStyles.desktopDateField]} formatValue={(value) => `${value.month} 月 ${value.day} 日`} label="日期" maximumDate={new Date(2100, 11, 31)} onChange={setDayParts} value={dayParts} />
@@ -522,13 +617,20 @@ function TransactionSheet({ draft, editing, open, onClose, onCreate, onUpdate, t
       <TextInput accessibilityLabel="备注" maxLength={200} onChangeText={setNote} onSubmitEditing={() => Keyboard.dismiss()} placeholder="添加备注（可选）" placeholderTextColor={colors.inkFaint} returnKeyType="done" style={sheetLayoutStyles.desktopNoteInput} value={note} />
       <View style={sheetLayoutStyles.desktopFormActions}>
         <Pressable accessibilityRole="button" onPress={onClose} style={({ pressed }) => [sheetLayoutStyles.desktopCancelButton, pressed && styles.pressed]}><Text style={sheetLayoutStyles.desktopCancelText}>取消</Text></Pressable>
-        <Pressable accessibilityLabel={editing ? '确认修改账单' : '确认保存账单'} accessibilityRole="button" onPress={() => void save()} style={({ pressed }) => [sheetLayoutStyles.desktopSaveButton, pressed && styles.pressed]}><Text style={sheetLayoutStyles.desktopSaveText}>{editing ? '保存修改' : '保存账单'}</Text></Pressable>
+        <Pressable accessibilityLabel={saveLabel} accessibilityRole="button" onPress={() => void save()} style={({ pressed }) => [sheetLayoutStyles.desktopSaveButton, pressed && styles.pressed]}><Text style={sheetLayoutStyles.desktopSaveText}>{saveLabel}</Text></Pressable>
       </View>
     </View>
   </DraggableBottomSheet>;
-  return <DraggableBottomSheet accessibilityLabel="编辑账单，向下拖动关闭" keyboardAvoiding onClose={onClose} open={open} sheetStyle={styles.sheet}>
+  return <DraggableBottomSheet accessibilityLabel={formAccessibilityLabel} keyboardAvoiding onClose={onClose} open={open} sheetStyle={styles.sheet}>
     <View style={sheetLayoutStyles.sheetContent}>
-      <View style={sheetLayoutStyles.sheetHeader}><Text style={sheetLayoutStyles.sheetTitle}>{editing ? '编辑账单' : '记一笔'}</Text></View>
+      <View style={sheetLayoutStyles.sheetHeader}>
+        <Text style={sheetLayoutStyles.sheetTitle}>{sheetLabel}</Text>
+        {fromAiDraft ? (
+          <Pressable accessibilityLabel="修改原句" accessibilityRole="button" onPress={onEditSource} style={({ pressed }) => [sheetLayoutStyles.editSourceButton, pressed && styles.pressed]}>
+            <Text style={sheetLayoutStyles.editSourceText}>改原句</Text>
+          </Pressable>
+        ) : null}
+      </View>
       <View style={sheetLayoutStyles.controlRow}>
         <View style={sheetLayoutStyles.typeRow}>{(['expense', 'income'] as const).map((item) => <Pressable accessibilityRole="button" accessibilityState={{ selected: type === item }} key={item} onPress={() => { if (item === type) return; setType(item); setCategory(LEDGER_CATEGORIES[item][0]); }} style={[sheetLayoutStyles.typeButton, type === item && sheetLayoutStyles.typeButtonActive]}><Text style={[sheetLayoutStyles.typeButtonText, type === item && sheetLayoutStyles.typeButtonTextActive]}>{item === 'expense' ? '支出' : '收入'}</Text></Pressable>)}</View>
         <DatePickerField fieldStyle={sheetLayoutStyles.compactDateField} formatValue={(value) => `${value.month} 月 ${value.day} 日`} label="日期" maximumDate={new Date(2100, 11, 31)} onChange={setDayParts} value={dayParts} />
@@ -540,7 +642,7 @@ function TransactionSheet({ draft, editing, open, onClose, onCreate, onUpdate, t
       <View style={sheetLayoutStyles.spacer} />
       <View accessibilityLabel="金额键盘" style={sheetLayoutStyles.keypadAndConfirm}>
         <View style={sheetLayoutStyles.keypad}>{AMOUNT_KEYPAD_ROWS.map((row, rowIndex) => <View key={`amount_row_${rowIndex}`} style={sheetLayoutStyles.keypadRow}>{row.map((key) => <Pressable accessibilityLabel={key === '.' ? '小数点' : `数字 ${key}`} accessibilityRole="button" key={key} onPress={() => setAmount((current) => key === '.' ? appendAmountDecimal(current) : appendAmountDigit(current, key))} style={({ pressed }) => [sheetLayoutStyles.keypadKey, key === '0' && sheetLayoutStyles.keypadZeroKey, pressed && styles.pressed]}><Text style={sheetLayoutStyles.keypadKeyText}>{key}</Text></Pressable>)}</View>)}</View>
-        <View style={sheetLayoutStyles.keypadActions}><Pressable accessibilityHint="长按连续删除" accessibilityLabel="删除最后一位" accessibilityRole="button" delayLongPress={360} onLongPress={() => { deleteLongPressedRef.current = true; setAmount(deleteAmountDigit); deleteRepeatRef.current = setInterval(() => setAmount(deleteAmountDigit), 80); }} onPress={() => { if (!deleteLongPressedRef.current) setAmount(deleteAmountDigit); deleteLongPressedRef.current = false; }} onPressIn={() => { deleteLongPressedRef.current = false; }} onPressOut={() => { if (deleteRepeatRef.current) clearInterval(deleteRepeatRef.current); deleteRepeatRef.current = null; }} style={({ pressed }) => [sheetLayoutStyles.deleteKey, pressed && styles.pressed]}><Text style={sheetLayoutStyles.deleteKeyText}>⌫</Text></Pressable><Pressable accessibilityLabel={editing ? '确认修改账单' : '确认保存账单'} accessibilityRole="button" onPress={() => void save()} style={({ pressed }) => [sheetLayoutStyles.confirmKey, pressed && styles.pressed]}><Text style={sheetLayoutStyles.confirmKeyText}>确认</Text></Pressable></View>
+        <View style={sheetLayoutStyles.keypadActions}><Pressable accessibilityHint="长按连续删除" accessibilityLabel="删除最后一位" accessibilityRole="button" delayLongPress={360} onLongPress={() => { deleteLongPressedRef.current = true; setAmount(deleteAmountDigit); deleteRepeatRef.current = setInterval(() => setAmount(deleteAmountDigit), 80); }} onPress={() => { if (!deleteLongPressedRef.current) setAmount(deleteAmountDigit); deleteLongPressedRef.current = false; }} onPressIn={() => { deleteLongPressedRef.current = false; }} onPressOut={() => { if (deleteRepeatRef.current) clearInterval(deleteRepeatRef.current); deleteRepeatRef.current = null; }} style={({ pressed }) => [sheetLayoutStyles.deleteKey, pressed && styles.pressed]}><Text style={sheetLayoutStyles.deleteKeyText}>⌫</Text></Pressable><Pressable accessibilityLabel={saveLabel} accessibilityRole="button" onPress={() => void save()} style={({ pressed }) => [sheetLayoutStyles.confirmKey, pressed && styles.pressed]}><Text style={sheetLayoutStyles.confirmKeyText}>{saveLabel}</Text></Pressable></View>
       </View>
     </View>
   </DraggableBottomSheet>;
@@ -563,8 +665,10 @@ function shiftMonth(month: string, offset: number): string { const [year, value]
 
 const sheetLayoutStyles = createThemedStyles(() => ({
   sheetContent: { flex: 1 },
-  sheetHeader: { minHeight: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  sheetHeader: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   sheetTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 22 },
+  editSourceButton: { minHeight: 44, paddingHorizontal: spacing.xs, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
+  editSourceText: { color: colors.life, fontSize: 14, fontWeight: '700' },
   controlRow: { minHeight: 42, marginTop: spacing.xs, flexDirection: 'row', alignItems: 'stretch', gap: spacing.sm },
   typeRow: { flex: 1, padding: 3, flexDirection: 'row', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet },
   typeButton: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
@@ -596,8 +700,9 @@ const sheetLayoutStyles = createThemedStyles(() => ({
   deleteKey: { flex: 0, height: KEYPAD_ROW_HEIGHT, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: colors.sheet },
   deleteKeyText: { color: colors.life, fontSize: 21 },
   confirmKey: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: colors.life },
-  confirmKeyText: { color: colors.onLife, fontSize: 13, fontWeight: '800', lineHeight: 21, textAlign: 'center' },
+  confirmKeyText: { color: colors.onLife, fontSize: 14, fontWeight: '800', lineHeight: 21, textAlign: 'center' },
   desktopSheetContent: { padding: spacing.xl },
+  desktopSheetHeader: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   desktopSheetTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 22 },
   desktopTopRow: { marginTop: spacing.md, flexDirection: 'row', gap: spacing.sm },
   desktopDateField: { flex: 0.8, minHeight: 42, marginTop: 0, paddingHorizontal: spacing.sm },
@@ -633,50 +738,44 @@ const styles = createThemedStyles(() => ({
   ledgerTableAmount: { width: 110, textAlign: 'right', fontFamily: typography.mono, ...TABULAR_NUMS },
   ledgerTableIncome: { color: colors.life },
   ledgerTableMore: { width: 38, height: 50, alignItems: 'center', justifyContent: 'center' }, headerAdd: { minHeight: 38, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: colors.lifeLight }, headerAddText: { color: colors.life, fontSize: 11, fontWeight: '800' }, summaryCard: { overflow: 'hidden', borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 14, backgroundColor: colors.life }, summaryHeader: { padding: spacing.lg }, summaryTitle: { marginTop: spacing.sm, color: colors.onLife, fontFamily: typography.display, fontSize: 38, ...TABULAR_NUMS }, summaryLabel: { marginTop: 2, color: colors.onLife, fontSize: 11, opacity: 0.85 }, summaryStats: { minHeight: 68, paddingHorizontal: spacing.lg, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.lifeDeep }, summaryStat: { flex: 1 }, summaryStatValue: { color: colors.onLife, fontFamily: typography.mono, fontSize: 16, ...TABULAR_NUMS }, summaryStatLabel: { marginTop: 3, color: colors.onLife, fontSize: 11, opacity: 0.8 }, summaryDivider: { width: StyleSheet.hairlineWidth, height: 32, marginHorizontal: spacing.md, backgroundColor: colors.onLife, opacity: 0.3 }, monthRow: { marginTop: spacing.xl, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, monthTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 22, ...TABULAR_NUMS }, monthButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 20, backgroundColor: colors.sheet }, filters: { marginTop: spacing.md, padding: 3, flexDirection: 'row', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet }, filter: { flex: 1, minHeight: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 9 }, filterActive: { backgroundColor: colors.lifeLight }, filterText: { color: colors.inkFaint, fontSize: 12 }, filterTextActive: { color: colors.life, fontWeight: '700' }, categorySummary: { marginTop: spacing.lg, padding: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet }, categorySummaryTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 17 }, categorySummaryRow: { marginTop: spacing.md }, categorySummaryMeta: { flexDirection: 'row', justifyContent: 'space-between' }, categorySummaryName: { color: colors.inkSoft, fontSize: 11 }, categorySummaryValue: { color: colors.ink, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS }, categoryBar: { height: 6, marginTop: 5, overflow: 'hidden', borderRadius: 3, backgroundColor: colors.lifeLight }, categoryBarFill: { height: '100%', borderRadius: 3, backgroundColor: colors.life }, dayGroup: { marginTop: spacing.xl }, dayTitle: { marginBottom: spacing.sm, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, letterSpacing: 0.6, ...TABULAR_NUMS }, transactionRow: { minHeight: 68, marginBottom: spacing.sm, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet }, transactionMain: { flex: 1, minWidth: 0, minHeight: 68, flexDirection: 'row', alignItems: 'center' }, categoryDot: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 19, backgroundColor: colors.lifeLight }, categoryDotIncome: { backgroundColor: colors.sunLight }, categoryDotText: { color: colors.life, fontFamily: typography.display, fontSize: 16 }, transactionCopy: { minWidth: 0, flex: 1, marginLeft: spacing.md }, transactionCategory: { color: colors.ink, fontFamily: typography.display, fontSize: 16 }, transactionNote: { marginTop: 3, color: colors.inkFaint, fontSize: 11 }, transactionAmount: { color: colors.danger, fontFamily: typography.mono, fontSize: 14, fontWeight: '600', ...TABULAR_NUMS }, transactionAmountIncome: { color: colors.life }, moreButton: { width: 42, height: 54, alignItems: 'center', justifyContent: 'center' }, actionSheet: { padding: spacing.lg, paddingBottom: spacing.xxl, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, backgroundColor: colors.sheet }, actionHeader: { minHeight: 72, paddingBottom: spacing.md, justifyContent: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line }, actionLabel: { color: colors.life, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1 }, actionTitle: { marginTop: 3, color: colors.ink, fontFamily: typography.display, fontSize: 18 }, actionMeta: { marginTop: 3, color: colors.inkFaint, fontSize: 11, ...TABULAR_NUMS }, actionOption: { minHeight: 54, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft }, actionOptionText: { color: colors.ink, fontSize: 13 }, actionOptionDanger: { color: colors.danger }, actionCancel: { minHeight: 48, marginTop: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.sheetSubtle }, actionCancelText: { color: colors.inkSoft, fontSize: 12, fontWeight: '600' }, empty: { marginTop: spacing.xxl, padding: spacing.xl, alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet }, emptyTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 20 }, emptyText: { marginTop: spacing.sm, color: colors.inkFaint, fontSize: 12, lineHeight: 18, textAlign: 'center' }, emptyAction: { minHeight: 44, marginTop: spacing.lg, paddingHorizontal: spacing.lg, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.life }, emptyActionText: { color: colors.onLife, fontSize: 12, fontWeight: '700' }, floatingAdd: { position: 'absolute', right: spacing.lg, bottom: spacing.lg, minHeight: 48, paddingHorizontal: spacing.lg, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: colors.life, ...floatingShadow(), boxShadow: `0px 4px 16px ${withAlpha(colors.life, 0.22)}` }, floatingAddText: { color: colors.onLife, fontSize: 13, fontWeight: '700' }, sheet: { width: '100%', height: '92%', maxHeight: 590, paddingHorizontal: spacing.lg, paddingBottom: spacing.xl, backgroundColor: colors.paper }, pressed: { opacity: 0.68, transform: [{ scale: 0.985 }] },
-  aiDisabled: { opacity: 0.5 },
   quickCard: { minHeight: 60, marginTop: spacing.md, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet },
   quickIcon: { width: 34, height: 34, marginRight: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 17, backgroundColor: colors.lifeLight },
   quickCopy: { minWidth: 0, flex: 1 },
   quickTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 15 },
   aiSheet: { paddingBottom: spacing.xl },
-  aiDesktopSheet: { maxWidth: 560, padding: 0, backgroundColor: colors.paper },
-  aiSheetHeader: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
+  aiDesktopSheet: { maxWidth: 560, padding: 0, paddingBottom: spacing.xl, backgroundColor: colors.paper },
+  aiSheetHeader: { paddingHorizontal: spacing.lg, paddingTop: spacing.xs },
   aiDesktopSheetHeader: { paddingHorizontal: spacing.xl, paddingTop: spacing.xl },
+  aiHeaderRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  aiTitleGroup: { minWidth: 0, flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   aiSheetTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 24 },
   aiDesktopSheetTitle: { fontSize: 22 },
-  aiSheetHint: { marginTop: 6, color: colors.inkFaint, fontSize: typography.size.meta, lineHeight: 17 },
-  aiDesktopSheetHint: { marginTop: spacing.xs, fontSize: typography.size.label, lineHeight: 19 },
-  aiDesktopFieldLabel: { marginTop: spacing.lg, paddingHorizontal: spacing.xl, color: colors.inkFaint, fontSize: typography.size.caption, fontWeight: '600' },
-  aiChips: { marginTop: spacing.md, paddingHorizontal: spacing.lg, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  aiDesktopChips: { marginTop: spacing.md, paddingHorizontal: spacing.xl, alignItems: 'center' },
-  aiChip: { minHeight: 32, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 16, backgroundColor: colors.paper },
-  aiDesktopChip: { minHeight: 28, paddingHorizontal: spacing.sm, borderRadius: 8 },
-  aiChipHover: { borderColor: colors.lifeLine, backgroundColor: colors.lifeLight },
-  aiChipText: { color: colors.inkSoft, fontSize: typography.size.meta },
-  aiInputRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginHorizontal: spacing.lg, marginTop: spacing.md },
-  aiDesktopInputRow: { marginHorizontal: spacing.xl, marginTop: spacing.xs },
-  aiInput: { flex: 1, minHeight: 96, padding: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 12, color: colors.ink, fontSize: typography.size.body, textAlignVertical: 'top', backgroundColor: colors.paper },
-  aiDesktopInput: { minHeight: 84, fontSize: typography.size.label, lineHeight: 20 },
-  aiPreview: { flex: 1, minHeight: 96, padding: spacing.md, borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 12, backgroundColor: colors.paper },
-  aiDesktopPreview: { minHeight: 84 },
-  aiPreviewText: { color: colors.ink, fontSize: typography.size.body, lineHeight: 22 },
-  aiDesktopPreviewText: { fontSize: typography.size.label, lineHeight: 20 },
-  aiPreviewPlaceholder: { color: colors.inkFaint, fontSize: typography.size.body, lineHeight: 22 },
+  aiClose: { minWidth: 44, minHeight: 44, paddingHorizontal: spacing.xs, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
+  aiCloseHover: { backgroundColor: colors.sheetSubtle },
+  aiCloseText: { color: colors.inkSoft, fontSize: 15, fontWeight: '600' },
+  aiDesktopFieldLabel: { marginTop: spacing.lg, paddingHorizontal: spacing.xl, color: colors.inkFaint, fontSize: 14, fontWeight: '600' },
+  aiComposer: { minHeight: 60, marginHorizontal: spacing.lg, marginTop: spacing.md, padding: spacing.sm, paddingLeft: spacing.md, flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm, borderWidth: 1, borderColor: colors.line, borderRadius: 20, backgroundColor: colors.paper },
+  aiDesktopComposer: { marginHorizontal: spacing.xl, marginTop: spacing.xs },
+  aiComposerActive: { borderColor: colors.life, backgroundColor: colors.sheet },
+  aiInput: { minWidth: 0, flex: 1, minHeight: 44, maxHeight: 116, paddingHorizontal: 0, paddingVertical: 10, color: colors.ink, fontSize: 16, lineHeight: 24, textAlignVertical: 'top', backgroundColor: 'transparent' },
+  aiComposerActions: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
+  aiSubmit: { minWidth: 64, minHeight: 44, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 14, backgroundColor: colors.life },
+  aiSubmitHover: { backgroundColor: colors.lifeDeep },
+  aiSubmitText: { color: colors.onLife, fontSize: 16, fontWeight: '700' },
+  aiPreview: { minWidth: 0, flex: 1, minHeight: 44, paddingVertical: 10, justifyContent: 'center' },
+  aiPreviewText: { color: colors.ink, fontSize: 16, lineHeight: 24 },
+  aiPreviewPlaceholder: { color: colors.inkFaint, fontSize: 16, lineHeight: 24 },
   aiPreviewHighlight: { backgroundColor: colors.sunLight, color: colors.sunInk },
+  aiError: { marginTop: spacing.sm, paddingHorizontal: spacing.lg, color: colors.danger, fontSize: 14, lineHeight: 20 },
+  aiExamples: { marginTop: spacing.sm, paddingHorizontal: spacing.lg, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  aiExamplesLabel: { color: colors.inkFaint, fontSize: 14 },
+  aiChip: { minHeight: 44, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 22, backgroundColor: colors.paper },
+  aiChipHover: { borderColor: colors.lifeLine, backgroundColor: colors.lifeLight },
+  aiChipText: { color: colors.inkSoft, fontSize: 14 },
+  aiDesktopInset: { paddingHorizontal: spacing.xl },
   aiDictationBarStage: { marginTop: spacing.md, paddingHorizontal: spacing.lg },
   aiDesktopDictationBarStage: { paddingHorizontal: spacing.xl },
-  aiActions: { marginTop: spacing.md, paddingHorizontal: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  aiDesktopActions: { marginTop: spacing.lg, paddingHorizontal: spacing.xl, justifyContent: 'flex-end' },
-  aiDesktopShortcut: { marginRight: 'auto', color: colors.inkFaint, fontSize: typography.size.meta },
-  aiActionMobile: { flex: 1 },
-  aiCancel: { minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.sheetSubtle },
-  aiDesktopCancel: { minWidth: 72, minHeight: 38, paddingHorizontal: spacing.md, borderRadius: 10 },
-  aiCancelHover: { backgroundColor: colors.line },
-  aiCancelText: { color: colors.inkSoft, fontSize: typography.size.caption, fontWeight: '700' },
-  aiConfirm: { minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.life },
-  aiDesktopConfirm: { minWidth: 88, minHeight: 38, paddingHorizontal: spacing.lg, borderRadius: 10 },
-  aiConfirmHover: { backgroundColor: colors.lifeDeep },
-  aiConfirmText: { color: colors.onLife, fontSize: typography.size.caption, fontWeight: '800' },
+  aiDesktopShortcut: { marginTop: spacing.sm, color: colors.inkFaint, fontSize: 12, textAlign: 'right' },
   headerActions: { flexDirection: 'row', alignItems: 'center' },
   desktopContent: { paddingHorizontal: 24, paddingTop: spacing.lg, paddingBottom: spacing.xxl },
   desktopStats: { flexDirection: 'row', gap: spacing.md },

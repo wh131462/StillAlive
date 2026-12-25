@@ -130,8 +130,8 @@ export default function SettingsScreen() {
         <Text style={styles.eyebrow}>VOICE</Text>
         <View style={styles.group}>
           <Entry
-            icon="waveform.and.mic"
-            androidIcon="speech_to_text"
+            icon="mic"
+            androidIcon="mic"
             badge={{ label: voiceBadge, active: voiceModel.phase === 'ready' }}
             hint={voiceHint}
             label="语音转文字"

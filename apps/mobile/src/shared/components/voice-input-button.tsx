@@ -43,7 +43,7 @@ export default function VoiceInputButton({ onPress, disabled = false, size = 32,
         <Text style={[styles.progressText, { fontSize: Math.max(8, Math.round(size * 0.29)) }]}>{percent === null ? '…' : `${percent}%`}</Text>
       ) : (
         <SymbolView
-          name={{ android: 'speech_to_text', ios: 'waveform.and.mic', web: 'speech_to_text' }}
+          name={{ android: 'mic', ios: 'mic', web: 'mic' }}
           size={Math.round(size * 0.5)}
           tintColor={disabled ? colors.inkFaint : colors.life}
           type="hierarchical"

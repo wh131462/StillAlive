@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { RelativePathString } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { ActivityIndicator, Animated, Keyboard, LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, Animated, Keyboard, LayoutAnimation, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 import type { ComponentProps } from 'react';
 import * as Clipboard from 'expo-clipboard';
+import { Defs, LinearGradient, Rect, Stop, Svg } from 'react-native-svg';
 import { colors, spacing, typography } from '@still-alive/tokens';
 import { useAi } from '../../application/ai/ai-provider';
 import { createChatId, useChatHistory } from '../../application/ai/chat-history-provider';
@@ -36,9 +37,12 @@ import { useVoiceModel } from '../../application/voice-input/voice-model-provide
 import { composeTextDictation, createTextDictationSnapshot } from '../../application/voice-input/text-dictation';
 import type { TextDictationSnapshot } from '../../application/voice-input/text-dictation';
 import VoiceInputButton from '../../shared/components/voice-input-button';
-import InlineDictationStatus from '../../shared/components/inline-dictation-status';
+import { fillVoiceWaveform } from '../../shared/core/voice-waveform';
 
 const SUGGESTIONS = ['我最常和谁见面？', '今年花了多少？', '我最近在听什么？', '下个月谁过生日？'];
+const HOLD_TO_TALK_CANCEL_DISTANCE = 56;
+const HOLD_TO_TALK_WAVE_BARS = 38;
+const DESKTOP_VOICE_WAVE_BARS = 64;
 
 interface FailureState {
   question: string;
@@ -187,7 +191,9 @@ function dayBucket(iso: string, now = Date.now()): string {
 export default function AiChatScreen() {
   const router = useRouter();
   const desktop = isDesktopShell();
+  const canHoldToTalk = !desktop && Platform.OS !== 'web';
   const { height: windowHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ ask?: string; postId?: string; auto?: string }>();
   const ai = useAi();
   const chat = useChatHistory();
@@ -214,17 +220,28 @@ export default function AiChatScreen() {
   const [actionState, setActionState] = useState<Record<string, { status: 'running' | 'error'; error?: string }>>({});
   const [expandedSources, setExpandedSources] = useState<Record<string, boolean>>({});
   const [citationPreview, setCitationPreview] = useState<{ citationId: string; source: AiConversationSource | null } | null>(null);
+  const [voiceMode, setVoiceMode] = useState(false);
+  const [voiceModePreparing, setVoiceModePreparing] = useState(false);
+  const [voiceHolding, setVoiceHolding] = useState(false);
+  const [voiceCancelArmed, setVoiceCancelArmed] = useState(false);
   const inputRef = useRef<TextInput>(null);
   const inputSelectionRef = useRef<{ start: number; end: number }>({ start: 0, end: 0 });
   const inputSelectionKnownRef = useRef(false);
   const voiceSnapshotRef = useRef<TextDictationSnapshot | null>(null);
   const voiceCommittedRef = useRef(false);
   const voicePhaseRef = useRef<'idle' | 'preparing' | 'listening' | 'finishing'>('idle');
+  const holdToSendRef = useRef(false);
+  const holdFinalRef = useRef<string | null>(null);
+  const holdStartRef = useRef<Promise<boolean> | null>(null);
   const [forcedSelection, setForcedSelection] = useState<{ start: number; end: number } | null>(null);
   const voiceModel = useVoiceModel();
   const voiceDictation = useVoiceDictation({
     onFinal: (finalText) => {
       voiceCommittedRef.current = true;
+      holdFinalRef.current = finalText;
+      if (holdToSendRef.current) {
+        return;
+      }
       const snapshot = voiceSnapshotRef.current;
       if (!snapshot) {
         setInput(finalText);
@@ -238,7 +255,7 @@ export default function AiChatScreen() {
     },
   });
   const voiceActive = voiceDictation.phase !== 'idle';
-  const voicePreview = voiceSnapshotRef.current ? composeTextDictation(voiceSnapshotRef.current, voiceDictation.text) : null;
+  const showDesktopVoiceOverlay = desktop && (voiceDictation.phase === 'listening' || voiceDictation.phase === 'finishing');
 
   useEffect(() => {
     if (voiceDictation.phase === 'preparing') voiceCommittedRef.current = false;
@@ -261,12 +278,50 @@ export default function AiChatScreen() {
     return () => clearTimeout(timer);
   }, [forcedSelection]);
 
+  useEffect(() => {
+    if (!showDesktopVoiceOverlay) return;
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      voiceDictation.cancel();
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [showDesktopVoiceOverlay, voiceDictation.cancel]);
+
   const startVoiceDictation = () => {
     if (voiceDictation.busy || thinking) return;
+    inputRef.current?.blur();
     voiceSnapshotRef.current = createTextDictationSnapshot(input, inputSelectionKnownRef.current ? inputSelectionRef.current : null);
     voiceCommittedRef.current = false;
     Keyboard.dismiss();
     void voiceDictation.start();
+  };
+
+  const enterVoiceMode = async (): Promise<void> => {
+    if (thinking || voiceModePreparing || voiceDictation.busy) return;
+    if (!canHoldToTalk) {
+      startVoiceDictation();
+      return;
+    }
+    Keyboard.dismiss();
+    setVoiceModePreparing(true);
+    try {
+      // 首次使用先复用现有模型弹层；下载成功后再切换到按住说话。
+      const ready = await voiceModel.ensureReady();
+      if (ready) setVoiceMode(true);
+    } finally {
+      setVoiceModePreparing(false);
+    }
+  };
+
+  const exitVoiceMode = () => {
+    if (voiceDictation.busy) voiceDictation.cancel();
+    holdStartRef.current = null;
+    setVoiceHolding(false);
+    setVoiceCancelArmed(false);
+    setVoiceMode(false);
+    requestAnimationFrame(() => inputRef.current?.focus());
   };
 
   const ensureIndexed = knowledge.ensureIndexed;
@@ -372,9 +427,9 @@ export default function AiChatScreen() {
     return summary ? [summaryHistoryMessage(summary), ...packed] : packed;
   }, [ai.defaultProvider?.contextTier, ai.defaultProvider?.modelId, ai.defaultProvider?.modelsJson, runCompaction]);
 
-  const send = useCallback(async (question: string, options?: { saveQuestion?: boolean; fresh?: boolean }) => {
+  const send = useCallback(async (question: string, options?: { saveQuestion?: boolean; fresh?: boolean; fromVoice?: boolean }) => {
     const trimmed = question.trim();
-    if (!trimmed || thinking || voiceDictation.busy) return;
+    if (!trimmed || thinking || (voiceDictation.busy && !options?.fromVoice)) return;
     if (!ai.enabled) {
       feedback.alert('AI 功能未启用', '请先在设置里启用并添加服务商。');
       return;
@@ -484,6 +539,61 @@ export default function AiChatScreen() {
   const stop = () => {
     abortRef.current?.abort();
     setThinking(false);
+  };
+
+  const sendDesktopVoice = async (): Promise<void> => {
+    if (voiceDictation.phase !== 'listening' || !ai.enabled) return;
+    const snapshot = voiceSnapshotRef.current;
+    voiceCommittedRef.current = true;
+    holdToSendRef.current = true;
+    holdFinalRef.current = null;
+    try {
+      await voiceDictation.stop();
+    } finally {
+      holdToSendRef.current = false;
+    }
+    const finalText = (holdFinalRef.current ?? '').trim();
+    holdFinalRef.current = null;
+    if (!finalText) return;
+    const question = (snapshot ? composeTextDictation(snapshot, finalText).value : finalText).trim();
+    if (question) void send(question, { fromVoice: true });
+  };
+
+  const startHoldToTalk = () => {
+    if (thinking || voiceDictation.busy || voiceHolding || holdToSendRef.current) return;
+    voiceCommittedRef.current = false;
+    voiceSnapshotRef.current = createTextDictationSnapshot(input, inputSelectionKnownRef.current ? inputSelectionRef.current : null);
+    holdFinalRef.current = null;
+    setVoiceCancelArmed(false);
+    setVoiceHolding(true);
+    holdStartRef.current = voiceDictation.start();
+  };
+
+  const finishHoldToTalk = async (cancelled: boolean): Promise<void> => {
+    setVoiceCancelArmed(false);
+    if (cancelled) {
+      voiceDictation.cancel();
+      holdStartRef.current = null;
+      setVoiceHolding(false);
+      return;
+    }
+    const started = holdStartRef.current ? await holdStartRef.current : false;
+    holdStartRef.current = null;
+    if (!started) {
+      setVoiceHolding(false);
+      return;
+    }
+    holdFinalRef.current = null;
+    await voiceDictation.stop();
+    const finalText = (holdFinalRef.current ?? '').trim();
+    holdFinalRef.current = null;
+    if (!finalText) {
+      setVoiceHolding(false);
+      return;
+    }
+    setVoiceMode(false);
+    setVoiceHolding(false);
+    setTimeout(() => inputRef.current?.focus(), 0);
   };
 
   const startNewConversation = () => {
@@ -697,7 +807,20 @@ export default function AiChatScreen() {
     return null;
   }, [citationPreview, people, posts]);
 
-  return <SafeAreaView style={styles.safeArea}>
+  const showHoldToTalkComposer = canHoldToTalk && voiceMode;
+  const showVoiceHoldOverlay = canHoldToTalk && voiceMode && (voiceHolding || voiceDictation.phase !== 'idle');
+  const voiceOverlayHeight = Math.min(390, Math.max(280, Math.round(windowHeight * 0.42)));
+  const effortChip = supportsReasoningEffort ? (
+    <Pressable accessibilityLabel={`调整深度思考，当前${AI_REASONING_EFFORT_LABELS[activeEffort]}`} accessibilityRole="button" hitSlop={8} onPress={() => setEffortOpen(true)} style={({ pressed }) => [styles.effortChip, effortActive && styles.effortChipActive, pressed && styles.pressed]}>
+      <SymbolView name={{ android: 'flare', ios: 'sparkle', web: 'flare' }} size={16} tintColor={effortActive ? colors.life : colors.inkFaint} type="hierarchical" />
+      <Text style={[styles.effortChipLabel, effortActive && styles.effortChipLabelActive]}>深度思考</Text>
+      <View style={[styles.effortChipDivider, effortActive && styles.effortChipDividerActive]} />
+      <Text style={[styles.effortChipValue, effortActive && styles.effortChipValueActive]}>{AI_REASONING_EFFORT_LABELS[activeEffort]}</Text>
+    </Pressable>
+  ) : null;
+
+  return <View style={styles.safeArea}>
+    <SafeAreaView style={styles.flex}>
     <ToolPageHeader
       leading={desktop && historyCollapsed ? (
         <ToolPageHeaderAction accessibilityLabel="显示历史对话" onPress={() => setHistoryCollapsed(false)}>
@@ -882,35 +1005,28 @@ export default function AiChatScreen() {
         ) : null}
       </View>
 
-      <View style={styles.composer}>
-        <View style={[styles.composerCard, voiceActive && styles.composerCardDictating]}>
-          {voiceActive ? (
+      <View style={[styles.composer, showVoiceHoldOverlay && styles.composerHidden]}>
+        <View accessibilityElementsHidden={showDesktopVoiceOverlay} importantForAccessibility={showDesktopVoiceOverlay ? 'no-hide-descendants' : 'auto'} style={[styles.composerCard, voiceActive && styles.composerCardDictating, showDesktopVoiceOverlay && styles.composerUnderlayHidden]} testID="ai-chat-composer-card">
+          {showHoldToTalkComposer ? (
             <>
-              <View style={styles.composerPreview} testID="ai-chat-dictation-preview">
-                {voicePreview && voicePreview.value.length > 0 ? (
-                  <Text style={styles.composerPreviewText}>
-                    {voicePreview.before}
-                    <Text style={styles.composerDictationHighlight}>{voicePreview.dictation}</Text>
-                    {voicePreview.after}
-                  </Text>
-                ) : <Text style={styles.composerPreviewPlaceholder}>正在听写…</Text>}
-              </View>
-              <View style={styles.composerDictationFooter}>
-                <InlineDictationStatus elapsedMs={voiceDictation.elapsedMs} onCancel={voiceDictation.cancel} style={styles.composerDictationStatus} />
-                <Pressable
-                  accessibilityLabel="结束听写"
-                  accessibilityRole="button"
-                  disabled={voiceDictation.phase !== 'listening'}
-                  hitSlop={4}
-                  onPress={() => void voiceDictation.stop()}
-                  style={({ pressed }) => [
-                    styles.sendButton,
-                    voiceDictation.phase !== 'listening' && styles.sendButtonInactive,
-                    pressed && styles.pressed,
-                  ]}
-                  testID="ai-chat-dictation-stop-button"
-                >
-                  <SymbolView name={{ android: 'stop', ios: 'stop.fill', web: 'stop' }} size={15} tintColor={colors.onLife} type="hierarchical" />
+              <HoldToTalkButton
+                active={voiceHolding}
+                disabled={thinking}
+                label={thinking ? 'AI 正在回答…' : '按住说话'}
+                onCancelArm={setVoiceCancelArmed}
+                onRelease={(cancelled) => { void finishHoldToTalk(cancelled); }}
+                onStart={startHoldToTalk}
+              />
+              <View style={styles.composerFooter}>
+                {effortChip}
+                <View style={styles.composerSpacer} />
+                {thinking ? (
+                  <Pressable accessibilityLabel="停止生成" accessibilityRole="button" hitSlop={4} onPress={stop} style={({ pressed }) => [styles.sendButton, pressed && styles.pressed]}>
+                    <SymbolView name={{ android: 'stop', ios: 'stop.fill', web: 'stop' }} size={15} tintColor={colors.onLife} type="hierarchical" />
+                  </Pressable>
+                ) : null}
+                <Pressable accessibilityLabel="切换到键盘输入" accessibilityRole="button" hitSlop={8} onPress={exitVoiceMode} style={({ pressed }) => [styles.voiceKeyboardButton, pressed && styles.pressed]} testID="ai-voice-mode-keyboard">
+                  <SymbolView name={{ android: 'keyboard', ios: 'keyboard', web: 'keyboard' }} size={22} tintColor={colors.inkSoft} type="hierarchical" />
                 </Pressable>
               </View>
             </>
@@ -918,7 +1034,7 @@ export default function AiChatScreen() {
             <>
               <TextInput
                 autoCorrect={false}
-                editable={!thinking}
+                editable={!thinking && !voiceDictation.busy}
                 multiline
                 onChangeText={(text) => { setInput(text); inputSelectionKnownRef.current = false; }}
                 onSelectionChange={(event) => {
@@ -934,14 +1050,9 @@ export default function AiChatScreen() {
                 value={input}
               />
               <View style={styles.composerFooter}>
-                {supportsReasoningEffort ? <Pressable accessibilityLabel={`调整深度思考，当前${AI_REASONING_EFFORT_LABELS[activeEffort]}`} accessibilityRole="button" hitSlop={8} onPress={() => setEffortOpen(true)} style={({ pressed }) => [styles.effortChip, effortActive && styles.effortChipActive, pressed && styles.pressed]}>
-                  <SymbolView name={{ android: 'flare', ios: 'sparkle', web: 'flare' }} size={16} tintColor={effortActive ? colors.life : colors.inkFaint} type="hierarchical" />
-                  <Text style={[styles.effortChipLabel, effortActive && styles.effortChipLabelActive]}>深度思考</Text>
-                  <View style={[styles.effortChipDivider, effortActive && styles.effortChipDividerActive]} />
-                  <Text style={[styles.effortChipValue, effortActive && styles.effortChipValueActive]}>{AI_REASONING_EFFORT_LABELS[activeEffort]}</Text>
-                </Pressable> : null}
+                {effortChip}
                 <View style={styles.composerSpacer} />
-                <VoiceInputButton disabled={thinking} downloadProgress={voiceModel.phase === 'downloading' ? voiceModel.progress : undefined} onPress={startVoiceDictation} size={30} testID="ai-voice-input-button" />
+                {(desktop || canHoldToTalk) ? <VoiceInputButton disabled={thinking || voiceModePreparing} downloadProgress={voiceModel.phase === 'downloading' ? voiceModel.progress : undefined} onPress={() => { void enterVoiceMode(); }} size={30} testID="ai-voice-input-button" /> : null}
                 <Pressable accessibilityLabel={thinking ? '停止生成' : '发送'} accessibilityRole="button" hitSlop={4} disabled={thinking ? false : (!input.trim() || !ai.enabled)} onPress={thinking ? stop : () => void send(input)} style={({ pressed }) => [styles.sendButton, !thinking && (!input.trim() || !ai.enabled) && styles.sendButtonInactive, pressed && styles.pressed]}>
                   {thinking ? <SymbolView name={{ android: 'stop', ios: 'stop.fill', web: 'stop' }} size={15} tintColor={colors.onLife} type="hierarchical" /> : <SymbolView name={{ android: 'arrow_upward', ios: 'arrow.up', web: 'arrow_upward' }} size={16} tintColor={colors.onLife} type="hierarchical" />}
                 </Pressable>
@@ -949,6 +1060,18 @@ export default function AiChatScreen() {
             </>
           )}
         </View>
+        {showDesktopVoiceOverlay ? (
+          <DesktopVoiceOverlay
+            canSend={ai.enabled && voiceDictation.phase === 'listening' && voiceDictation.text.trim().length > 0}
+            canStop={voiceDictation.phase === 'listening'}
+            onCancel={voiceDictation.cancel}
+            onSend={() => { void sendDesktopVoice(); }}
+            onStop={() => { void voiceDictation.stop(); }}
+            text={voiceDictation.text}
+            visible={showDesktopVoiceOverlay}
+            waveform={voiceDictation.waveform}
+          />
+        ) : null}
       </View>
     </AppKeyboardAvoidingView>
     </View>
@@ -1031,7 +1154,18 @@ export default function AiChatScreen() {
         {chat.conversations.length ? <Pressable accessibilityRole="button" onPress={clearHistory} style={({ pressed }) => [styles.sheetDangerRow, pressed && styles.pressed]}><Text style={styles.sheetDanger}>清空历史对话</Text></Pressable> : null}
       </View>
     </DraggableBottomSheet>}
-  </SafeAreaView>;
+    </SafeAreaView>
+    {showVoiceHoldOverlay ? (
+      <VoiceHoldOverlay
+        cancelArmed={voiceCancelArmed}
+        finishing={voiceDictation.phase === 'finishing'}
+        height={voiceOverlayHeight}
+        paddingBottom={Math.max(insets.bottom + 20, 34)}
+        text={voiceDictation.text}
+        waveform={voiceDictation.waveform}
+      />
+    ) : null}
+  </View>;
 }
 
 function DesktopAiHistorySidebar({
@@ -1248,6 +1382,177 @@ function AiActionCard({ actionState, onDismiss, onRun, prepared }: {
   </View>;
 }
 
+function HoldToTalkButton({ active, disabled, label, onCancelArm, onRelease, onStart }: {
+  active: boolean;
+  disabled: boolean;
+  label: string;
+  onCancelArm(armed: boolean): void;
+  onRelease(cancelled: boolean): void;
+  onStart(): void;
+}) {
+  const latestRef = useRef({ active, disabled, onCancelArm, onRelease, onStart });
+  latestRef.current = { active, disabled, onCancelArm, onRelease, onStart };
+  const cancelArmedRef = useRef(false);
+  const responder = useMemo(() => PanResponder.create({
+    onStartShouldSetPanResponder: () => !latestRef.current.disabled,
+    onMoveShouldSetPanResponder: () => !latestRef.current.disabled,
+    onPanResponderGrant: () => {
+      cancelArmedRef.current = false;
+      latestRef.current.onCancelArm(false);
+      latestRef.current.onStart();
+    },
+    onPanResponderMove: (_event, gesture) => {
+      const armed = gesture.dy <= -HOLD_TO_TALK_CANCEL_DISTANCE;
+      if (armed === cancelArmedRef.current) return;
+      cancelArmedRef.current = armed;
+      latestRef.current.onCancelArm(armed);
+    },
+    onPanResponderRelease: (_event, gesture) => {
+      cancelArmedRef.current = false;
+      latestRef.current.onCancelArm(false);
+      latestRef.current.onRelease(gesture.dy <= -HOLD_TO_TALK_CANCEL_DISTANCE);
+    },
+    onPanResponderTerminate: () => {
+      cancelArmedRef.current = false;
+      latestRef.current.onCancelArm(false);
+      latestRef.current.onRelease(true);
+    },
+    onPanResponderTerminationRequest: () => false,
+    onShouldBlockNativeResponder: () => true,
+  }), []);
+  return (
+    <View
+      accessibilityHint="按住说话，松手转文字；向上滑动可取消"
+      accessibilityLabel={label}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      accessible
+      collapsable={false}
+      onAccessibilityTap={() => {
+        const latest = latestRef.current;
+        if (latest.disabled) return;
+        if (latest.active) latest.onRelease(false);
+        else latest.onStart();
+      }}
+      style={[styles.holdToTalkButton, active && styles.holdToTalkButtonActive, disabled && styles.holdToTalkButtonDisabled]}
+      testID="ai-hold-to-talk-button"
+      {...responder.panHandlers}
+    >
+      <Text style={[styles.holdToTalkButtonText, disabled && styles.holdToTalkButtonTextDisabled]}>{label}</Text>
+    </View>
+  );
+}
+
+function VoiceHoldOverlay({ cancelArmed, finishing, height, paddingBottom, text, waveform }: { cancelArmed: boolean; finishing: boolean; height: number; paddingBottom: number; text: string; waveform: number[] }) {
+  const bars = fillVoiceWaveform(waveform, HOLD_TO_TALK_WAVE_BARS).map((level) => 6 + Math.round(level * 32));
+  return (
+    <View pointerEvents="none" style={[styles.voiceHoldOverlay, { height }]}>
+      <Svg height="100%" style={StyleSheet.absoluteFill} width="100%">
+        <Defs>
+          <LinearGradient id="voiceHoldGradient" x1="0" x2="0" y1="0" y2="1">
+            <Stop offset="0" stopColor={colors.paper} stopOpacity="0" />
+            <Stop offset="0.32" stopColor={colors.lifeLight} stopOpacity="0.88" />
+            <Stop offset="0.76" stopColor={colors.life} stopOpacity="0.98" />
+            <Stop offset="1" stopColor={colors.lifeDeep} stopOpacity="1" />
+          </LinearGradient>
+        </Defs>
+        <Rect fill="url(#voiceHoldGradient)" height="100%" width="100%" x="0" y="0" />
+      </Svg>
+      <View style={[styles.voiceHoldContent, { paddingBottom }]}>
+        {text ? <Text numberOfLines={2} style={styles.voiceHoldTranscript}>{text}</Text> : null}
+        <Text style={[styles.voiceHoldHint, cancelArmed && styles.voiceHoldHintCancel]}>{cancelArmed ? '松开取消' : finishing ? '正在转成文字…' : '松手转文字，上滑取消'}</Text>
+        <View style={styles.voiceHoldWave}>
+          {bars.map((barHeight, index) => (
+            <View key={index} style={[styles.voiceHoldWaveBar, { height: barHeight }]} />
+          ))}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function VoiceOverlayControl({ accessibilityLabel, disabled = false, icon, onPress, size = 30, testID, tone = 'ghost' }: {
+  accessibilityLabel: string;
+  disabled?: boolean;
+  icon: ComponentProps<typeof SymbolView>['name'];
+  onPress(): void;
+  size?: number;
+  testID?: string;
+  tone?: 'ghost' | 'primary';
+}) {
+  const [hovered, setHovered] = useState(false);
+  const primary = tone === 'primary';
+  return (
+    <Pressable
+      accessibilityLabel={accessibilityLabel}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      hitSlop={6}
+      onHoverIn={() => setHovered(true)}
+      onHoverOut={() => setHovered(false)}
+      onPress={onPress}
+      testID={testID}
+      style={({ pressed }) => [
+        styles.desktopVoiceControl,
+        { width: size, height: size, borderRadius: size / 2 },
+        primary && styles.desktopVoiceControlPrimary,
+        hovered && !disabled && (primary ? styles.desktopVoiceControlPrimaryHover : styles.desktopVoiceControlHover),
+        disabled && styles.desktopVoiceControlDisabled,
+        pressed && styles.pressed,
+      ]}
+    >
+      <SymbolView name={icon} size={primary ? 16 : 15} tintColor={primary ? colors.codeBackground : colors.codeForeground} type="hierarchical" />
+    </Pressable>
+  );
+}
+
+function DesktopVoiceOverlay({ canSend, canStop, onCancel, onSend, onStop, text, visible, waveform }: {
+  canSend: boolean;
+  canStop: boolean;
+  onCancel(): void;
+  onSend(): void;
+  onStop(): void;
+  text: string;
+  visible: boolean;
+  waveform: number[];
+}) {
+  const [barCount, setBarCount] = useState(DESKTOP_VOICE_WAVE_BARS);
+  if (!visible) return null;
+  const hasText = text.trim().length > 0;
+  const bars = fillVoiceWaveform(waveform, barCount).map((level) => 5 + Math.round(level * 16));
+  return (
+    <View accessibilityLabel="语音输入" accessibilityViewIsModal style={styles.desktopVoiceRoot} testID="desktop-voice-overlay">
+      <View style={styles.desktopVoiceInput}>
+        {hasText ? (
+          <Text accessibilityLiveRegion="polite" numberOfLines={1} style={styles.desktopVoiceTranscript} testID="desktop-voice-transcript">{text}</Text>
+        ) : (
+          <Text accessibilityLiveRegion="polite" numberOfLines={1} style={styles.desktopVoicePlaceholder}>正在听你说话…</Text>
+        )}
+      </View>
+      <View style={styles.desktopVoiceDock}>
+        <VoiceOverlayControl accessibilityLabel="取消语音输入" icon={{ android: 'close', ios: 'xmark', web: 'close' }} onPress={onCancel} size={30} testID="desktop-voice-cancel" />
+        <View
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          onLayout={(event) => {
+            const width = event.nativeEvent.layout.width;
+            const next = Math.max(12, Math.min(DESKTOP_VOICE_WAVE_BARS, Math.floor((width + 3) / 5)));
+            setBarCount((current) => (current === next ? current : next));
+          }}
+          style={styles.desktopVoiceWave}
+        >
+          {bars.map((barHeight, index) => (
+            <View key={index} style={[styles.desktopVoiceWaveBar, { height: barHeight }]} />
+          ))}
+        </View>
+        <VoiceOverlayControl accessibilityLabel="结束听写" disabled={!canStop} icon={{ android: 'stop', ios: 'stop.fill', web: 'stop' }} onPress={onStop} size={28} testID="desktop-voice-stop" />
+        <VoiceOverlayControl accessibilityLabel="发送语音内容" disabled={!canSend} icon={{ android: 'arrow_upward', ios: 'arrow.up', web: 'arrow_upward' }} onPress={onSend} size={30} testID="desktop-voice-send" tone="primary" />
+      </View>
+    </View>
+  );
+}
+
 const styles = createThemedStyles(() => ({
   safeArea: { flex: 1, backgroundColor: colors.paper },
   flex: { flex: 1 },
@@ -1363,16 +1668,37 @@ const styles = createThemedStyles(() => ({
   memoryToast: { marginTop: spacing.lg, minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   memoryToastText: { flex: 1, color: colors.inkFaint, fontSize: typography.size.caption },
   memoryToastAction: { color: colors.ink, fontSize: typography.size.caption, fontWeight: '600' },
-  composer: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 },
+  composer: { position: 'relative', paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 },
+  composerHidden: { opacity: 0 },
+  composerUnderlayHidden: { opacity: 0 },
   composerCard: { paddingTop: 12, paddingHorizontal: 14, paddingBottom: 10, borderRadius: 20, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.sheet, ...floatingShadow() },
   composerCardDictating: { borderColor: colors.lifeLine },
+  holdToTalkButton: { minHeight: 60, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
+  holdToTalkButtonActive: { backgroundColor: colors.lifeLight },
+  holdToTalkButtonDisabled: { opacity: 0.68 },
+  holdToTalkButtonText: { color: colors.ink, fontSize: 16, fontWeight: '600', letterSpacing: 0.2 },
+  holdToTalkButtonTextDisabled: { color: colors.inkSoft },
+  voiceKeyboardButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 16 },
+  voiceHoldOverlay: { position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 30, elevation: 24, overflow: 'hidden', borderTopLeftRadius: 28, borderTopRightRadius: 28 },
+  voiceHoldContent: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 12, paddingHorizontal: 24, paddingTop: 24 },
+  voiceHoldTranscript: { maxWidth: 320, color: colors.onLife, fontSize: 16, fontWeight: '600', lineHeight: 24, textAlign: 'center' },
+  voiceHoldHint: { color: colors.onLifeMuted, fontSize: 13, lineHeight: 18 },
+  voiceHoldHintCancel: { color: colors.onLife, fontWeight: '700' },
+  voiceHoldWave: { height: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3 },
+  voiceHoldWaveBar: { width: 3, minHeight: 4, borderRadius: 2, backgroundColor: colors.onLife, opacity: 0.78 },
+  desktopVoiceRoot: { position: 'absolute', top: 6, right: 16, bottom: 10, left: 16, zIndex: 2, justifyContent: 'space-between', paddingTop: 12, paddingHorizontal: 14, paddingBottom: 10, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.1)', borderRadius: 20, backgroundColor: colors.codeBackground, overflow: 'hidden', ...floatingShadow() },
+  desktopVoiceInput: { flex: 1, minHeight: 38, justifyContent: 'center' },
+  desktopVoiceTranscript: { color: colors.codeForeground, fontSize: 15, lineHeight: 22 },
+  desktopVoicePlaceholder: { color: colors.codeForeground, fontSize: 15, lineHeight: 22, opacity: 0.46 },
+  desktopVoiceDock: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 32, marginTop: 4 },
+  desktopVoiceWave: { flex: 1, height: 22, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, overflow: 'hidden' },
+  desktopVoiceWaveBar: { width: 2, minHeight: 3, borderRadius: 1, backgroundColor: colors.codeForeground, opacity: 0.5 },
+  desktopVoiceControl: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.22)', backgroundColor: 'transparent' },
+  desktopVoiceControlHover: { backgroundColor: 'rgba(255, 255, 255, 0.08)' },
+  desktopVoiceControlPrimary: { borderWidth: 0, backgroundColor: colors.sun },
+  desktopVoiceControlPrimaryHover: { opacity: 0.88 },
+  desktopVoiceControlDisabled: { opacity: 0.3 },
   composerInput: { minHeight: 38, maxHeight: 120, paddingTop: 2, paddingBottom: 6, color: colors.ink, fontSize: 15, lineHeight: 22, textAlignVertical: 'top' },
-  composerPreview: { minHeight: 38, paddingTop: 2, paddingBottom: 6 },
-  composerPreviewText: { color: colors.ink, fontSize: 15, lineHeight: 22 },
-  composerPreviewPlaceholder: { color: colors.inkFaint, fontSize: 15, lineHeight: 22 },
-  composerDictationHighlight: { backgroundColor: colors.sunLight, color: colors.sunInk },
-  composerDictationFooter: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: 4 },
-  composerDictationStatus: { flex: 1 },
   composerFooter: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: 4 },
   composerSpacer: { flex: 1 },
   effortChip: { height: 30, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, borderRadius: 15, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.paper },

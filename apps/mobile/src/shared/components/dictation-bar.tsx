@@ -2,8 +2,9 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 import { colors, typography } from '@still-alive/tokens';
 import { createThemedStyles, TABULAR_NUMS } from '../theme/app-theme';
+import { fillVoiceWaveform } from '../core/voice-waveform';
 
-const WAVE_HEIGHTS = [7, 12, 18, 10, 21, 14, 8, 17, 11, 20, 13, 9, 16, 10, 7, 13];
+const WAVE_BAR_COUNT = 16;
 
 export function formatDictationTime(elapsedMs: number): string {
   const totalSeconds = Math.max(0, Math.floor(elapsedMs / 1000));
@@ -14,6 +15,7 @@ export function formatDictationTime(elapsedMs: number): string {
 
 interface DictationBarProps {
   elapsedMs: number;
+  waveform: number[];
   onCancel(): void;
   onStop(): void;
 }
@@ -22,7 +24,8 @@ interface DictationBarProps {
  * 听写时替代底部工具栏的 54px 声音条。它不承载识别文本：
  * 文字始终在输入区原位显示，这条只负责状态、计时、取消与结束。
  */
-export default function DictationBar({ elapsedMs, onCancel, onStop }: DictationBarProps) {
+export default function DictationBar({ elapsedMs, waveform, onCancel, onStop }: DictationBarProps) {
+  const bars = fillVoiceWaveform(waveform, WAVE_BAR_COUNT).map((level) => 4 + Math.round(level * 18));
   return (
     <View accessibilityLabel="正在听写" style={styles.bar}>
       <View style={styles.state}>
@@ -31,7 +34,7 @@ export default function DictationBar({ elapsedMs, onCancel, onStop }: DictationB
       </View>
       <Text style={styles.time}>{formatDictationTime(elapsedMs)}</Text>
       <View style={styles.wave} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        {WAVE_HEIGHTS.map((height, index) => <View key={index} style={[styles.waveBar, { height }]} />)}
+        {bars.map((height, index) => <View key={index} style={[styles.waveBar, { height }]} />)}
       </View>
       <View style={styles.spacer} />
       <Pressable accessibilityLabel="取消听写" accessibilityRole="button" hitSlop={4} onPress={onCancel} style={({ pressed }) => [styles.cancel, pressed && styles.pressed]}>

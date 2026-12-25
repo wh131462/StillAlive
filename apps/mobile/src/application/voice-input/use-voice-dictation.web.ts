@@ -7,6 +7,7 @@ import { createVoiceRecognizer } from '../../infrastructure/voice-input/voice-re
 import type { VoiceRecognizer } from '../../infrastructure/voice-input/voice-recognizer';
 import { useVoiceModel } from './voice-model-provider';
 import type { VoiceDictationController, VoiceDictationPhase, UseVoiceDictationOptions } from './voice-dictation.types';
+import { appendVoiceWaveform, computeVoiceWaveform } from '../../shared/core/voice-waveform';
 
 function errorMessage(cause: unknown): string {
   if (cause instanceof Error && cause.message) return cause.message;
@@ -23,6 +24,7 @@ export function useVoiceDictation({ onFinal }: UseVoiceDictationOptions): VoiceD
   const [phase, setPhaseState] = useState<VoiceDictationPhase>('idle');
   const [text, setTextState] = useState('');
   const [elapsedMs, setElapsedMs] = useState(0);
+  const [waveform, setWaveformState] = useState<number[]>([]);
 
   const phaseRef = useRef<VoiceDictationPhase>('idle');
   const sessionIdRef = useRef(0);
@@ -48,6 +50,8 @@ export function useVoiceDictation({ onFinal }: UseVoiceDictationOptions): VoiceD
 
   const handleSamples = useCallback((samples: Float32Array) => {
     if (!acceptingRef.current || phaseRef.current !== 'listening') return;
+    const levels = computeVoiceWaveform(samples, 16000);
+    if (levels.length) setWaveformState((current) => appendVoiceWaveform(current, levels));
     const sessionId = sessionIdRef.current;
     chainRef.current = chainRef.current.then(async () => {
       if (sessionId !== sessionIdRef.current) return;
@@ -64,6 +68,7 @@ export function useVoiceDictation({ onFinal }: UseVoiceDictationOptions): VoiceD
       const recognizer = recognizerRef.current;
       recognizerRef.current = null;
       setText('');
+      setWaveformState([]);
       setElapsedMs(0);
       setPhase('idle');
       void recognizer?.dispose().catch(() => undefined);
@@ -79,6 +84,7 @@ export function useVoiceDictation({ onFinal }: UseVoiceDictationOptions): VoiceD
     recognizerRef.current = null;
     if (recognizer) await recognizer.dispose().catch(() => undefined);
     setText('');
+    setWaveformState([]);
     setElapsedMs(0);
     setPhase('idle');
   }, [setPhase, setText]);
@@ -97,6 +103,7 @@ export function useVoiceDictation({ onFinal }: UseVoiceDictationOptions): VoiceD
     captureRef.current?.stop();
     captureRef.current = null;
     setText('');
+    setWaveformState([]);
     setElapsedMs(0);
     setPhase('idle');
     cleanupRef.current = (async () => {
@@ -115,6 +122,7 @@ export function useVoiceDictation({ onFinal }: UseVoiceDictationOptions): VoiceD
     cancelRequestedRef.current = false;
     setPhase('preparing');
     setText('');
+    setWaveformState([]);
     setElapsedMs(0);
     startedAtRef.current = Date.now();
 
@@ -202,9 +210,10 @@ export function useVoiceDictation({ onFinal }: UseVoiceDictationOptions): VoiceD
     phase,
     text,
     elapsedMs,
+    waveform,
     busy: phase !== 'idle',
     start,
     stop,
     cancel,
-  }), [cancel, elapsedMs, phase, start, stop, text]);
+  }), [cancel, elapsedMs, phase, start, stop, text, waveform]);
 }

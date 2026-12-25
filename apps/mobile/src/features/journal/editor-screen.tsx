@@ -1162,7 +1162,7 @@ export default function EditorScreen() {
 
         {voiceActive ? (
           <View style={styles.voiceBarStage}>
-            <DictationBar elapsedMs={voiceDictation.elapsedMs} onCancel={voiceDictation.cancel} onStop={() => void voiceDictation.stop()} />
+            <DictationBar elapsedMs={voiceDictation.elapsedMs} waveform={voiceDictation.waveform} onCancel={voiceDictation.cancel} onStop={() => void voiceDictation.stop()} />
           </View>
         ) : null}
 

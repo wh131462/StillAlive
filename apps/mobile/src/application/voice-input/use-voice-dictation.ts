@@ -8,6 +8,7 @@ import { createVoiceRecognizer } from '../../infrastructure/voice-input/voice-re
 import type { VoiceRecognizer } from '../../infrastructure/voice-input/voice-recognizer';
 import { useVoiceModel } from './voice-model-provider';
 import type { VoiceDictationController, VoiceDictationPhase, UseVoiceDictationOptions } from './voice-dictation.types';
+import { appendVoiceWaveform, computeVoiceWaveform } from '../../shared/core/voice-waveform';
 
 const TARGET_SAMPLE_RATE = 16000;
 
@@ -46,6 +47,7 @@ export function useVoiceDictation({ onFinal }: UseVoiceDictationOptions): VoiceD
   const [phase, setPhaseState] = useState<VoiceDictationPhase>('idle');
   const [text, setTextState] = useState('');
   const [elapsedMs, setElapsedMs] = useState(0);
+  const [waveform, setWaveformState] = useState<number[]>([]);
 
   const phaseRef = useRef<VoiceDictationPhase>('idle');
   const sessionIdRef = useRef(0);
@@ -71,6 +73,8 @@ export function useVoiceDictation({ onFinal }: UseVoiceDictationOptions): VoiceD
   const onBuffer = useCallback((buffer: AudioStreamBuffer) => {
     if (!acceptingRef.current || phaseRef.current !== 'listening') return;
     const samples = resampleTo16k(new Float32Array(buffer.data), buffer.sampleRate);
+    const levels = computeVoiceWaveform(samples, TARGET_SAMPLE_RATE);
+    if (levels.length) setWaveformState((current) => appendVoiceWaveform(current, levels));
     const sessionId = sessionIdRef.current;
     chainRef.current = chainRef.current.then(async () => {
       if (sessionId !== sessionIdRef.current) return;
@@ -86,6 +90,7 @@ export function useVoiceDictation({ onFinal }: UseVoiceDictationOptions): VoiceD
       const recognizer = recognizerRef.current;
       recognizerRef.current = null;
       setText('');
+      setWaveformState([]);
       setElapsedMs(0);
       setPhase('idle');
       setAudioModeLater(false);
@@ -111,6 +116,7 @@ export function useVoiceDictation({ onFinal }: UseVoiceDictationOptions): VoiceD
     if (recognizer) await recognizer.dispose().catch(() => undefined);
     setAudioModeLater(false);
     setText('');
+    setWaveformState([]);
     setElapsedMs(0);
     setPhase('idle');
   }, [setPhase, setText]);
@@ -128,6 +134,7 @@ export function useVoiceDictation({ onFinal }: UseVoiceDictationOptions): VoiceD
     recognizerRef.current = null;
     try { audioStreamRef.current.stop(); } catch { /* 已停止 */ }
     setText('');
+    setWaveformState([]);
     setElapsedMs(0);
     setPhase('idle');
     cleanupRef.current = (async () => {
@@ -147,6 +154,7 @@ export function useVoiceDictation({ onFinal }: UseVoiceDictationOptions): VoiceD
     cancelRequestedRef.current = false;
     setPhase('preparing');
     setText('');
+    setWaveformState([]);
     setElapsedMs(0);
     startedAtRef.current = Date.now();
 
@@ -235,9 +243,10 @@ export function useVoiceDictation({ onFinal }: UseVoiceDictationOptions): VoiceD
     phase,
     text,
     elapsedMs,
+    waveform,
     busy: phase !== 'idle',
     start,
     stop,
     cancel,
-  }), [cancel, elapsedMs, phase, start, stop, text]);
+  }), [cancel, elapsedMs, phase, start, stop, text, waveform]);
 }
