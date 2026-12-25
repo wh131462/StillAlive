@@ -1,6 +1,6 @@
 {
-  "versionCode": 38,
-  "versionName": "1.1.29",
-  "apkUrl": "https://github.com/wh131462/StillAlive/releases/download/v1.1.29/still-alive-pro-v1.1.29.apk",
-  "releaseNotes": "记录新增“喜欢”标记，首页和详情都可直接切换；评论改为“昵称：正文”纯文字样式。\nAI 提问展示引用记录并可点开原文，支持按昨天、上周等时间范围查找，记录详情问询更聚焦；隐私人物的资料不再进入 AI。统一头像样式，摘抄解释、记账识别与日记生成更快，长回答不再超时。\n修复重复提问、引用角标与标签汇总异常，Android 选图排序更稳，AI 报错附带服务商说明。"
+  "versionCode": 39,
+  "versionName": "1.1.30",
+  "apkUrl": "https://github.com/wh131462/StillAlive/releases/download/android-v1.1.30/still-alive-pro-v1.1.30.apk",
+  "releaseNotes": "新增本地语音转文字：日记、AI 问答与账本“一句话记账”均可边说边看文字，结束后成为可编辑文本；录音仅在本机识别，不上传、不保存。\n模型支持下载更新、后台下载与自动选择最快下载源，实时显示速度；AI 问答听写时发送按钮变为结束。\n书摘可跳回原文，页面、弹窗与页头样式和文字对比度优化；修复首页打卡点击区、列表内嵌详情、评论按钮与数据页热力图。"
 }
