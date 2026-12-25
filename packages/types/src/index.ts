@@ -606,6 +606,30 @@ export interface DesktopUpdaterBridge {
   onUpdateAvailable(listener: (result: DesktopUpdateCheckResult) => void): () => void;
 }
 
+export interface DesktopVoiceInputModelStatus {
+  ready: boolean;
+  bytes: number;
+  installedAt: string | null;
+  version: string | null;
+}
+
+export interface DesktopVoiceInputDownloadProgress {
+  bytesWritten: number;
+  totalBytes: number | null;
+}
+
+export interface DesktopVoiceInputBridge {
+  modelStatus(): Promise<DesktopVoiceInputModelStatus>;
+  downloadModel(): Promise<void>;
+  cancelModelDownload(): Promise<void>;
+  deleteModel(): Promise<void>;
+  onModelDownloadProgress(listener: (progress: DesktopVoiceInputDownloadProgress) => void): () => void;
+  start(): Promise<{ sessionId: string }>;
+  accept(sessionId: string, sampleRate: number, samples: Float32Array): Promise<{ text: string }>;
+  finish(sessionId: string): Promise<{ text: string }>;
+  cancel(sessionId: string): Promise<void>;
+}
+
 export interface DesktopPreviewFile {
   createdAt?: string;
   height?: number;
@@ -641,6 +665,7 @@ export interface DesktopBridge {
   window: DesktopWindowBridge;
   location: DesktopLocationBridge;
   updater: DesktopUpdaterBridge;
+  voiceInput: DesktopVoiceInputBridge;
   preview: DesktopPreviewBridge;
   menu: {
     setPageCommands(commands: DesktopMenuPageCommand[]): void;

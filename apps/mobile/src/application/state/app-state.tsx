@@ -1457,10 +1457,11 @@ export function AppStateProvider({ children }: PropsWithChildren) {
     }
     try {
       for (const item of Paths.cache.list()) {
-        if (item instanceof File && item.name.startsWith('still-alive-') && item.name.endsWith('.zip')) item.delete();
+        if (item instanceof Directory && item.name === 'voice-input-models') item.delete();
+        else if (item instanceof File && item.name.startsWith('still-alive-') && item.name.endsWith('.zip')) item.delete();
       }
       for (const item of Paths.document.list()) {
-        if (item instanceof Directory && (item.name === 'media' || item.name === 'people' || item.name === 'self' || item.name.startsWith('media-restored-'))) item.delete();
+        if (item instanceof Directory && (item.name === 'media' || item.name === 'people' || item.name === 'self' || item.name === 'voice-input-models' || item.name.startsWith('media-restored-'))) item.delete();
       }
     } catch {
       // 已删除数据库引用；系统暂时占用的缓存目录可由系统后续回收。

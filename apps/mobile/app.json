@@ -61,7 +61,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "允许“仍在”使用麦克风，将语音保存到你的本地记录中。",
+          "microphonePermission": "允许“仍在”使用麦克风，用于录入语音或本机语音转文字。",
           "recordAudioAndroid": true,
           "enableBackgroundPlayback": true,
           "enableBackgroundRecording": false

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { RelativePathString } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ActivityIndicator, Animated, LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Animated, Keyboard, LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 import type { ComponentProps } from 'react';
 import * as Clipboard from 'expo-clipboard';
@@ -31,6 +31,12 @@ import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-s
 import { feedback } from '../../shared/feedback';
 import { createThemedStyles, editorTheme, floatingShadow, PRESS_BUTTON, PRESS_ROW, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
+import { useVoiceDictation } from '../../application/voice-input/use-voice-dictation';
+import { useVoiceModel } from '../../application/voice-input/voice-model-provider';
+import { composeTextDictation, createTextDictationSnapshot } from '../../application/voice-input/text-dictation';
+import type { TextDictationSnapshot } from '../../application/voice-input/text-dictation';
+import VoiceInputButton from '../../shared/components/voice-input-button';
+import InlineDictationStatus from '../../shared/components/inline-dictation-status';
 
 const SUGGESTIONS = ['我最常和谁见面？', '今年花了多少？', '我最近在听什么？', '下个月谁过生日？'];
 
@@ -208,6 +214,61 @@ export default function AiChatScreen() {
   const [actionState, setActionState] = useState<Record<string, { status: 'running' | 'error'; error?: string }>>({});
   const [expandedSources, setExpandedSources] = useState<Record<string, boolean>>({});
   const [citationPreview, setCitationPreview] = useState<{ citationId: string; source: AiConversationSource | null } | null>(null);
+  const inputRef = useRef<TextInput>(null);
+  const inputSelectionRef = useRef<{ start: number; end: number }>({ start: 0, end: 0 });
+  const inputSelectionKnownRef = useRef(false);
+  const voiceSnapshotRef = useRef<TextDictationSnapshot | null>(null);
+  const voiceCommittedRef = useRef(false);
+  const voicePhaseRef = useRef<'idle' | 'preparing' | 'listening' | 'finishing'>('idle');
+  const [forcedSelection, setForcedSelection] = useState<{ start: number; end: number } | null>(null);
+  const voiceModel = useVoiceModel();
+  const voiceDictation = useVoiceDictation({
+    onFinal: (finalText) => {
+      voiceCommittedRef.current = true;
+      const snapshot = voiceSnapshotRef.current;
+      if (!snapshot) {
+        setInput(finalText);
+        return;
+      }
+      const committed = composeTextDictation(snapshot, finalText);
+      setInput(committed.value);
+      inputSelectionRef.current = { start: committed.caret, end: committed.caret };
+      setForcedSelection({ start: committed.caret, end: committed.caret });
+      requestAnimationFrame(() => inputRef.current?.focus());
+    },
+  });
+  const voiceActive = voiceDictation.phase !== 'idle';
+  const voicePreview = voiceSnapshotRef.current ? composeTextDictation(voiceSnapshotRef.current, voiceDictation.text) : null;
+
+  useEffect(() => {
+    if (voiceDictation.phase === 'preparing') voiceCommittedRef.current = false;
+    const previous = voicePhaseRef.current;
+    if (voiceDictation.phase === 'idle' && previous !== 'idle') {
+      if (!voiceCommittedRef.current && voiceSnapshotRef.current && (previous === 'listening' || previous === 'finishing')) {
+        const snapshot = voiceSnapshotRef.current;
+        inputSelectionRef.current = { start: snapshot.start, end: snapshot.end };
+        setForcedSelection({ start: snapshot.start, end: snapshot.end });
+        requestAnimationFrame(() => inputRef.current?.focus());
+      }
+      voiceSnapshotRef.current = null;
+    }
+    voicePhaseRef.current = voiceDictation.phase;
+  }, [voiceDictation.phase]);
+
+  useEffect(() => {
+    if (!forcedSelection) return;
+    const timer = setTimeout(() => setForcedSelection(null), 200);
+    return () => clearTimeout(timer);
+  }, [forcedSelection]);
+
+  const startVoiceDictation = () => {
+    if (voiceDictation.busy || thinking) return;
+    voiceSnapshotRef.current = createTextDictationSnapshot(input, inputSelectionKnownRef.current ? inputSelectionRef.current : null);
+    voiceCommittedRef.current = false;
+    Keyboard.dismiss();
+    void voiceDictation.start();
+  };
+
   const ensureIndexed = knowledge.ensureIndexed;
   const effortProvider = ai.defaultProvider;
   const supportsReasoningEffort = Boolean(ai.enabled && effortProvider && effortProvider.kind !== 'anthropic');
@@ -313,7 +374,7 @@ export default function AiChatScreen() {
 
   const send = useCallback(async (question: string, options?: { saveQuestion?: boolean; fresh?: boolean }) => {
     const trimmed = question.trim();
-    if (!trimmed || thinking) return;
+    if (!trimmed || thinking || voiceDictation.busy) return;
     if (!ai.enabled) {
       feedback.alert('AI 功能未启用', '请先在设置里启用并添加服务商。');
       return;
@@ -366,7 +427,7 @@ export default function AiChatScreen() {
       setThinking(false);
       abortRef.current = null;
     }
-  }, [activeEffort, ai, buildHistory, chat, knowledge, pinnedRecord, scrollToEnd, supportsReasoningEffort, thinking]);
+  }, [activeEffort, ai, buildHistory, chat, knowledge, pinnedRecord, scrollToEnd, supportsReasoningEffort, thinking, voiceDictation.busy]);
 
   const regenerate = useCallback(async (message: AiChatMessage) => {
     const question = message.question.trim();
@@ -822,30 +883,71 @@ export default function AiChatScreen() {
       </View>
 
       <View style={styles.composer}>
-        <View style={styles.composerCard}>
-          <TextInput
-            autoCorrect={false}
-            editable={!thinking}
-            multiline
-            onChangeText={setInput}
-            placeholder="问点什么…"
-            placeholderTextColor={colors.inkFaint}
-            style={styles.composerInput}
-            testID="ai-chat-composer-input"
-            value={input}
-          />
-          <View style={styles.composerFooter}>
-            {supportsReasoningEffort ? <Pressable accessibilityLabel={`调整深度思考，当前${AI_REASONING_EFFORT_LABELS[activeEffort]}`} accessibilityRole="button" hitSlop={8} onPress={() => setEffortOpen(true)} style={({ pressed }) => [styles.effortChip, effortActive && styles.effortChipActive, pressed && styles.pressed]}>
-              <SymbolView name={{ android: 'flare', ios: 'sparkle', web: 'flare' }} size={16} tintColor={effortActive ? colors.life : colors.inkFaint} type="hierarchical" />
-              <Text style={[styles.effortChipLabel, effortActive && styles.effortChipLabelActive]}>深度思考</Text>
-              <View style={[styles.effortChipDivider, effortActive && styles.effortChipDividerActive]} />
-              <Text style={[styles.effortChipValue, effortActive && styles.effortChipValueActive]}>{AI_REASONING_EFFORT_LABELS[activeEffort]}</Text>
-            </Pressable> : null}
-            <View style={styles.composerSpacer} />
-            <Pressable accessibilityLabel={thinking ? '停止生成' : '发送'} accessibilityRole="button" hitSlop={4} disabled={thinking ? false : (!input.trim() || !ai.enabled)} onPress={thinking ? stop : () => void send(input)} style={({ pressed }) => [styles.sendButton, !thinking && (!input.trim() || !ai.enabled) && styles.sendButtonInactive, pressed && styles.pressed]}>
-              {thinking ? <SymbolView name={{ android: 'stop', ios: 'stop.fill', web: 'stop' }} size={15} tintColor={colors.onLife} type="hierarchical" /> : <SymbolView name={{ android: 'arrow_upward', ios: 'arrow.up', web: 'arrow_upward' }} size={16} tintColor={colors.onLife} type="hierarchical" />}
-            </Pressable>
-          </View>
+        <View style={[styles.composerCard, voiceActive && styles.composerCardDictating]}>
+          {voiceActive ? (
+            <>
+              <View style={styles.composerPreview} testID="ai-chat-dictation-preview">
+                {voicePreview && voicePreview.value.length > 0 ? (
+                  <Text style={styles.composerPreviewText}>
+                    {voicePreview.before}
+                    <Text style={styles.composerDictationHighlight}>{voicePreview.dictation}</Text>
+                    {voicePreview.after}
+                  </Text>
+                ) : <Text style={styles.composerPreviewPlaceholder}>正在听写…</Text>}
+              </View>
+              <View style={styles.composerDictationFooter}>
+                <InlineDictationStatus elapsedMs={voiceDictation.elapsedMs} onCancel={voiceDictation.cancel} style={styles.composerDictationStatus} />
+                <Pressable
+                  accessibilityLabel="结束听写"
+                  accessibilityRole="button"
+                  disabled={voiceDictation.phase !== 'listening'}
+                  hitSlop={4}
+                  onPress={() => void voiceDictation.stop()}
+                  style={({ pressed }) => [
+                    styles.sendButton,
+                    voiceDictation.phase !== 'listening' && styles.sendButtonInactive,
+                    pressed && styles.pressed,
+                  ]}
+                  testID="ai-chat-dictation-stop-button"
+                >
+                  <SymbolView name={{ android: 'stop', ios: 'stop.fill', web: 'stop' }} size={15} tintColor={colors.onLife} type="hierarchical" />
+                </Pressable>
+              </View>
+            </>
+          ) : (
+            <>
+              <TextInput
+                autoCorrect={false}
+                editable={!thinking}
+                multiline
+                onChangeText={(text) => { setInput(text); inputSelectionKnownRef.current = false; }}
+                onSelectionChange={(event) => {
+                  inputSelectionRef.current = event.nativeEvent.selection;
+                  inputSelectionKnownRef.current = true;
+                }}
+                placeholder="问点什么…"
+                placeholderTextColor={colors.inkFaint}
+                ref={inputRef}
+                selection={forcedSelection ?? undefined}
+                style={styles.composerInput}
+                testID="ai-chat-composer-input"
+                value={input}
+              />
+              <View style={styles.composerFooter}>
+                {supportsReasoningEffort ? <Pressable accessibilityLabel={`调整深度思考，当前${AI_REASONING_EFFORT_LABELS[activeEffort]}`} accessibilityRole="button" hitSlop={8} onPress={() => setEffortOpen(true)} style={({ pressed }) => [styles.effortChip, effortActive && styles.effortChipActive, pressed && styles.pressed]}>
+                  <SymbolView name={{ android: 'flare', ios: 'sparkle', web: 'flare' }} size={16} tintColor={effortActive ? colors.life : colors.inkFaint} type="hierarchical" />
+                  <Text style={[styles.effortChipLabel, effortActive && styles.effortChipLabelActive]}>深度思考</Text>
+                  <View style={[styles.effortChipDivider, effortActive && styles.effortChipDividerActive]} />
+                  <Text style={[styles.effortChipValue, effortActive && styles.effortChipValueActive]}>{AI_REASONING_EFFORT_LABELS[activeEffort]}</Text>
+                </Pressable> : null}
+                <View style={styles.composerSpacer} />
+                <VoiceInputButton disabled={thinking} downloadProgress={voiceModel.phase === 'downloading' ? voiceModel.progress : undefined} onPress={startVoiceDictation} size={30} testID="ai-voice-input-button" />
+                <Pressable accessibilityLabel={thinking ? '停止生成' : '发送'} accessibilityRole="button" hitSlop={4} disabled={thinking ? false : (!input.trim() || !ai.enabled)} onPress={thinking ? stop : () => void send(input)} style={({ pressed }) => [styles.sendButton, !thinking && (!input.trim() || !ai.enabled) && styles.sendButtonInactive, pressed && styles.pressed]}>
+                  {thinking ? <SymbolView name={{ android: 'stop', ios: 'stop.fill', web: 'stop' }} size={15} tintColor={colors.onLife} type="hierarchical" /> : <SymbolView name={{ android: 'arrow_upward', ios: 'arrow.up', web: 'arrow_upward' }} size={16} tintColor={colors.onLife} type="hierarchical" />}
+                </Pressable>
+              </View>
+            </>
+          )}
         </View>
       </View>
     </AppKeyboardAvoidingView>
@@ -1263,7 +1365,14 @@ const styles = createThemedStyles(() => ({
   memoryToastAction: { color: colors.ink, fontSize: typography.size.caption, fontWeight: '600' },
   composer: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 },
   composerCard: { paddingTop: 12, paddingHorizontal: 14, paddingBottom: 10, borderRadius: 20, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.sheet, ...floatingShadow() },
+  composerCardDictating: { borderColor: colors.lifeLine },
   composerInput: { minHeight: 38, maxHeight: 120, paddingTop: 2, paddingBottom: 6, color: colors.ink, fontSize: 15, lineHeight: 22, textAlignVertical: 'top' },
+  composerPreview: { minHeight: 38, paddingTop: 2, paddingBottom: 6 },
+  composerPreviewText: { color: colors.ink, fontSize: 15, lineHeight: 22 },
+  composerPreviewPlaceholder: { color: colors.inkFaint, fontSize: 15, lineHeight: 22 },
+  composerDictationHighlight: { backgroundColor: colors.sunLight, color: colors.sunInk },
+  composerDictationFooter: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: 4 },
+  composerDictationStatus: { flex: 1 },
   composerFooter: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: 4 },
   composerSpacer: { flex: 1 },
   effortChip: { height: 30, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, borderRadius: 15, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.paper },

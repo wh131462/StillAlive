@@ -10,6 +10,8 @@ import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import type { NameStyleId } from '@still-alive/types';
 import { useAppState } from '../../application/state/app-state';
 import { useAi } from '../../application/ai/ai-provider';
+import { useVoiceModel } from '../../application/voice-input/voice-model-provider';
+import { VOICE_MODEL } from '../../infrastructure/voice-input/voice-model-meta';
 import { TimePickerField } from '../people/date-time-picker';
 import { StyledName } from '../people/styled-name';
 import { NAME_STYLE_OPTIONS, THEME_OPTIONS, applyColorTheme, createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
@@ -22,6 +24,21 @@ export default function SettingsScreen() {
   const desktop = isDesktopShell();
   const { notificationPermission, openNotificationSettings, persistentNotificationSupported, preferences, retryBirthdayNotifications, retryMemoryNotifications, setBirthdayNotificationsEnabled, setMemoryNotificationsEnabled, setPersistentNotificationsEnabled, updatePreferences } = useAppState();
   const { enabled: aiEnabled, defaultProvider } = useAi();
+  const voiceModel = useVoiceModel();
+  const voiceSupported = Platform.OS !== 'web' || desktop;
+  const voiceModelMegabytes = voiceModel.bytes ? `${Math.max(1, Math.round(voiceModel.bytes / 1_000_000))} MB` : null;
+  const voiceBadge = voiceModel.phase === 'ready' ? '已就绪'
+    : voiceModel.phase === 'downloading' ? '下载中'
+      : voiceModel.phase === 'missing' ? '未下载'
+        : voiceModel.phase === 'error' ? '需检查'
+          : voiceModel.phase === 'loading' ? '检查中' : '未就绪';
+  const voiceHint = voiceModel.phase === 'ready'
+    ? `${VOICE_MODEL.title} · ${voiceModelMegabytes ?? '约 169 MB'} · 仅本机`
+    : voiceModel.phase === 'downloading'
+      ? `正在下载${voiceModel.progress === null ? '' : ` ${Math.round(voiceModel.progress * 100)}%`}`
+      : voiceModel.phase === 'missing' ? `${VOICE_MODEL.title} · 首次使用前下载`
+        : voiceModel.phase === 'error' ? (voiceModel.error ?? '模型状态需检查')
+          : voiceModel.phase === 'loading' ? '正在检查本地模型' : '仅支持移动端与桌面端';
   const [retryingNotification, setRetryingNotification] = useState<'birthday' | 'memory' | null>(null);
   const [nameStyleTarget, setNameStyleTarget] = useState<'self' | 'friend' | null>(null);
   const [themePreview, setThemePreview] = useState<string | null>(null);
@@ -108,6 +125,20 @@ export default function SettingsScreen() {
           onPress={() => router.push('/ai-settings' as RelativePathString)}
         />
       </View>
+
+      {voiceSupported ? <>
+        <Text style={styles.eyebrow}>VOICE</Text>
+        <View style={styles.group}>
+          <Entry
+            icon="waveform.and.mic"
+            androidIcon="speech_to_text"
+            badge={{ label: voiceBadge, active: voiceModel.phase === 'ready' }}
+            hint={voiceHint}
+            label="语音转文字"
+            onPress={() => router.push('/voice-settings' as RelativePathString)}
+          />
+        </View>
+      </> : null}
 
       <Text style={styles.eyebrow}>NOTIFICATIONS</Text>
       <View style={styles.group}>

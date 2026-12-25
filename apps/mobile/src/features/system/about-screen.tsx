@@ -93,6 +93,13 @@ export default function AboutScreen() {
           <SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} size={18} tintColor={colors.inkFaint} type="hierarchical" />
         </Pressable>
       </View>
+
+      <View style={styles.licenseCard}>
+        <Text style={styles.licenseTitle}>开源组件</Text>
+        <Text style={styles.licenseText}>本地语音转文字使用 sherpa-onnx 与 X-ASR-zh-en 模型，均以 Apache-2.0 许可发布。</Text>
+        <Text style={styles.licenseMeta}>sherpa-onnx · github.com/k2-fsa/sherpa-onnx</Text>
+        <Text style={styles.licenseMeta}>X-ASR · github.com/Gilgamesh-J/X-ASR</Text>
+      </View>
     </ScrollView>
     <AndroidUpdateDialog checking={checkingUpdate} manifest={updateManifest} notice={updateNotice} onDismiss={() => { setUpdateManifest(null); setUpdateNotice(null); }} />
   </SafeAreaView>;
@@ -118,5 +125,9 @@ const styles = createThemedStyles(() => ({
   linkText: { color: colors.ink, fontSize: 13, fontWeight: '600' },
   linkHint: { marginTop: 4, color: colors.inkFaint, fontSize: typography.size.meta },
   separator: { height: StyleSheet.hairlineWidth, marginLeft: 64, backgroundColor: colors.line },
+  licenseCard: { marginTop: spacing.lg, padding: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet, gap: 5 },
+  licenseTitle: { color: colors.ink, fontSize: 13, fontWeight: '600' },
+  licenseText: { color: colors.inkSoft, fontSize: typography.size.caption, lineHeight: 19 },
+  licenseMeta: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: typography.size.meta, lineHeight: 17 },
   pressed: { opacity: 0.76, transform: [{ scale: 0.97 }] },
 }));

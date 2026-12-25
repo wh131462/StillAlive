@@ -36,6 +36,9 @@ import { aiErrorMessage, isOutputTruncated } from '../ai/ai-copy';
 import { isAiRequestError } from '../../infrastructure/ai/ai-types';
 import * as Clipboard from 'expo-clipboard';
 import { createThemedStyles, editorTheme, floatingShadow, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import DictationBar from '../../shared/components/dictation-bar';
+import { useVoiceDictation } from '../../application/voice-input/use-voice-dictation';
+import { useVoiceModel } from '../../application/voice-input/voice-model-provider';
 import { persistPickedMedia, persistVoiceRecording } from '../../infrastructure/files/local-media';
 import { resolveDeviceLocation, warmDeviceLocation } from '../../infrastructure/platform/device-location';
 import { ensureAppPermission } from '../../infrastructure/platform/app-permissions';
@@ -144,7 +147,18 @@ export default function EditorScreen() {
   }, [postId, readingNoteSources, readingSourceRemoved, sourceBook, sourceExcerpt, sourceExcerptId]);
   const readingSourceBook = sourceBook ?? (readingSource?.bookId ? books.find((book) => book.id === readingSource.bookId) ?? null : null);
   const headerSubtitle = draftStatus || (readingSource ? '写下这段阅读留给你的感受' : musicShare ? '写下这首歌留给你的感受' : postId ? '修改并完善这条记录' : isPastEntry ? '补写那天想留下的内容' : '写下此刻想留下的内容');
-  const editorBusy = saving || saved || audioSaving || mediaSaving || relationsLoading;
+  const voiceCommittedRef = useRef(false);
+  const voiceModel = useVoiceModel();
+  const voiceDictation = useVoiceDictation({
+    onFinal: (finalText) => {
+      voiceCommittedRef.current = true;
+      sendCommand('dictationCommit', finalText);
+    },
+  });
+  const voicePhaseRef = useRef(voiceDictation.phase);
+  const voiceActive = voiceDictation.phase !== 'idle';
+  const voiceModelDownloading = voiceModel.phase === 'downloading';
+  const editorBusy = saving || saved || audioSaving || mediaSaving || relationsLoading || voiceActive;
   const selectedPeople = useMemo(() => people.filter((person) => selectedPersonIds.includes(person.id)), [people, selectedPersonIds]);
 
   useEffect(() => () => { locationRequestRef.current += 1; }, []);
@@ -322,6 +336,25 @@ export default function EditorScreen() {
   const sendCommand = (type: EditorCommandType, value?: EditorCommand['value']) => {
     commandIdRef.current += 1;
     setCommand({ id: commandIdRef.current, type, value });
+  };
+
+  useEffect(() => {
+    if (voiceDictation.phase === 'listening') sendCommand('dictationPreview', voiceDictation.text);
+  }, [voiceDictation.text, voiceDictation.phase]);
+
+  useEffect(() => {
+    if (voiceDictation.phase === 'preparing') voiceCommittedRef.current = false;
+    const previous = voicePhaseRef.current;
+    if (voiceDictation.phase === 'idle' && (previous === 'listening' || previous === 'finishing') && !voiceCommittedRef.current) {
+      sendCommand('dictationCancel');
+    }
+    voicePhaseRef.current = voiceDictation.phase;
+  }, [voiceDictation.phase]);
+
+  const handleVoicePress = () => {
+    if (voiceActive || recorderState.isRecording || audioSaving) return;
+    Keyboard.dismiss();
+    void voiceDictation.start();
   };
 
   const openDateCardPicker = (value: string, kind: 'date' | 'datetime', index: number) => {
@@ -1116,7 +1149,7 @@ export default function EditorScreen() {
           </View>
         ) : <View style={styles.editorArea} />}
 
-        <View collapsable={false} style={[[styles.meta, editorBusy && styles.disabledControl], { pointerEvents: editorBusy ? 'none' : 'auto' }]}>
+        <View collapsable={false} style={[styles.meta, editorBusy && styles.disabledControl, voiceActive && styles.hidden, { pointerEvents: editorBusy ? 'none' : 'auto' }]}>
           <Pressable accessibilityLabel={locationName ? `地点：${locationName}` : '添加地点'} accessibilityRole="button" onPress={openLocationPicker} style={({ pressed }) => [styles.locationButton, pressed && styles.locationButtonPressed]}>
             <SymbolView name={{ android: 'location_on', ios: 'mappin.and.ellipse', web: 'location_on' }} size={14} tintColor={locationName ? colors.life : colors.inkFaint} type="hierarchical" />
             <Text numberOfLines={1} style={[styles.locationButtonText, locationName && styles.locationButtonTextActive]}>{locationName ?? '所在位置'}</Text>
@@ -1127,7 +1160,13 @@ export default function EditorScreen() {
           </View>
         </View>
 
-        <View collapsable={false} style={[[styles.toolbarStage, editorBusy && styles.disabledControl], { pointerEvents: editorBusy ? 'none' : 'auto' }]}>
+        {voiceActive ? (
+          <View style={styles.voiceBarStage}>
+            <DictationBar elapsedMs={voiceDictation.elapsedMs} onCancel={voiceDictation.cancel} onStop={() => void voiceDictation.stop()} />
+          </View>
+        ) : null}
+
+        <View collapsable={false} style={[styles.toolbarStage, editorBusy && styles.disabledControl, voiceActive && styles.hidden, { pointerEvents: editorBusy ? 'none' : 'auto' }]}>
           {activeFormats.includes('table') ? (
             <View accessibilityLabel="表格操作" style={styles.tableContextBar}>
               <TableActionButton androidIcon="add_row_below" icon="rectangle.split.1x2" label="添加行" text="+ 行" onPress={() => sendCommand('tableAddRow')} />
@@ -1174,6 +1213,7 @@ export default function EditorScreen() {
             <ToolButton androidIcon="alternate_email" icon="at" label="提及人物" onPress={openPersonPicker} />
             <ToolButton androidIcon="perm_media" icon="photo.on.rectangle" label="插入图片或视频" onPress={openImageSourcePicker} />
             <ToolButton active={recorderState.isRecording} androidIcon="mic" icon="mic" label={recorderState.isRecording ? '停止录音' : '插入语音'} onPress={handleRecordPress} />
+            <ToolButton active={voiceModelDownloading} androidIcon="speech_to_text" icon="waveform.and.mic" label={voiceModelDownloading ? `语音转文字，模型下载中${voiceModel.progress === null ? '' : ` ${Math.round(voiceModel.progress * 100)}%`}` : '语音转文字'} onPress={handleVoicePress} progress={voiceModelDownloading ? voiceModel.progress : undefined} />
             {ai.enabled ? <ToolButton active={Boolean(aiRunningAction)} androidIcon="auto_awesome" icon="sparkles" label={aiRunningAction ? 'AI 生成中' : 'AI 写作'} onPress={openAiActions} /> : null}
             <ToolButton active={showMore} androidIcon="more_horiz" icon="ellipsis" label="更多格式" onPress={() => { setShowMore((value) => !value); setShowTextSize(false); }} />
           </ScrollView>
@@ -1382,16 +1422,23 @@ function TableActionButton({ active = false, androidIcon, destructive = false, i
   );
 }
 
-function ToolButton({ active = false, androidIcon, destructive = false, icon, iconSize = 21, label, onPress }: { active?: boolean; androidIcon: AndroidSymbol; destructive?: boolean; icon: SFSymbol; iconSize?: number; label: string; onPress(): void }) {
+function ToolButton({ active = false, androidIcon, destructive = false, icon, iconSize = 21, label, onPress, progress }: { active?: boolean; androidIcon: AndroidSymbol; destructive?: boolean; icon: SFSymbol; iconSize?: number; label: string; onPress(): void; progress?: number | null }) {
+  const progressPercent = progress === undefined || progress === null ? null : Math.round(progress * 100);
   return (
     <Pressable accessibilityLabel={label} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.toolButton, active && styles.toolButtonActive, pressed && styles.toolButtonPressed]}>
-      <SymbolView
-        animationSpec={active ? { effect: { type: 'scale' }, speed: 1.4 } : undefined}
-        name={{ android: androidIcon, ios: icon, web: androidIcon }}
-        size={iconSize}
-        tintColor={destructive ? colors.danger : active ? colors.life : colors.inkSoft}
-        type="hierarchical"
-      />
+      {progress !== undefined ? (
+        <View style={styles.toolProgress}>
+          <Text style={styles.toolProgressText}>{progressPercent === null ? '…' : `${progressPercent}%`}</Text>
+        </View>
+      ) : (
+        <SymbolView
+          animationSpec={active ? { effect: { type: 'scale' }, speed: 1.4 } : undefined}
+          name={{ android: androidIcon, ios: icon, web: androidIcon }}
+          size={iconSize}
+          tintColor={destructive ? colors.danger : active ? colors.life : colors.inkSoft}
+          type="hierarchical"
+        />
+      )}
     </Pressable>
   );
 }
@@ -1535,7 +1582,9 @@ const styles = createThemedStyles(() => ({
   locationButtonPressed: { opacity: 0.58 },
   locationButtonText: { flexShrink: 1, color: colors.inkFaint, fontSize: typography.size.meta },
   locationButtonTextActive: { color: colors.life, fontWeight: '700' },
+  hidden: { display: 'none' },
   toolbarStage: { paddingHorizontal: spacing.md, paddingTop: 5, paddingBottom: spacing.sm, gap: 8, backgroundColor: colors.sheet },
+  voiceBarStage: { paddingHorizontal: spacing.md, paddingTop: 5, paddingBottom: spacing.sm, backgroundColor: colors.sheet },
   toolbar: { height: 56, flexGrow: 0, borderWidth: 1, borderColor: colors.line, borderRadius: 28, backgroundColor: colors.toolbar, ...floatingShadow() },
   toolbarContent: { minWidth: '100%', paddingHorizontal: 7, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', gap: 2 },
   moreBar: { flexGrow: 0, borderWidth: 1, borderColor: colors.line, borderRadius: 22, backgroundColor: colors.toolbar, ...floatingShadow() },
@@ -1549,6 +1598,8 @@ const styles = createThemedStyles(() => ({
   tableActionTextActive: { color: colors.life },
   tableActionTextDestructive: { color: colors.danger },
   toolButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
+  toolProgress: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 17, backgroundColor: colors.lifeLight },
+  toolProgressText: { color: colors.lifeDeep, fontFamily: typography.mono, fontSize: 10, fontWeight: '700' },
   toolButtonActive: { backgroundColor: colors.lifeLight },
   toolButtonPressed: { backgroundColor: colors.paper, transform: [{ scale: 0.92 }] },
   modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.backdrop },

@@ -71,6 +71,7 @@ const SECTION_TITLES: Array<{ prefix: string; title: string }> = [
   { prefix: '/profile-collection', title: '资料收集' },
   { prefix: '/profile', title: '个人资料' },
   { prefix: '/ai-settings', title: 'AI 设置' },
+  { prefix: '/voice-settings', title: '语音转文字' },
   { prefix: '/ai-memory', title: 'AI 记忆' },
   { prefix: '/ai-usage', title: 'AI 用量' },
   { prefix: '/ledger-summary', title: '账本汇总' },

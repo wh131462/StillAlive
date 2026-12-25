@@ -12,6 +12,7 @@ import { MaterialSymbols_400Regular } from '@expo-google-fonts/material-symbols/
 import { colors } from '@still-alive/tokens';
 import { AppStateProvider, useAppState } from '../src/application/state/app-state';
 import { AiProvider } from '../src/application/ai/ai-provider';
+import { VoiceModelProvider } from '../src/application/voice-input/voice-model-provider';
 import { ChatHistoryProvider } from '../src/application/ai/chat-history-provider';
 import { KnowledgeProvider } from '../src/application/knowledge/knowledge-provider';
 import { migrateDatabase } from '../src/infrastructure/database/sqlite-schema';
@@ -92,15 +93,17 @@ function MainLayout() {
           <SQLiteProvider databaseName="still-alive.db" onInit={initializeDatabase}>
             <AppStateProvider>
               <AiProvider>
-                <ChatHistoryProvider>
-                  <KnowledgeProvider>
-                    <ReaderProvider>
-                      <MusicPlayerProvider>
-                        <ThemedNavigator />
-                      </MusicPlayerProvider>
-                    </ReaderProvider>
-                  </KnowledgeProvider>
-                </ChatHistoryProvider>
+                <VoiceModelProvider>
+                  <ChatHistoryProvider>
+                    <KnowledgeProvider>
+                      <ReaderProvider>
+                        <MusicPlayerProvider>
+                          <ThemedNavigator />
+                        </MusicPlayerProvider>
+                      </ReaderProvider>
+                    </KnowledgeProvider>
+                  </ChatHistoryProvider>
+                </VoiceModelProvider>
               </AiProvider>
             </AppStateProvider>
           </SQLiteProvider>

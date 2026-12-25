@@ -116,7 +116,7 @@ export default function RichTextEditor({
     else runCommand(editor, command);
     decorateEditor(editor, mediaRef.current);
     saveSelection(editor, savedRangeRef);
-    if (command.type !== 'undo' && command.type !== 'redo') commitEditorChange(editor);
+    if (command.type !== 'undo' && command.type !== 'redo' && command.type !== 'dictationPreview' && command.type !== 'dictationCancel') commitEditorChange(editor);
     emitFormats(editor, onFormatsChange);
   }, [command, onChange, onFormatsChange]);
 
@@ -903,6 +903,15 @@ function runCommand(editor: HTMLDivElement, command: EditorCommand) {
       break;
     case 'recordingStart': insertRecordingFrame(); break;
     case 'recordingCancel': editor.querySelector('.audio-recording-frame')?.remove(); break;
+    case 'dictationPreview':
+      if (typeof command.value === 'string') previewDictationText(editor, command.value);
+      break;
+    case 'dictationCommit':
+      commitDictationPreview(editor, typeof command.value === 'string' ? command.value : undefined);
+      break;
+    case 'dictationCancel':
+      cancelDictationPreview(editor);
+      break;
     case 'mention':
       if (typeof command.value === 'string') insertMention(command.value);
       break;
@@ -1098,6 +1107,72 @@ function applyPastedHtmlImages(editor: HTMLDivElement, images: EditorImage[]) {
 
 function insertMarkdownContent(markdown: string) {
   insertHtml(renderRichTextMarkdown(markdown));
+}
+
+function dictationPreviewElement(editor: HTMLDivElement): HTMLElement | null {
+  return editor.querySelector<HTMLElement>('.dictation-preview');
+}
+
+/**
+ * 在开始听写时的光标位置插入（或更新）未落字的预览文本。
+ * 预览不触发 onChange，也不进入 undo 历史；Commit 时才提交一次。
+ */
+function previewDictationText(editor: HTMLDivElement, text: string) {
+  let preview = dictationPreviewElement(editor);
+  if (!preview) {
+    if (!text) return;
+    const selection = window.getSelection();
+    if (!selection?.rangeCount) return;
+    const range = selection.getRangeAt(0);
+    if (!editor.contains(range.commonAncestorContainer)) return;
+    preview = document.createElement('span');
+    preview.className = 'dictation-preview';
+    const collapsed = range.cloneRange();
+    collapsed.collapse(true);
+    collapsed.insertNode(preview);
+  }
+  preview.textContent = text;
+  placeCursorAtEnd(preview);
+}
+
+/** 结束听写：把预览 span 解包成普通文本节点，交给现有 change/undo 流程落库。 */
+function commitDictationPreview(editor: HTMLDivElement, text?: string) {
+  let preview = dictationPreviewElement(editor);
+  if (!preview && text) {
+    previewDictationText(editor, text);
+    preview = dictationPreviewElement(editor);
+  }
+  if (!preview) return;
+  if (typeof text === 'string') preview.textContent = text;
+  const finalText = preview.textContent ?? '';
+  const committedNode = document.createTextNode(finalText);
+  preview.replaceWith(committedNode);
+  placeCursorAfterNode(committedNode);
+}
+
+/** 取消听写：移除全部预览文字，不产生 change 事件。 */
+function cancelDictationPreview(editor: HTMLDivElement) {
+  const preview = dictationPreviewElement(editor);
+  if (!preview) return;
+  const selection = window.getSelection();
+  if (selection) {
+    const range = document.createRange();
+    range.setStartBefore(preview);
+    range.collapse(true);
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+  preview.remove();
+}
+
+function placeCursorAfterNode(node: Node) {
+  const selection = window.getSelection();
+  if (!selection) return;
+  const range = document.createRange();
+  range.setStartAfter(node);
+  range.collapse(true);
+  selection.removeAllRanges();
+  selection.addRange(range);
 }
 
 function replaceBodyWithMarkdown(editor: HTMLDivElement, markdown: string) {
@@ -1714,6 +1789,8 @@ const editorCss = (theme: EditorTheme, desktop: boolean) => `
   .media-frame.is-media-error::before { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; content: "媒体暂时无法显示 轻触替换"; color: ${theme.inkSoft}; font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, sans-serif; font-size: 13px; pointer-events: none; }
   .media-frame.is-media-error img, .media-frame.is-media-error video { visibility: hidden; }
   .mention { padding: 0.08em 0.22em; border-radius: 5px; background: ${theme.lifeLight}; color: ${theme.life}; }
+  .dictation-preview { padding: 0 2px; border-radius: 3px; background: linear-gradient(180deg, transparent 55%, ${theme.sun}38 55%); box-shadow: inset 0 -1px 0 ${theme.sun}; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  .dictation-preview:empty::before { content: "\\200B"; }
   .date-card { display: inline-flex; align-items: center; vertical-align: baseline; margin: 0 0.32em; padding: 0.08em 0.65em; border: 1px solid ${theme.line}; border-radius: 8px; background: ${theme.paper}; color: ${theme.ink}; font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, sans-serif; font-size: 0.88em; line-height: 1.35; font-weight: 700; cursor: pointer; box-shadow: 0 2px 6px rgba(16, 24, 20, 0.08); }
   .date-card-datetime { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.02em; }
   .audio-frame, .audio-recording-frame { min-height: 72px; display: flex; align-items: center; margin: 1.25em 0; padding: 14px; border-radius: 4px 22px 4px 22px; font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, sans-serif; }

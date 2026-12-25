@@ -37,7 +37,10 @@ export type EditorCommandType =
   | 'appendMarkdown'
   | 'updateDateCard'
   | 'recordingStart'
-  | 'recordingCancel';
+  | 'recordingCancel'
+  | 'dictationPreview'
+  | 'dictationCommit'
+  | 'dictationCancel';
 
 export interface EditorImage {
   id: string;
