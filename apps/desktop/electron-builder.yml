@@ -14,6 +14,10 @@ files:
   - dist/**/*
   - package.json
 
+asarUnpack:
+  - "**/node_modules/sherpa-onnx-node/**"
+  - "**/node_modules/sherpa-onnx-*/**"
+
 extraResources:
   - from: ../mobile/dist/web
     to: renderer
@@ -34,7 +38,7 @@ mac:
   entitlementsInherit: build/entitlements.mac.plist
   notarize: false
   extendInfo:
-    NSMicrophoneUsageDescription: 仍在需要使用麦克风来录制语音记录。
+    NSMicrophoneUsageDescription: 仍在需要使用麦克风来录制语音记录或进行本机语音转文字。
   target:
     - dmg
     - zip
