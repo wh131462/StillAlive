@@ -32,10 +32,10 @@ try {
   await page.waitForTimeout(500);
 
   await page.getByLabel('记一笔').click();
-  let dialog = page.getByLabel('编辑账单，向下拖动关闭');
+  let dialog = page.getByLabel('记一笔，按 Escape 关闭');
   await dialog.getByLabel('账单金额').fill('32.5');
   await dialog.getByPlaceholder('添加备注（可选）').fill('午饭');
-  await dialog.getByLabel('确认保存账单').click();
+  await dialog.getByLabel('保存这笔').click();
   await dialog.waitFor({ state: 'detached', timeout: 10_000 });
   await page.getByRole('button', { name: '支出 ¥32.50，餐饮' }).waitFor({ timeout: 10_000 });
   await page.getByText('日期', { exact: true }).waitFor({ timeout: 5_000 });
@@ -44,10 +44,10 @@ try {
   await page.getByText('金额', { exact: true }).waitFor({ timeout: 5_000 });
 
   await page.getByLabel('记一笔').click();
-  dialog = page.getByLabel('编辑账单，向下拖动关闭');
+  dialog = page.getByLabel('记一笔，按 Escape 关闭');
   await dialog.getByText('收入', { exact: true }).click();
   await dialog.getByLabel('账单金额').fill('100');
-  await dialog.getByLabel('确认保存账单').click();
+  await dialog.getByLabel('保存这笔').click();
   await dialog.waitFor({ state: 'detached', timeout: 10_000 });
   await page.getByRole('button', { name: '收入 ¥100.00，工资' }).waitFor({ timeout: 10_000 });
 
@@ -60,12 +60,12 @@ try {
   await page.getByRole('button', { name: '全部', exact: true }).click();
 
   await page.getByRole('button', { name: '支出 ¥32.50，餐饮' }).click();
-  dialog = page.getByLabel('编辑账单，向下拖动关闭');
+  dialog = page.getByLabel('编辑账单，按 Escape 关闭');
   const amountInput = dialog.getByLabel('账单金额');
   if ((await amountInput.inputValue()) !== '32.50') throw new Error('编辑时金额没有回填');
   await amountInput.fill('45.6');
   await dialog.getByText('交通', { exact: true }).click();
-  await dialog.getByLabel('确认修改账单').click();
+  await dialog.getByLabel('保存修改').click();
   await dialog.waitFor({ state: 'detached', timeout: 10_000 });
   await page.getByRole('button', { name: '支出 ¥45.60，交通' }).waitFor({ timeout: 10_000 });
 
