@@ -29,8 +29,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: desktop-ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: desktop-ci-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   desktop:

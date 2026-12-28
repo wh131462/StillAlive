@@ -23,6 +23,12 @@ on:
   push:
     branches:
       - master
+    paths:
+      - 'apps/mobile/app.json'
+      - 'apps/mobile/package.json'
+      - 'apps/desktop/package.json'
+      - 'release/latest.json'
+      - 'release/latest-desktop.json'
 
 permissions:
   contents: write
