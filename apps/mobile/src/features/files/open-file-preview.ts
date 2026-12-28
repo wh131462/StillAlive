@@ -1,4 +1,5 @@
 import type { useRouter } from 'expo-router';
+import { getActiveColorTheme } from '@still-alive/tokens';
 import { getDesktopBridge } from '../../infrastructure/platform/desktop/desktop-bridge';
 import { previewRouteParams, type SelectedPreviewFile } from './file-preview.types';
 
@@ -9,7 +10,7 @@ export function openFilePreview(router: AppRouter, files: SelectedPreviewFile[],
   if (!files.length) return;
   const bridge = getDesktopBridge();
   if (bridge) {
-    void bridge.preview.open(files, index).catch((cause: unknown) => {
+    void bridge.preview.open(files, index, { theme: getActiveColorTheme() }).catch((cause: unknown) => {
       console.error('[desktop:preview] 打开文件预览窗口失败', cause);
     });
     return;
