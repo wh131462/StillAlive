@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: 发布目标；all 要求 Android 与桌面版本一致
+        description: 发布目标；all 分别发布 Android 与桌面
         required: false
         default: all
         type: choice
@@ -42,6 +42,8 @@ jobs:
     outputs:
       target: ${{ steps.plan.outputs.target }}
       tag: ${{ steps.plan.outputs.tag }}
+      android_tag: ${{ steps.plan.outputs.android_tag }}
+      desktop_tag: ${{ steps.plan.outputs.desktop_tag }}
       android_version: ${{ steps.plan.outputs.android_version }}
       desktop_version: ${{ steps.plan.outputs.desktop_version }}
     steps:
@@ -253,28 +255,81 @@ jobs:
           pattern: release-*
           merge-multiple: true
 
-      - name: Carry Android APK for legacy updater compatibility
+      - name: Carry published Android package and manifest for desktop-only release
         if: ${{ needs.plan.outputs.target == 'desktop' }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download --repo "$GITHUB_REPOSITORY" --pattern 'still-alive-pro-v*.apk' --dir release-assets --clobber
-
-      - name: Prepare release notes and checksums
         run: |
-          node ./scripts/release-notes.mjs release-notes.md
-          cd release-assets
-          sha256sum * > SHA256SUMS.txt
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern 'still-alive-pro-v*.apk' --dir release-assets --clobber
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern 'latest.json' --dir release-assets --clobber
+          cp release-assets/latest.json release/latest.json
+          rm release-assets/latest.json
 
-      - name: Publish GitHub Release
+      - name: Verify update manifest matches packaged APK
+        run: |
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const manifest = JSON.parse(fs.readFileSync('release/latest.json', 'utf8'));
+          const expectedName = `still-alive-pro-v${manifest.versionName}.apk`;
+          const manifestName = path.basename(new URL(manifest.apkUrl).pathname);
+          if (manifestName !== expectedName) throw new Error(`更新清单 APK 名称不匹配：${manifestName} != ${expectedName}`);
+          const apkPath = path.join('release-assets', expectedName);
+          if (!fs.existsSync(apkPath) || fs.statSync(apkPath).size === 0) throw new Error(`发布资产缺少更新清单所需的 ${expectedName}`);
+          console.log(`Android 更新资产校验通过：${expectedName}`);
+          NODE
+
+      - name: Prepare release notes
+        run: |
+          if [ "$RELEASE_TARGET" != "desktop" ]; then
+            RELEASE_TARGET=android node ./scripts/release-notes.mjs release-notes-android.md
+          fi
+          if [ "$RELEASE_TARGET" != "android" ]; then
+            RELEASE_TARGET=desktop node ./scripts/release-notes.mjs release-notes-desktop.md
+          fi
+
+      - name: Prepare release asset sets
+        run: |
+          if [ "$RELEASE_TARGET" != "desktop" ]; then
+            mkdir -p release-android-assets
+            cp release-assets/still-alive-pro-v*.apk release-android-assets/
+            cp release/latest.json release/latest-desktop.json release-android-assets/
+            (cd release-android-assets && sha256sum * > SHA256SUMS.txt)
+          fi
+          if [ "$RELEASE_TARGET" != "android" ]; then
+            mkdir -p release-desktop-assets
+            find release-assets -maxdepth 1 -type f ! -name 'still-alive-pro-v*.apk' -exec cp {} release-desktop-assets/ \;
+            cp release-assets/still-alive-pro-v*.apk release-desktop-assets/
+            cp release/latest.json release/latest-desktop.json release-desktop-assets/
+            (cd release-desktop-assets && sha256sum * > SHA256SUMS.txt)
+          fi
+
+      - name: Publish Android GitHub Release
+        if: ${{ needs.plan.outputs.target == 'all' || needs.plan.outputs.target == 'android' }}
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ needs.plan.outputs.tag }}
+          RELEASE_TAG: ${{ needs.plan.outputs.android_tag }}
+        run: |
+          latest_flag="--latest"
+          if [ "$RELEASE_TARGET" = "all" ]; then
+            latest_flag="--latest=false"
+          fi
+          gh release create "$RELEASE_TAG" \
+            release-android-assets/* \
+            "$latest_flag" \
+            --target "$GITHUB_SHA" \
+            --title "$RELEASE_TAG" \
+            --notes-file release-notes-android.md
+
+      - name: Publish Desktop GitHub Release
+        if: ${{ needs.plan.outputs.target == 'all' || needs.plan.outputs.target == 'desktop' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.plan.outputs.desktop_tag }}
         run: |
           gh release create "$RELEASE_TAG" \
-            release-assets/* \
-            release/latest.json \
-            release/latest-desktop.json \
+            release-desktop-assets/* \
             --latest \
             --target "$GITHUB_SHA" \
             --title "$RELEASE_TAG" \
-            --notes-file release-notes.md
+            --notes-file release-notes-desktop.md
