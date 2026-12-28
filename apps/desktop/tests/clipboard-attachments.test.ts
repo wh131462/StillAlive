@@ -1,3 +1,5 @@
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('electron', () => ({
@@ -32,10 +34,20 @@ describe('clipboard-attachments parsers', () => {
   });
 
   it('parses file:// URI lists while skipping comments and blanks', () => {
-    const raw = '# comment\n\nfile:///tmp/hello%20world.txt\r\nhttps://example.com/skip\nfile:///tmp/a.pdf\n';
+    const root = process.platform === 'win32' ? 'C:\\Temp' : '/tmp';
+    const hello = path.join(root, 'hello world.txt');
+    const pdf = path.join(root, 'a.pdf');
+    const raw = [
+      '# comment',
+      '',
+      pathToFileURL(hello).href,
+      'https://example.com/skip',
+      pathToFileURL(pdf).href,
+      '',
+    ].join('\r\n');
     expect(parseUriListPaths(raw)).toEqual([
-      '/tmp/hello world.txt',
-      '/tmp/a.pdf',
+      hello,
+      pdf,
     ]);
   });
 
