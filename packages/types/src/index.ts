@@ -542,9 +542,18 @@ export interface DesktopMusicBridge {
   unlock(inputUri: string, outputUri: string): Promise<DesktopMusicUnlockResult>;
 }
 
+export interface DesktopClipboardAttachment {
+  name: string;
+  uri: string;
+  mimeType: string;
+  size: number;
+}
+
 export interface DesktopClipboardBridge {
   writeText(text: string): Promise<void>;
+  writeImage(dataUrl: string): Promise<void>;
   readText(): Promise<string>;
+  readAttachments(): Promise<DesktopClipboardAttachment[]>;
 }
 
 export interface DesktopSystemBridge {
@@ -640,13 +649,141 @@ export interface DesktopPreviewFile {
   width?: number;
 }
 
+export interface DesktopPreviewOptions {
+  theme?: AppThemeId;
+}
+
 export interface DesktopPreviewBridge {
-  open(files: DesktopPreviewFile[], index?: number): Promise<void>;
+  open(files: DesktopPreviewFile[], index?: number, options?: DesktopPreviewOptions): Promise<void>;
 }
 
 export interface DesktopMenuPageCommand {
   id: string;
   label: string;
+}
+
+export type LanPlatform = 'ios' | 'android' | 'macos' | 'windows' | 'linux' | 'unknown';
+export type LanSyncScope = 'journal' | 'people' | 'bookshelf' | 'music' | 'ledger' | 'memory';
+export type LanConnectionState = 'disconnected' | 'connecting' | 'pairing_outgoing' | 'pairing_incoming' | 'connected';
+export type LanMessageKind = 'text' | 'file' | 'share_item' | 'sync';
+export type LanMessageDirection = 'incoming' | 'outgoing';
+export type LanMessageStatus = 'pending' | 'sending' | 'receiving' | 'sent' | 'received' | 'failed' | 'cancelled' | 'imported';
+
+export interface LanNodeInfo {
+  running: boolean;
+  deviceId: string;
+  deviceName: string;
+  platform: LanPlatform;
+  appVersion: string;
+  port: number;
+  addresses: string[];
+  fingerprint: string;
+}
+
+export interface LanDiscoveredPeer {
+  deviceId: string;
+  deviceName: string;
+  platform: LanPlatform;
+  appVersion: string;
+  host: string;
+  port: number;
+  lastSeenAt: string;
+}
+
+export interface LanStartConfig {
+  deviceId: string;
+  deviceName: string;
+  platform: LanPlatform;
+  appVersion: string;
+  identityPrivateKeyBase64: string;
+  identityPublicKeyBase64: string;
+  preferredPort?: number;
+  trustedDevices: Record<string, string>;
+}
+
+export interface LanSessionInfo {
+  sessionId: string;
+  peerDeviceId: string;
+  peerDeviceName: string;
+  peerPlatform: LanPlatform;
+  peerAppVersion: string;
+  peerHost: string;
+  peerPort: number;
+  peerFingerprint: string;
+  state: LanConnectionState;
+  pairingCode: string | null;
+  trusted: boolean;
+  isInitiator: boolean;
+}
+
+export interface LanSendFileRequest {
+  sessionId: string;
+  transferId: string;
+  fileUri: string;
+  fileName: string;
+  mimeType: string;
+  purpose: 'file' | 'sync_media';
+  metaJson?: string;
+}
+
+export type LanTransportEvent =
+  | { type: 'node_state'; node: LanNodeInfo }
+  | { type: 'peer_discovered'; peer: LanDiscoveredPeer }
+  | { type: 'peer_lost'; deviceId: string }
+  | { type: 'session_state'; session: LanSessionInfo }
+  | { type: 'session_closed'; sessionId: string; peerDeviceId: string | null; reason: string }
+  | { type: 'json_received'; sessionId: string; peerDeviceId: string; payload: string }
+  | { type: 'file_started'; sessionId: string; peerDeviceId: string; transferId: string; direction: LanMessageDirection; fileName: string; mimeType: string; sizeBytes: number; sha256: string; purpose: 'file' | 'sync_media'; metaJson?: string }
+  | { type: 'file_progress'; sessionId: string; peerDeviceId: string; transferId: string; direction: LanMessageDirection; bytesDone: number; bytesTotal: number }
+  | { type: 'file_received'; sessionId: string; peerDeviceId: string; transferId: string; fileName: string; mimeType: string; sizeBytes: number; sha256: string; localUri: string; purpose: 'file' | 'sync_media'; metaJson?: string }
+  | { type: 'file_sent'; sessionId: string; peerDeviceId: string; transferId: string; sizeBytes: number; sha256: string }
+  | { type: 'file_failed'; sessionId: string; peerDeviceId: string; transferId: string; direction: LanMessageDirection; reason: string }
+  | { type: 'error'; message: string };
+
+export interface LanPeerRecord {
+  deviceId: string;
+  deviceName: string;
+  platform: LanPlatform;
+  fingerprint: string;
+  lastHost: string | null;
+  lastPort: number | null;
+  trusted: boolean;
+  lastSeenAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LanMessageRecord {
+  id: string;
+  peerDeviceId: string;
+  direction: LanMessageDirection;
+  kind: LanMessageKind;
+  status: LanMessageStatus;
+  textContent: string | null;
+  payloadJson: string | null;
+  fileName: string | null;
+  fileUri: string | null;
+  fileMimeType: string | null;
+  fileSizeBytes: number | null;
+  fileSha256: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DesktopLanBridge {
+  generateIdentityKeyPair(): Promise<{ privateKeyBase64: string; publicKeyBase64: string }>;
+  start(config: LanStartConfig): Promise<LanNodeInfo>;
+  stop(): Promise<void>;
+  getNodeInfo(): Promise<LanNodeInfo | null>;
+  refreshDiscovery(): Promise<void>;
+  connect(host: string, port: number): Promise<void>;
+  respondPairing(sessionId: string, accept: boolean, trust: boolean): Promise<void>;
+  disconnect(sessionId: string): Promise<void>;
+  sendJson(sessionId: string, payload: string): Promise<void>;
+  sendFile(request: LanSendFileRequest): Promise<void>;
+  cancelTransfer(sessionId: string, transferId: string): Promise<void>;
+  setTrustedDevices(trustedDevices: Record<string, string>): Promise<void>;
+  onEvent(listener: (event: LanTransportEvent) => void): () => void;
 }
 
 export interface DesktopBridge {
@@ -667,6 +804,7 @@ export interface DesktopBridge {
   updater: DesktopUpdaterBridge;
   voiceInput: DesktopVoiceInputBridge;
   preview: DesktopPreviewBridge;
+  lan: DesktopLanBridge;
   menu: {
     setPageCommands(commands: DesktopMenuPageCommand[]): void;
   };

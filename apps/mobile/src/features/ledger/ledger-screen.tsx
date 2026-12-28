@@ -622,7 +622,7 @@ function TransactionSheet({ draft, editing, open, onClose, onEditSource, onCreat
     </View>
   </DraggableBottomSheet>;
   return <DraggableBottomSheet accessibilityLabel={formAccessibilityLabel} keyboardAvoiding onClose={onClose} open={open} sheetStyle={styles.sheet}>
-    <View style={sheetLayoutStyles.sheetContent}>
+    <ScrollView contentContainerStyle={sheetLayoutStyles.sheetScrollContent} keyboardShouldPersistTaps="handled" nestedScrollEnabled showsVerticalScrollIndicator={false} style={sheetLayoutStyles.sheetContent}>
       <View style={sheetLayoutStyles.sheetHeader}>
         <Text style={sheetLayoutStyles.sheetTitle}>{sheetLabel}</Text>
         {fromAiDraft ? (
@@ -644,7 +644,7 @@ function TransactionSheet({ draft, editing, open, onClose, onEditSource, onCreat
         <View style={sheetLayoutStyles.keypad}>{AMOUNT_KEYPAD_ROWS.map((row, rowIndex) => <View key={`amount_row_${rowIndex}`} style={sheetLayoutStyles.keypadRow}>{row.map((key) => <Pressable accessibilityLabel={key === '.' ? '小数点' : `数字 ${key}`} accessibilityRole="button" key={key} onPress={() => setAmount((current) => key === '.' ? appendAmountDecimal(current) : appendAmountDigit(current, key))} style={({ pressed }) => [sheetLayoutStyles.keypadKey, key === '0' && sheetLayoutStyles.keypadZeroKey, pressed && styles.pressed]}><Text style={sheetLayoutStyles.keypadKeyText}>{key}</Text></Pressable>)}</View>)}</View>
         <View style={sheetLayoutStyles.keypadActions}><Pressable accessibilityHint="长按连续删除" accessibilityLabel="删除最后一位" accessibilityRole="button" delayLongPress={360} onLongPress={() => { deleteLongPressedRef.current = true; setAmount(deleteAmountDigit); deleteRepeatRef.current = setInterval(() => setAmount(deleteAmountDigit), 80); }} onPress={() => { if (!deleteLongPressedRef.current) setAmount(deleteAmountDigit); deleteLongPressedRef.current = false; }} onPressIn={() => { deleteLongPressedRef.current = false; }} onPressOut={() => { if (deleteRepeatRef.current) clearInterval(deleteRepeatRef.current); deleteRepeatRef.current = null; }} style={({ pressed }) => [sheetLayoutStyles.deleteKey, pressed && styles.pressed]}><Text style={sheetLayoutStyles.deleteKeyText}>⌫</Text></Pressable><Pressable accessibilityLabel={saveLabel} accessibilityRole="button" onPress={() => void save()} style={({ pressed }) => [sheetLayoutStyles.confirmKey, pressed && styles.pressed]}><Text style={sheetLayoutStyles.confirmKeyText}>{saveLabel}</Text></Pressable></View>
       </View>
-    </View>
+    </ScrollView>
   </DraggableBottomSheet>;
 }
 
@@ -665,6 +665,7 @@ function shiftMonth(month: string, offset: number): string { const [year, value]
 
 const sheetLayoutStyles = createThemedStyles(() => ({
   sheetContent: { flex: 1 },
+  sheetScrollContent: { flexGrow: 1 },
   sheetHeader: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   sheetTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 22 },
   editSourceButton: { minHeight: 44, paddingHorizontal: spacing.xs, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },

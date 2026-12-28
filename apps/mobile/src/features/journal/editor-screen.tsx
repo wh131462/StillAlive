@@ -8,7 +8,6 @@ import type { AndroidSymbol, SFSymbol } from 'expo-symbols';
 import {
   ActivityIndicator,
   Keyboard,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -1110,7 +1109,7 @@ export default function EditorScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.flex}>
+      <AppKeyboardAvoidingView style={styles.flex}>
         <View style={[styles.flex, desktop && styles.desktopWorkspace]}>
           <View style={[styles.flex, desktop && styles.desktopMain]}>
         <ToolPageHeader
@@ -1366,7 +1365,7 @@ export default function EditorScreen() {
         </DraggableBottomSheet>
 
         <Modal animationType="fade" onRequestClose={() => setLinkPickerOpen(false)} transparent visible={linkPickerOpen}>
-          <AppKeyboardAvoidingView style={styles.flex}>
+          <AppKeyboardAvoidingView enabled={linkPickerOpen} style={styles.flex}>
             <View style={styles.centeredBackdrop}>
               <Pressable accessible={false} onPress={() => setLinkPickerOpen(false)} style={StyleSheet.absoluteFill} />
               <View style={styles.linkCard}>
@@ -1381,7 +1380,7 @@ export default function EditorScreen() {
             </View>
           </AppKeyboardAvoidingView>
         </Modal>
-      </KeyboardAvoidingView>
+      </AppKeyboardAvoidingView>
     </SafeAreaView>
   );
 }

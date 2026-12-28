@@ -105,11 +105,19 @@ export default function DataScreen() {
           accessibilityLabel="打开我的密码本"
           icon={{ android: 'key', ios: 'key.fill', web: 'key' }}
           index="05"
-          last
           meta="本机加密，离开即锁定"
           onPress={() => router.push('/vault')}
           title="密码本"
           warm
+        />
+        <SpaceEntry
+          accessibilityLabel="打开互联"
+          icon={{ android: 'devices', ios: 'laptopcomputer.and.iphone', web: 'devices' }}
+          index="06"
+          last
+          meta="局域网消息与同步"
+          onPress={() => router.push('/lan-sync' as RelativePathString)}
+          title="互联"
         />
       </View>
       </> : null}

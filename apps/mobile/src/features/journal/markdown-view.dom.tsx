@@ -1,6 +1,6 @@
 'use dom';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import type { DOMProps } from 'expo/dom';
 import type { EditorMediaSource, EditorTheme } from './rich-text-editor.types';
 import { richTextSurfaceCss } from './rich-text-content-css';
@@ -24,6 +24,7 @@ interface MarkdownViewProps {
 
 export default function MarkdownView({ citations, markdown, maxHeight, media, onCitationPress, onOverflowChange, onReady, preview = false, theme, variant = 'prose' }: MarkdownViewProps) {
   const html = renderCitationMarkers(renderRichTextMarkdown(citations?.length ? normalizeCitationPunctuation(markdown) : markdown), citations);
+  const scope = `still-md-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const contentRef = useRef<HTMLElement | null>(null);
   const overflowRef = useRef<boolean | null>(null);
 
@@ -49,28 +50,30 @@ export default function MarkdownView({ citations, markdown, maxHeight, media, on
 
   return (
     <>
-      <style>{viewCss(theme, maxHeight, preview, variant)}</style>
-      <article
-        className="markdown rich-text-surface"
-        onClick={(event) => {
-          const target = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-citation]');
-          const citationId = target?.dataset.citation;
-          if (citationId) onCitationPress?.(citationId);
-        }}
-        ref={(element) => {
-          if (!element) return;
-          contentRef.current = element;
-          decorateRichTextContent(element, false);
-          const mediaById = new Map(media.map((item) => [item.id, item.uri]));
-          element.querySelectorAll<HTMLImageElement>('img').forEach((image) => {
-            if (!image.src.startsWith(RICH_TEXT_MEDIA_ORIGIN)) return;
-            const id = decodeRichTextUriPart(image.src.slice(RICH_TEXT_MEDIA_ORIGIN.length));
-            const uri = id ? mediaById.get(id) : undefined;
-            if (uri) image.setAttribute('src', uri);
-          });
-        }}
-        dangerouslySetInnerHTML={{ __html: html }}
-      />
+      <style>{viewCss(theme, maxHeight, preview, variant, scope)}</style>
+      <div className={scope}>
+        <article
+          className="markdown rich-text-surface"
+          onClick={(event) => {
+            const target = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-citation]');
+            const citationId = target?.dataset.citation;
+            if (citationId) onCitationPress?.(citationId);
+          }}
+          ref={(element) => {
+            if (!element) return;
+            contentRef.current = element;
+            decorateRichTextContent(element, false);
+            const mediaById = new Map(media.map((item) => [item.id, item.uri]));
+            element.querySelectorAll<HTMLImageElement>('img').forEach((image) => {
+              if (!image.src.startsWith(RICH_TEXT_MEDIA_ORIGIN)) return;
+              const id = decodeRichTextUriPart(image.src.slice(RICH_TEXT_MEDIA_ORIGIN.length));
+              const uri = id ? mediaById.get(id) : undefined;
+              if (uri) image.setAttribute('src', uri);
+            });
+          }}
+          dangerouslySetInnerHTML={{ __html: html }}
+        />
+      </div>
     </>
   );
 }
@@ -130,24 +133,46 @@ function renderCitationMarkers(html: string, citations?: string[]): string {
   return doc.body.innerHTML;
 }
 
-const viewCss = (theme: EditorTheme, maxHeight?: number, preview = false, variant: 'prose' | 'chat' | 'feed' = 'prose') => `
-  :root { color-scheme: ${theme.colorScheme}; font-family: ${variant === 'prose' ? 'ui-serif, Georgia, "Noto Serif SC", serif' : 'ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Noto Sans SC", sans-serif'}; }
-  * { box-sizing: border-box; }
-  html, body, #root { width: 100%; margin: 0; background: transparent; }
-  body { overflow: hidden; color: ${theme.ink}; -webkit-font-smoothing: antialiased; }
-  ${richTextSurfaceCss(theme)}
-  ${preview ? '.rich-text-surface { --rich-text-line-height: 1.65em; font-size: 15px; line-height: 1.65; } .rich-text-surface p { margin: 0 0 8px; } .rich-text-surface p:last-child { margin-bottom: 0; }' : ''}
-  ${variant === 'chat' ? `.rich-text-surface { --rich-text-line-height: 1.7em; font-size: 15.5px; line-height: 1.7; }
+// Web 上 DOM 组件与主应用共用同一个 document，样式必须按实例隔离，
+// 否则首页预览的 max-height 会把详情页等其他 Markdown 的正文一起截断。
+const isolatedDocument = typeof window !== 'undefined' && typeof (window as unknown as { $$EXPO_INITIAL_PROPS?: unknown }).$$EXPO_INITIAL_PROPS !== 'undefined';
+
+function scopeCss(css: string, scope: string): string {
+  return css.replace(/(^|})\s*([^{}@]+?)\s*\{/g, (_match, boundary: string, selectors: string) => {
+    const scoped = selectors.split(',').map((selector) => {
+      const value = selector.trim();
+      return value ? `${scope} ${value}` : value;
+    }).join(', ');
+    return `${boundary}${scoped} {`;
+  });
+}
+
+const viewCss = (theme: EditorTheme, maxHeight: number | undefined, preview: boolean, variant: 'prose' | 'chat' | 'feed', scope: string) => {
+  const fontFamily = variant === 'prose' ? 'ui-serif, Georgia, "Noto Serif SC", serif' : 'ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Noto Sans SC", sans-serif';
+  const scopedRules = [
+    richTextSurfaceCss(theme),
+    preview ? '.rich-text-surface { --rich-text-line-height: 1.65em; font-size: 15px; line-height: 1.65; } .rich-text-surface p { margin: 0 0 8px; } .rich-text-surface p:last-child { margin-bottom: 0; }' : '',
+    variant === 'chat' ? `.rich-text-surface { --rich-text-line-height: 1.7em; font-size: 15.5px; line-height: 1.7; }
   .rich-text-surface p { margin: 0 0 10px; }
   .rich-text-surface h1 { font-size: 1.32em; } .rich-text-surface h2 { font-size: 1.18em; } .rich-text-surface h3 { font-size: 1.06em; }
   .rich-text-surface p:last-child, .rich-text-surface ul:last-child, .rich-text-surface ol:last-child, .rich-text-surface pre:last-child { margin-bottom: 0; }
-` : ''}
-  .markdown { text-align: left; ${maxHeight === undefined ? '' : `max-height: ${Math.max(0, maxHeight)}px; overflow: hidden;`} }
-  .markdown .task-list-item > input[type="checkbox"] { opacity: 1; pointer-events: none; }
-  .markdown .date-card { display: inline-flex; align-items: center; vertical-align: baseline; margin: 0 0.32em; padding: 0.08em 0.65em; border: 1px solid ${theme.line}; border-radius: 8px; background: ${theme.paper}; color: ${theme.ink}; font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, sans-serif; font-size: 0.88em; line-height: 1.35; font-weight: 700; }
-  .markdown .date-card-datetime { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
-  .markdown img { margin: 1.2em 0; border-radius: 8px; }
-  .markdown .citation-wrap { white-space: nowrap; overflow-wrap: normal; word-break: keep-all; }
-  .markdown .citation { display: inline-flex; align-items: center; justify-content: center; height: 18px; margin: 0 2px; padding: 0 5px; border-radius: 4px; border: 0.5px solid ${theme.lifeLine}; background: ${theme.lifeLight}; color: ${theme.life}; font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: 0.02em; vertical-align: 0.15em; cursor: pointer; font-variant-numeric: tabular-nums; }
-  .markdown .citation-memory { border-color: ${theme.line}; background: ${theme.sheetSubtle}; color: ${theme.inkSoft}; }
-`;
+` : '',
+    `.markdown { text-align: left; ${maxHeight === undefined ? '' : `max-height: ${Math.max(0, maxHeight)}px; overflow: hidden;`} }`,
+    '.markdown .task-list-item > input[type="checkbox"] { opacity: 1; pointer-events: none; }',
+    `.markdown .date-card { display: inline-flex; align-items: center; vertical-align: baseline; margin: 0 0.32em; padding: 0.08em 0.65em; border: 1px solid ${theme.line}; border-radius: 8px; background: ${theme.paper}; color: ${theme.ink}; font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, sans-serif; font-size: 0.88em; line-height: 1.35; font-weight: 700; }`,
+    '.markdown .date-card-datetime { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }',
+    '.markdown img { margin: 1.2em 0; border-radius: 8px; }',
+    '.markdown .citation-wrap { white-space: nowrap; overflow-wrap: normal; word-break: keep-all; }',
+    `.markdown .citation { display: inline-flex; align-items: center; justify-content: center; height: 18px; margin: 0 2px; padding: 0 5px; border-radius: 4px; border: 0.5px solid ${theme.lifeLine}; background: ${theme.lifeLight}; color: ${theme.life}; font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: 0.02em; vertical-align: 0.15em; cursor: pointer; font-variant-numeric: tabular-nums; }`,
+    `.markdown .citation-memory { border-color: ${theme.line}; background: ${theme.sheetSubtle}; color: ${theme.inkSoft}; }`
+  ].filter(Boolean).join('\n');
+
+  return `
+    ${isolatedDocument ? `:root { color-scheme: ${theme.colorScheme}; font-family: ${fontFamily}; }
+    html, body, #root { width: 100%; margin: 0; background: transparent; }
+    body { overflow: hidden; color: ${theme.ink}; -webkit-font-smoothing: antialiased; }` : ''}
+    .${scope} { width: 100%; color-scheme: ${theme.colorScheme}; color: ${theme.ink}; font-family: ${fontFamily}; -webkit-font-smoothing: antialiased; }
+    .${scope}, .${scope} * { box-sizing: border-box; }
+    ${scopeCss(scopedRules, `.${scope}`)}
+  `;
+};

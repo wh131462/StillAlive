@@ -14,6 +14,7 @@ import { createThemedStyles, floatingShadow, TABULAR_NUMS, withAlpha } from '../
 import { useAppState } from '../../application/state/app-state';
 import { MusicCover } from './music-cover';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
+import { anchoredMenuPosition } from '../../shared/components/anchored-menu';
 import { personDisplayName } from '../people/person-profile';
 import { feedback } from '../../shared/feedback';
 import { MusicQualityBadge } from './music-quality';
@@ -124,8 +125,8 @@ export default function MusicPlayerScreen() {
   };
 
   const openMore = () => moreButtonRef.current?.measureInWindow((x, y, width, height) => {
-    screenRef.current?.measureInWindow((screenX, screenY) => {
-      setMoreMenuPosition({ right: Math.max(spacing.md, window.width - screenX - x - width), top: y - screenY + height + 4 });
+    screenRef.current?.measureInWindow((screenX, screenY, screenWidth) => {
+      setMoreMenuPosition(anchoredMenuPosition({ x, y, width, height }, { x: screenX, y: screenY, width: screenWidth }));
       setMoreOpen(true);
     });
   });

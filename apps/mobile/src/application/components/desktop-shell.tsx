@@ -42,7 +42,8 @@ const LIBRARY_ITEMS: DesktopNavItem[] = [
   { key: 'music', label: '音乐', href: '/music-box', icon: { android: 'music_note', ios: 'music.note', web: 'music_note' }, activePrefixes: ['/music-playlist', '/music-player'] },
   { key: 'bookshelf', label: '书架', href: '/bookshelf', icon: { android: 'menu_book', ios: 'book.closed.fill', web: 'menu_book' }, activePrefixes: ['/book-list', '/reader', '/excerpts'] },
   { key: 'ledger', label: '账本', href: '/ledger', icon: { android: 'account_balance_wallet', ios: 'wallet.pass', web: 'account_balance_wallet' }, activePrefixes: ['/ledger-summary'] },
-  { key: 'vault', label: '密码', href: '/vault', icon: { android: 'key', ios: 'key.fill', web: 'key' } }
+  { key: 'vault', label: '密码', href: '/vault', icon: { android: 'key', ios: 'key.fill', web: 'key' } },
+  { key: 'lan-sync', label: '互联', href: '/lan-sync', icon: { android: 'devices', ios: 'laptopcomputer.and.iphone', web: 'devices' } }
 ];
 
 const SECTION_TITLES: Array<{ prefix: string; title: string }> = [
@@ -63,6 +64,7 @@ const SECTION_TITLES: Array<{ prefix: string; title: string }> = [
   { prefix: '/reader', title: '阅读' },
   { prefix: '/excerpts', title: '摘抄' },
   { prefix: '/vault', title: '密码' },
+  { prefix: '/lan-sync', title: '互联' },
   { prefix: '/relationship-tree', title: '关系树' },
   { prefix: '/tag-management', title: '标签管理' },
   { prefix: '/person/albums', title: '相册' },
@@ -92,7 +94,8 @@ const MENU_DESTINATIONS: Record<string, string> = {
   'go-music': '/music-box',
   'go-bookshelf': '/bookshelf',
   'go-ledger': '/ledger',
-  'go-vault': '/vault'
+  'go-vault': '/vault',
+  'go-lan-sync': '/lan-sync'
 };
 
 const DESKTOP_PAGE_COMMAND_SELECTOR = [
@@ -365,8 +368,18 @@ export function DesktopShell({ children }: PropsWithChildren) {
     style.textContent = DESKTOP_INTERACTION_CSS;
     document.head.appendChild(style);
     // 桌面端图标按钮很多，悬停时用系统原生提示补足文字说明，避免只靠图形猜测。
+    // 只给真正可交互的控件补 title：菜单、弹层等容器也带 aria-label，
+    // 一并写入会在菜单展开后浮出与菜单项重叠的系统提示。
+    const tooltipSelector = [
+      'button[aria-label]:not([title])',
+      'a[href][aria-label]:not([title])',
+      'input[aria-label]:not([title])',
+      'select[aria-label]:not([title])',
+      'textarea[aria-label]:not([title])',
+      ...['button', 'link', 'switch', 'tab', 'textbox', 'combobox'].map((role) => `[role="${role}"][aria-label]:not([title])`)
+    ].join(', ');
     const onPointerOver = (event: Event) => {
-      const target = event.target instanceof Element ? event.target.closest<HTMLElement>('[aria-label]:not([title])') : null;
+      const target = event.target instanceof Element ? event.target.closest<HTMLElement>(tooltipSelector) : null;
       if (target) target.title = target.getAttribute('aria-label') ?? '';
     };
     document.addEventListener('pointerover', onPointerOver);

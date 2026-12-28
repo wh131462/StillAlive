@@ -876,6 +876,40 @@ export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
     await addColumnIfMissing(db, 'posts', 'liked_updated_at', 'TEXT');
     await db.execAsync('PRAGMA user_version = 49;');
   }
+  if (currentVersion < 50) await db.execAsync(`
+    CREATE TABLE IF NOT EXISTS lan_peers (
+      device_id TEXT PRIMARY KEY NOT NULL,
+      device_name TEXT NOT NULL,
+      platform TEXT NOT NULL,
+      fingerprint TEXT NOT NULL,
+      last_host TEXT,
+      last_port INTEGER,
+      trusted INTEGER NOT NULL DEFAULT 0,
+      last_seen_at TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS lan_messages (
+      id TEXT PRIMARY KEY NOT NULL,
+      peer_device_id TEXT NOT NULL REFERENCES lan_peers(device_id) ON DELETE CASCADE,
+      direction TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      status TEXT NOT NULL,
+      text_content TEXT,
+      payload_json TEXT,
+      file_name TEXT,
+      file_uri TEXT,
+      file_mime_type TEXT,
+      file_size_bytes INTEGER,
+      file_sha256 TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS lan_messages_peer_idx ON lan_messages(peer_device_id, created_at ASC);
+
+    PRAGMA user_version = 50;
+  `);
   const finalResult = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
   writePersistentLog('INFO', 'database.migration.version.completed', { fromVersion: currentVersion, toVersion: finalResult?.user_version ?? currentVersion });
 }

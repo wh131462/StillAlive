@@ -85,7 +85,11 @@
       "buildNumber": "39",
       "bundleIdentifier": "com.eternalheart.stillalive",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSLocalNetworkUsageDescription": "允许“仍在”发现并连接同一局域网内的其他设备，用于端到端加密消息、同步与文件传输。",
+        "NSBonjourServices": [
+          "_stillalive._tcp"
+        ]
       }
     },
     "android": {
@@ -104,6 +108,8 @@
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
         "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.ACCESS_WIFI_STATE",
+        "android.permission.CHANGE_WIFI_MULTICAST_STATE",
         "android.permission.REQUEST_INSTALL_PACKAGES"
       ]
     },

@@ -21,7 +21,6 @@ export function PostCommentMenu({ onComment }: { onComment(): void }) {
     icon={<SymbolView name={{ android: 'add_comment', ios: 'bubble.and.pencil', web: 'add_comment' }} size={14} tintColor={colors.inkFaint} type="hierarchical" />}
     label="写一句"
     onPress={() => {
-      Keyboard.dismiss();
       onComment();
     }}
   />;

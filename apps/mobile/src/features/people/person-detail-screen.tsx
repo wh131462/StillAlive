@@ -4,7 +4,7 @@ import type { ComponentProps } from 'react';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SymbolView } from 'expo-symbols';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Linking } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import type { PersonEvent, Post, ProfileCollectionRequest } from '@still-alive/types';
@@ -21,6 +21,7 @@ import { createThemedStyles, floatingShadow, TABULAR_NUMS } from '../../shared/t
 import { extractMusicShares, withoutMusicShares } from '../../application/music-share';
 import { readingSourceTitle, withoutReadingSourceQuote } from '../../application/reading-share';
 import { ToolPageHeader, ToolPageHeaderAction } from '../../shared/components/tool-page-header';
+import { anchoredMenuPosition } from '../../shared/components/anchored-menu';
 import { MediaThumbnail } from '../../shared/components/media-thumbnail';
 import { InitialAvatar } from '../../shared/components/initial-avatar';
 import { feedback } from '../../shared/feedback';
@@ -30,7 +31,6 @@ import { StyledName } from './styled-name';
 
 export default function PersonScreen() {
   const router = useRouter();
-  const window = useWindowDimensions();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { albums, deletePersonEvent, getPostsByPerson, listProfileCollectionRequests, media, mergePersons, musicCollectionEntries, people, personBooks, personTags, personEvents, posts: allPosts, preferences, readingNoteSources, ready, savePersonEvent, setPersonMemoryEnabled, tagDefinitions, tagSystemSettings, todayCheckIn, updatePerson } = useAppState();
   const [posts, setPosts] = useState<Post[]>([]);
@@ -48,6 +48,7 @@ export default function PersonScreen() {
   const [aiSuggestionLoading, setAiSuggestionLoading] = useState(false);
   const [suggestionDismissed, setSuggestionDismissed] = useState(false);
   const moreButtonRef = useRef<View>(null);
+  const pageRef = useRef<View>(null);
   const person = useMemo(() => people.find((item) => item.id === id), [id, people]);
   const displayName = person ? personDisplayName(person) : '';
   const avatar = person?.avatarMediaId ? media.find((item) => item.id === person.avatarMediaId) : null;
@@ -172,8 +173,10 @@ export default function PersonScreen() {
   const openMore = () => {
     if (!person) return;
     moreButtonRef.current?.measureInWindow((x, y, width, height) => {
-      setMoreMenuPosition({ right: Math.max(spacing.md, window.width - x - width), top: y + height + 4 });
-      setMoreOpen(true);
+      pageRef.current?.measureInWindow((pageX, pageY, pageWidth) => {
+        setMoreMenuPosition(anchoredMenuPosition({ x, y, width, height }, { x: pageX, y: pageY, width: pageWidth }));
+        setMoreOpen(true);
+      });
     });
   };
 
@@ -192,7 +195,7 @@ export default function PersonScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView ref={pageRef} style={styles.safeArea}>
       <ToolPageHeader
         onBack={() => router.back()}
         right={person ? <View collapsable={false} ref={moreButtonRef}><ToolPageHeaderAction accessibilityLabel="人物更多操作" onPress={openMore}><SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} size={20} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction></View> : undefined}

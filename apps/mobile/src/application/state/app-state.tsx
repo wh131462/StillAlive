@@ -1419,6 +1419,12 @@ export function AppStateProvider({ children }: PropsWithChildren) {
       failures.push(cause);
     }
     if (!dataDeleted) throw new Error(vaultDeleted ? '密码本已删除，但记录数据删除失败，请重试' : '密码本和记录数据删除失败，请重试');
+    try {
+      const lanDir = new Directory(Paths.document, 'lan-received');
+      if (lanDir.exists) lanDir.delete();
+    } catch (cause) {
+      writePersistentError('lan.received.delete-all.failed', cause);
+    }
     await deleteAiKeys(aiProviderIds).catch((cause) => writePersistentError('ai.keys.delete-all.failed', cause));
     setTodayCheckIn(null);
     setCheckIns([]);

@@ -15,6 +15,7 @@ import { AiProvider } from '../src/application/ai/ai-provider';
 import { VoiceModelProvider } from '../src/application/voice-input/voice-model-provider';
 import { ChatHistoryProvider } from '../src/application/ai/chat-history-provider';
 import { KnowledgeProvider } from '../src/application/knowledge/knowledge-provider';
+import { LanSyncProvider } from '../src/application/lan-sync/lan-sync-provider';
 import { migrateDatabase } from '../src/infrastructure/database/sqlite-schema';
 import { addBirthdayNotificationResponseListener, getLastBirthdayNotificationResponse } from '../src/infrastructure/notifications/expo-notifications';
 import { applyColorTheme } from '../src/shared/theme/app-theme';
@@ -47,7 +48,9 @@ export default function RootLayout() {
 function FilePreviewWindowRoot() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <Stack screenOptions={{ contentStyle: { backgroundColor: colors.paper }, headerShown: false }} />
+      <FeedbackProvider>
+        <Stack screenOptions={{ contentStyle: { backgroundColor: 'transparent' }, headerShown: false }} />
+      </FeedbackProvider>
     </GestureHandlerRootView>
   );
 }
@@ -96,11 +99,13 @@ function MainLayout() {
                 <VoiceModelProvider>
                   <ChatHistoryProvider>
                     <KnowledgeProvider>
-                      <ReaderProvider>
-                        <MusicPlayerProvider>
-                          <ThemedNavigator />
-                        </MusicPlayerProvider>
-                      </ReaderProvider>
+                      <LanSyncProvider>
+                        <ReaderProvider>
+                          <MusicPlayerProvider>
+                            <ThemedNavigator />
+                          </MusicPlayerProvider>
+                        </ReaderProvider>
+                      </LanSyncProvider>
                     </KnowledgeProvider>
                   </ChatHistoryProvider>
                 </VoiceModelProvider>

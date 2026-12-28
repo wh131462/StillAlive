@@ -11,6 +11,7 @@ import { buildExcerptExplainMessages } from '../../application/ai/ai-tasks';
 import { aiErrorMessage } from '../ai/ai-copy';
 import { AiResultSheet } from '../ai/ai-result-sheet';
 import { feedback } from '../../shared/feedback';
+import { AppKeyboardAvoidingView } from '../../shared/components/app-keyboard-avoiding-view';
 import { ToolPageHeader } from '../../shared/components/tool-page-header';
 import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
@@ -153,9 +154,11 @@ export default function ExcerptsScreen() {
   const router = useRouter();
   return <SafeAreaView style={styles.safeArea}>
     <ToolPageHeader onBack={() => router.back()} title="全部书摘" />
-    <ScrollView contentContainerStyle={[styles.content, isDesktopShell() && desktopContentStyle]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-      <ExcerptsContent />
-    </ScrollView>
+    <AppKeyboardAvoidingView style={styles.flex}>
+      <ScrollView contentContainerStyle={[styles.content, isDesktopShell() && desktopContentStyle]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <ExcerptsContent />
+      </ScrollView>
+    </AppKeyboardAvoidingView>
   </SafeAreaView>;
 }
 
@@ -166,6 +169,7 @@ function formatDate(value: string): string {
 }
 
 const styles = createThemedStyles(() => ({
+  flex: { flex: 1 },
   safeArea: { flex: 1, backgroundColor: colors.paper },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl },
   intro: { paddingBottom: spacing.lg },

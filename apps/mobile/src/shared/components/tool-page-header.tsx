@@ -7,7 +7,7 @@ import { createThemedStyles, TABULAR_NUMS } from '../theme/app-theme';
 import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
 
 // 桌面端左侧栏直达的一级页面，页面头部不再重复显示返回箭头。
-const DESKTOP_PRIMARY_ROUTES = ['/', '/time', '/people', '/data', '/ai', '/person/albums', '/music-box', '/bookshelf', '/ledger', '/vault', '/settings'];
+const DESKTOP_PRIMARY_ROUTES = ['/', '/time', '/people', '/data', '/ai', '/person/albums', '/music-box', '/bookshelf', '/ledger', '/vault', '/lan-sync', '/settings'];
 
 interface ToolPageHeaderProps {
   backAccessibilityLabel?: string;

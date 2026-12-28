@@ -315,6 +315,17 @@ export async function pickLocalBookAssets(): Promise<Media[]> {
   return pickLocalAssets('book', true);
 }
 
+export async function persistLocalAssetFromUri(
+  kind: ImportedAssetKind,
+  uri: string,
+  name: string,
+  mimeType: string | null = null,
+): Promise<Media> {
+  const result = await copyLocalAssets(kind, [{ file: new File(uri), name, mimeType }]);
+  if (!result[0]) throw new Error('导入文件失败');
+  return result[0];
+}
+
 export async function pickLocalBooksFromDirectory(): Promise<Media[]> {
   if (assetPickerInProgress) return [];
   assetPickerInProgress = true;

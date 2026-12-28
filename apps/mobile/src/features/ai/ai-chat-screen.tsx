@@ -868,7 +868,18 @@ export default function AiChatScreen() {
             updateScrollTracking({ contentHeight });
             if (autoFollowRef.current) scrollToEnd();
           }}
-          onLayout={(event) => updateScrollTracking({ viewportHeight: event.nativeEvent.layout.height })}
+          onLayout={(event) => {
+            const nextViewport = event.nativeEvent.layout.height;
+            const prevViewport = scrollMetricsRef.current.viewportHeight;
+            const wasAutoFollowing = autoFollowRef.current;
+            if (prevViewport > 0 && nextViewport < prevViewport && wasAutoFollowing && !showEmpty) {
+              scrollMetricsRef.current.viewportHeight = nextViewport;
+              autoFollowRef.current = true;
+              scrollToEnd();
+              return;
+            }
+            updateScrollTracking({ viewportHeight: nextViewport });
+          }}
           onScroll={(event) => updateScrollTracking({
             contentHeight: event.nativeEvent.contentSize.height,
             offsetY: event.nativeEvent.contentOffset.y,

@@ -16,6 +16,7 @@ import { pickMediaFromLibrary } from '../../infrastructure/platform/media-picker
 import { pageFromBookLocation } from './book-reader';
 import { classifyReflowError, clearReflowBookCache, isReflowBookFormat, probeReflowBook, reflowErrorMessage } from './book-reflow-cache';
 import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { AppKeyboardAvoidingView } from '../../shared/components/app-keyboard-avoiding-view';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
 import { ToolPageHeader, ToolPageHeaderAction, ToolPageHeaderTextAction } from '../../shared/components/tool-page-header';
 import { BookListCover } from './book-list-cover';
@@ -543,19 +544,21 @@ export default function BookshelfScreen() {
         )}
       </View>
     ) : (
-    <FlatList
-      contentContainerStyle={styles.content}
-      data={visible}
-      initialNumToRender={12}
-      keyboardDismissMode="on-drag"
-      keyboardShouldPersistTaps="handled"
-      keyExtractor={(book) => book.id}
-      ListEmptyComponent={<EmptyState hasBooks={books.length > 0} onImport={() => setImportOptionsVisible(true)} />}
-      ListHeaderComponent={listHeader}
-      renderItem={({ item }) => <BookRow book={item} media={media} onMore={() => setActionBook(item)} onPress={() => openBook(item)} />}
-      showsVerticalScrollIndicator={false}
-      windowSize={7}
-    />
+    <AppKeyboardAvoidingView style={styles.flex}>
+      <FlatList
+        contentContainerStyle={styles.content}
+        data={visible}
+        initialNumToRender={12}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+        keyExtractor={(book) => book.id}
+        ListEmptyComponent={<EmptyState hasBooks={books.length > 0} onImport={() => setImportOptionsVisible(true)} />}
+        ListHeaderComponent={listHeader}
+        renderItem={({ item }) => <BookRow book={item} media={media} onMore={() => setActionBook(item)} onPress={() => openBook(item)} />}
+        showsVerticalScrollIndicator={false}
+        windowSize={7}
+      />
+    </AppKeyboardAvoidingView>
     )}
 
     <DraggableBottomSheet accessibilityLabel="选择导入方式，向下拖动关闭" accessibilityRole="menu" onClose={() => setImportOptionsVisible(false)} open={importOptionsVisible} sheetStyle={[styles.actionSheet, { paddingBottom: Math.max(spacing.xl, insets.bottom + spacing.md) }]}>
@@ -743,6 +746,7 @@ const styles = createThemedStyles(() => ({
   excerptEntryCopy: { flex: 1, minWidth: 0 },
   excerptEntryTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 16 },
   excerptEntryCount: { color: colors.life, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS },
+  flex: { flex: 1 },
   safe: { flex: 1, backgroundColor: colors.paper },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl + 96 },
   bookGridRow: { gap: spacing.xl },

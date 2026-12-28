@@ -51,7 +51,7 @@ export default function PasswordVaultScreen() {
   if (vault.phase === 'unlocked') {
     return <SafeAreaView style={styles.safeArea}>
       <ToolPageHeader onBack={() => router.back()} right={<><ToolPageHeaderAction accessibilityLabel="立即锁定密码本" onPress={vault.lock}><SymbolView name={{ android: 'lock', ios: 'lock', web: 'lock' }} size={20} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction><ToolPageHeaderAction accessibilityLabel="密码本安全设置" onPress={() => router.push('/vault/settings')}><SymbolView name={{ android: 'shield', ios: 'checkmark.shield', web: 'shield' }} size={20} tintColor={colors.life} type="hierarchical" /></ToolPageHeaderAction></>} title="我的密码本" />
-      <AppKeyboardAvoidingView key="unlocked" mode="system" style={styles.flex}>
+      <AppKeyboardAvoidingView key="unlocked" style={styles.flex}>
         <ScrollView contentContainerStyle={[styles.content, isDesktopShell() && desktopFormStyle]} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View accessibilityRole="search" style={styles.searchField}>
           <View style={styles.searchIcon}><SymbolView name={{ android: 'search', ios: 'magnifyingglass', web: 'search' }} style={{ pointerEvents: 'none' }} size={17} tintColor={searchFocused ? colors.life : colors.inkFaint} type="hierarchical" /></View>
@@ -67,7 +67,7 @@ export default function PasswordVaultScreen() {
 
   return <SafeAreaView style={styles.safeArea}>
     <ToolPageHeader onBack={() => router.back()} title="密码" />
-    <AppKeyboardAvoidingView key="auth" mode="system" style={styles.flex}>
+    <AppKeyboardAvoidingView key="auth" style={styles.flex}>
       <ScrollView contentContainerStyle={[styles.authContent, isDesktopShell() && desktopFormStyle]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={styles.lockIllustration}><View style={styles.lockRing}><SymbolView name={{ android: 'lock', ios: 'lock.fill', web: 'lock' }} size={31} tintColor={colors.life} type="hierarchical" /></View></View>
         <Text style={styles.authTitle}>{creating ? '创建主密码' : '输入主密码'}</Text>

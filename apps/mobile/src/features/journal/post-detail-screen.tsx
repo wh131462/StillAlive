@@ -3,7 +3,7 @@ import type { ComponentProps } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SymbolView } from 'expo-symbols';
-import { Animated, Easing, Image, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { useVideoPlayer, type VideoThumbnail } from 'expo-video';
 import { feedback } from '../../shared/feedback';
@@ -21,6 +21,7 @@ import { ReadingShareCard } from '../../application/components/reading-share-car
 import { extractMusicShares, withoutMusicShares } from '../../application/music-share';
 import { readingSourceTitle, withoutReadingSourceQuote } from '../../application/reading-share';
 import { ToolPageHeader, ToolPageHeaderAction } from '../../shared/components/tool-page-header';
+import { anchoredMenuPosition } from '../../shared/components/anchored-menu';
 import { MediaVideo } from '../../shared/components/media-video';
 import { PostShareDialog } from './post-share-dialog';
 import { PostCommentComposer, PostCommentMenu, PostComments } from './post-comments';
@@ -31,7 +32,6 @@ import * as Clipboard from 'expo-clipboard';
 export default function PostDetailScreen() {
   const router = useRouter();
   const ai = useAi();
-  const window = useWindowDimensions();
   const { id, commentId } = useLocalSearchParams<{ id: string; commentId?: string }>();
   const [commentTarget, setCommentTarget] = useState<{ commentId?: string } | null>(null);
   const openComment = (editingCommentId?: string) => {
@@ -50,6 +50,7 @@ export default function PostDetailScreen() {
   const [moreOpen, setMoreOpen] = useState(false);
   const [moreMenuPosition, setMoreMenuPosition] = useState<{ right: number; top: number }>({ right: spacing.md, top: 60 });
   const moreButtonRef = useRef<View>(null);
+  const pageRef = useRef<View>(null);
   const [shareContentReady, setShareContentReady] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const contentReady = Boolean(post && readyPostId === post.id);
@@ -115,16 +116,15 @@ export default function PostDetailScreen() {
 
   const openMore = () => {
     moreButtonRef.current?.measureInWindow((x, y, width, height) => {
-      setMoreMenuPosition({
-        right: Math.max(spacing.md, window.width - x - width),
-        top: y + height + 4,
+      pageRef.current?.measureInWindow((pageX, pageY, pageWidth) => {
+        setMoreMenuPosition(anchoredMenuPosition({ x, y, width, height }, { x: pageX, y: pageY, width: pageWidth }));
+        setMoreOpen(true);
       });
-      setMoreOpen(true);
     });
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView ref={pageRef} style={styles.safeArea}>
       <ToolPageHeader
         onBack={() => router.back()}
         right={post ? <><ToolPageHeaderAction accessibilityLabel="分享记录长图" disabled={!contentReady} onPress={openShare}><SymbolView name={{ android: 'share', ios: 'square.and.arrow.up', web: 'share' }} size={20} tintColor={colors.life} type="hierarchical" /></ToolPageHeaderAction><View collapsable={false} ref={moreButtonRef}><ToolPageHeaderAction accessibilityLabel="更多记录操作" onPress={openMore}><SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} size={20} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction></View></> : undefined}

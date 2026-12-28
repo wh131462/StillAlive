@@ -1,4 +1,4 @@
-import type { AlbumMedia, Book, BookExcerpt, BookList, BookListEntry, BirthdayNotificationSchedule, CheckIn, DayKey, Draft, LedgerTransaction, Media, MusicCollectionEntry, MusicPlaylist, MusicPlaylistEntry, MusicTrack, Person, PersonAlbum, PersonBook, PersonEvent, PersonRelationship, PersonRelationshipNode, PersonTagAssignment, Post, ProfileCollectionRequest, ReadingNoteSource, TagDefinition, TagSystemSetting } from '@still-alive/types';
+import type { AlbumMedia, Book, BookExcerpt, BookList, BookListEntry, BirthdayNotificationSchedule, CheckIn, DayKey, Draft, LanMessageRecord, LanMessageStatus, LanPeerRecord, LedgerTransaction, Media, MusicCollectionEntry, MusicPlaylist, MusicPlaylistEntry, MusicTrack, Person, PersonAlbum, PersonBook, PersonEvent, PersonRelationship, PersonRelationshipNode, PersonTagAssignment, Post, ProfileCollectionRequest, ReadingNoteSource, TagDefinition, TagSystemSetting } from '@still-alive/types';
 import type { AiChatMessage, AiConversation, AiProviderProfile, AiUsageRecord } from '../ai/ai-types';
 import type { KnowledgeAggregate, KnowledgeChunk, KnowledgeSourceSignature, MemoryItem, MemoryRevision, MemorySourceRef, MemorySourceRow } from '../../features/ai/domain/knowledge-types';
 
@@ -148,4 +148,15 @@ export interface StillAliveRepository {
   listMemoryRevisions(memoryId: string): Promise<MemoryRevision[]>;
   deleteMemoryItem(memoryId: string): Promise<void>;
   clearAllMemory(): Promise<void>;
+  listLanPeers(): Promise<LanPeerRecord[]>;
+  upsertLanPeer(peer: LanPeerRecord): Promise<void>;
+  setLanPeerTrusted(deviceId: string, trusted: boolean): Promise<void>;
+  deleteLanPeer(deviceId: string): Promise<void>;
+  listLanMessages(peerDeviceId: string): Promise<LanMessageRecord[]>;
+  saveLanMessage(message: LanMessageRecord): Promise<void>;
+  updateLanMessage(id: string, changes: Partial<Pick<LanMessageRecord, 'status' | 'textContent' | 'payloadJson' | 'fileName' | 'fileUri' | 'fileMimeType' | 'fileSizeBytes' | 'fileSha256' | 'updatedAt'>>): Promise<void>;
+  deleteLanMessage(id: string): Promise<void>;
+  clearLanPeerMessages(peerDeviceId: string): Promise<void>;
+  getLanSetting(key: string): Promise<string | null>;
+  setLanSetting(key: string, value: string): Promise<void>;
 }

@@ -1,7 +1,8 @@
 import type { PropsWithChildren } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, spacing } from '@still-alive/tokens';
+import { AppKeyboardAvoidingView } from './app-keyboard-avoiding-view';
 import { createThemedStyles, floatingShadow } from '../theme/app-theme';
 
 interface FeedbackDialogProps extends PropsWithChildren {
@@ -10,26 +11,21 @@ interface FeedbackDialogProps extends PropsWithChildren {
 }
 
 export function FeedbackDialog({ children, onBackdropPress, onRequestClose }: FeedbackDialogProps) {
-  const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const maxSurfaceHeight = Math.max(280, height - insets.top - insets.bottom - spacing.lg * 2);
 
   return (
     <Modal animationType="fade" onRequestClose={onRequestClose} transparent visible>
-      <View style={styles.backdrop}>
+      <AppKeyboardAvoidingView style={[styles.backdrop, { paddingTop: Math.max(spacing.lg, insets.top) }]}>
         <Pressable accessible={false} onPress={onBackdropPress} style={StyleSheet.absoluteFill} />
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.keyboardView, { pointerEvents: 'box-none' }]}>
-          <View accessibilityRole="none" accessibilityViewIsModal style={[styles.surface, { maxHeight: maxSurfaceHeight }]}>
-            {children}
-          </View>
-        </KeyboardAvoidingView>
-      </View>
+        <View accessibilityRole="none" accessibilityViewIsModal style={styles.surface}>
+          {children}
+        </View>
+      </AppKeyboardAvoidingView>
     </Modal>
   );
 }
 
 const styles = createThemedStyles(() => ({
-  backdrop: { flex: 1, justifyContent: 'center', padding: spacing.lg, backgroundColor: colors.backdropStrong },
-  keyboardView: { width: '100%', alignItems: 'center' },
-  surface: { width: '100%', maxWidth: 420, padding: spacing.xl, borderWidth: 1, borderColor: colors.line, borderRadius: 16, backgroundColor: colors.sheet, ...floatingShadow(), elevation: 8 },
+  backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg, backgroundColor: colors.backdropStrong },
+  surface: { width: '100%', maxWidth: 420, maxHeight: '100%', padding: spacing.xl, borderWidth: 1, borderColor: colors.line, borderRadius: 16, backgroundColor: colors.sheet, ...floatingShadow(), elevation: 8 },
 }));

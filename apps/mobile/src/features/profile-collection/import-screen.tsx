@@ -16,6 +16,7 @@ import { formatGender } from '../people/gender-picker';
 import { formatBirthday } from '../people/person-profile';
 import { useAppState } from '../../application/state/app-state';
 import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { AppKeyboardAvoidingView } from '../../shared/components/app-keyboard-avoiding-view';
 import { ToolPageHeader } from '../../shared/components/tool-page-header';
 import { executeProfileCollectionCrypto, isNativeProfileCollectionCryptoAvailable } from './profile-collection-crypto';
 
@@ -161,7 +162,8 @@ export default function ProfileCollectionImportScreen() {
 
   return <SafeAreaView style={styles.safeArea}>
     <ToolPageHeader onBack={() => router.back()} title="查看收到的回答" />
-    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+    <AppKeyboardAvoidingView style={styles.flex}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       {!payload ? <>
         <View style={styles.intro}><Text style={styles.introTitle}>粘贴对方发回的内容</Text><Text style={styles.introText}>可以粘贴完整的回信链接或备用码。为了保护剪贴板内容，“仍在”不会自动读取。</Text></View>
         <TextInput autoCapitalize="none" autoCorrect={false} multiline onChangeText={setInput} placeholder="粘贴回信链接或备用码" placeholderTextColor={colors.inkFaint} style={styles.input} value={input} />
@@ -179,7 +181,8 @@ export default function ProfileCollectionImportScreen() {
         {error ? <View style={styles.errorCard}><Text style={styles.errorText}>{error}</Text></View> : null}
         {differences.length ? <Pressable accessibilityRole="button" disabled={busy || !selectedFields.length} onPress={() => void confirmImport()} style={[styles.primaryButton, (busy || !selectedFields.length) && styles.primaryButtonDisabled]}><Text style={styles.primaryButtonText}>{busy ? '正在保存…' : `保存选中的 ${selectedFields.length} 项`}</Text></Pressable> : null}
       </>}
-    </ScrollView>
+      </ScrollView>
+    </AppKeyboardAvoidingView>
     {Platform.OS === 'ios' && isNativeProfileCollectionCryptoAvailable ? null : <View style={[styles.cryptoWorker, { pointerEvents: 'none' }]}><ProfileCollectionCrypto command={cryptoCommand} dom={{ style: styles.cryptoDom }} onResult={handleCryptoResult} /></View>}
   </SafeAreaView>;
 }
@@ -211,6 +214,7 @@ function responseTagNames(ids: string[], newNames: string[], definitions: Array<
 }
 
 const styles = createThemedStyles(() => ({
+  flex: { flex: 1 },
   safeArea: { flex: 1, backgroundColor: colors.paper },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl },
   intro: { padding: spacing.lg, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },

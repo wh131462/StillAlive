@@ -74,7 +74,7 @@ export default function PasswordVaultEntryScreen() {
 
   return <SafeAreaView style={styles.safeArea}>
     <ToolPageHeader backAccessibilityLabel="返回密码本" onBack={() => router.back()} right={<ToolPageHeaderTextAction accessibilityLabel="保存密码记录" disabled={busy} label={busy ? '保存中' : '保存'} onPress={() => void save()} />} showBackOnDesktop title={entry ? '编辑密码记录' : '新建密码记录'} />
-    <AppKeyboardAvoidingView mode="system" style={styles.flex}>
+    <AppKeyboardAvoidingView style={styles.flex}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={styles.archiveHeader}><View style={styles.archiveNumber}><Text style={styles.archiveNumberText}>{entry ? 'EDIT' : 'NEW'}</Text></View><View style={styles.archiveCopy}><Text style={styles.archiveEyebrow}>PASSWORD ENTRY</Text><Text style={styles.archiveTitle}>密码记录</Text></View></View>
         <View style={styles.formCard}>

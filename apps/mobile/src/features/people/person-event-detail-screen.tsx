@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import type { ComponentProps } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 import type { PersonEvent } from '@still-alive/types';
 import { colors, radius, spacing, typography } from '@still-alive/tokens';
@@ -11,11 +11,11 @@ import { personDisplayName } from './person-profile';
 import { createThemedStyles, floatingShadow, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { StyledName } from './styled-name';
 import { ToolPageHeader, ToolPageHeaderAction } from '../../shared/components/tool-page-header';
+import { anchoredMenuPosition } from '../../shared/components/anchored-menu';
 import { feedback } from '../../shared/feedback';
 
 export default function PersonEventDetailScreen() {
   const router = useRouter();
-  const window = useWindowDimensions();
   const { id, eventId } = useLocalSearchParams<{ id?: string; eventId?: string }>();
   const { deletePersonEvent, people, personEvents, preferences, ready, savePersonEvent } = useAppState();
   const person = useMemo(() => people.find((item) => item.id === id), [id, people]);
@@ -23,16 +23,22 @@ export default function PersonEventDetailScreen() {
   const [moreOpen, setMoreOpen] = useState(false);
   const [moreMenuPosition, setMoreMenuPosition] = useState<{ right: number; top: number }>({ right: spacing.md, top: 60 });
   const moreButtonRef = useRef<View>(null);
+  const pageRef = useRef<View>(null);
 
   if (!ready) return <SafeAreaView style={styles.safeArea} />;
   if (!person || !event) return <SafeAreaView style={styles.safeArea}><ToolPageHeader onBack={() => router.back()} title="经历详情" /><Text style={styles.missing}>这段经历不存在或已被删除。</Text></SafeAreaView>;
 
-  const openMore = () => moreButtonRef.current?.measureInWindow((x, y, width, height) => { setMoreMenuPosition({ right: Math.max(spacing.md, window.width - x - width), top: y + height + 4 }); setMoreOpen(true); });
+  const openMore = () => moreButtonRef.current?.measureInWindow((x, y, width, height) => {
+    pageRef.current?.measureInWindow((pageX, pageY, pageWidth) => {
+      setMoreMenuPosition(anchoredMenuPosition({ x, y, width, height }, { x: pageX, y: pageY, width: pageWidth }));
+      setMoreOpen(true);
+    });
+  });
   const edit = () => { setMoreOpen(false); router.push({ pathname: '/person/event', params: { id: person.id, eventId: event.id } }); };
   const togglePin = () => { setMoreOpen(false); void savePersonEvent({ ...event, pinned: !event.pinned, updatedAt: new Date().toISOString() }); };
   const confirmDelete = () => { setMoreOpen(false); feedback.alert('删除这段经历？', '删除后无法恢复。', [{ text: '取消', style: 'cancel' }, { text: '删除', style: 'destructive', onPress: () => void deletePersonEvent(event.id).then(() => router.back(), (cause: unknown) => feedback.alert('删除失败', cause instanceof Error ? cause.message : '请稍后重试。')) }]); };
 
-  return <SafeAreaView style={styles.safeArea}>
+  return <SafeAreaView ref={pageRef} style={styles.safeArea}>
     <ToolPageHeader onBack={() => router.back()} right={<View collapsable={false} ref={moreButtonRef}><ToolPageHeaderAction accessibilityLabel="经历更多操作" onPress={openMore}><SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} size={20} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction></View>} title="经历详情" />
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.headerBlock}>

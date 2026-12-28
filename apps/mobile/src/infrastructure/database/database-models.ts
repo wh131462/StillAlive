@@ -64,6 +64,17 @@ export interface MemoryRevisionRowModel {
 }
 
 export interface ProfileCollectionRequestRow { id: string; person_id: string; fields_json: string; tag_map_json: string; expires_at: string; status: ProfileCollectionRequestStatus; invitation_url: string | null; created_at: string; consumed_at: string | null; }
+export interface LanPeerRow {
+  device_id: string; device_name: string; platform: string; fingerprint: string;
+  last_host: string | null; last_port: number | null; trusted: number;
+  last_seen_at: string; created_at: string; updated_at: string;
+}
+export interface LanMessageRow {
+  id: string; peer_device_id: string; direction: string; kind: string; status: string;
+  text_content: string | null; payload_json: string | null; file_name: string | null;
+  file_uri: string | null; file_mime_type: string | null; file_size_bytes: number | null;
+  file_sha256: string | null; created_at: string; updated_at: string;
+}
 
 export interface BackupSnapshot {
   checkIns: CheckIn[]; posts: Post[]; drafts: Draft[]; people: Person[]; media: Media[];

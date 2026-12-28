@@ -82,7 +82,7 @@ export default function PersonBooksScreen() {
         )}
       </ScrollView>
 
-      <DraggableBottomSheet onClose={() => { setPickerVisible(false); setSearch(''); }} open={pickerVisible} sheetStyle={styles.sheet}>
+      <DraggableBottomSheet keyboardAvoiding onClose={() => { setPickerVisible(false); setSearch(''); }} open={pickerVisible} sheetStyle={styles.sheet}>
         <Text style={styles.sheetTitle}>从书架选择</Text>
         <Text style={styles.sheetHint}>添加后仍保留在原书架中</Text>
         <View accessibilityRole="search" style={styles.searchBar}><SymbolView name={{ android: 'search', ios: 'magnifyingglass', web: 'search' }} size={17} tintColor={colors.inkFaint} type="hierarchical" /><TextInput accessibilityLabel="搜索书名或作者" onChangeText={setSearch} placeholder="搜索书名或作者" placeholderTextColor={colors.inkFaint} style={styles.searchInput} value={search} /></View>

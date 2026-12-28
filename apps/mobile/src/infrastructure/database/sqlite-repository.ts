@@ -1,8 +1,8 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import type { StillAliveRepository } from './repository-contract';
-import type { AlbumMedia, AppThemeId, BirthdayCalendar, BirthdayNotificationSchedule, BirthdayReminderMode, Book, BookExcerpt, BookFormat, BookList, BookListEntry, BookLocationType, BookParseStatus, CheckIn, DayKey, Draft, LedgerTransaction, Media, MusicCollectionEntry, MusicCollectionTargetType, MusicPlaybackMode, MusicPlaylist, MusicPlaylistEntry, MusicTrack, NameStyleId, Person, PersonAlbum, PersonBook, PersonEvent, PersonRelationship, PersonRelationshipNode, PersonTagAssignment, Post, ProfileCollectionField, ProfileCollectionRequest, ProfileCollectionRequestStatus, ReaderTocItem, ReadingNoteSource, TagDefinition, TagGroup, TagSystemSetting } from '@still-alive/types';
+import type { AlbumMedia, AppThemeId, BirthdayCalendar, BirthdayNotificationSchedule, BirthdayReminderMode, Book, BookExcerpt, BookFormat, BookList, BookListEntry, BookLocationType, BookParseStatus, CheckIn, DayKey, Draft, LanMessageDirection, LanMessageKind, LanMessageRecord, LanMessageStatus, LanPeerRecord, LanPlatform, LedgerTransaction, Media, MusicCollectionEntry, MusicCollectionTargetType, MusicPlaybackMode, MusicPlaylist, MusicPlaylistEntry, MusicTrack, NameStyleId, Person, PersonAlbum, PersonBook, PersonEvent, PersonRelationship, PersonRelationshipNode, PersonTagAssignment, Post, ProfileCollectionField, ProfileCollectionRequest, ProfileCollectionRequestStatus, ReaderTocItem, ReadingNoteSource, TagDefinition, TagGroup, TagSystemSetting } from '@still-alive/types';
 import type { MemoryNotificationExposure, MemoryNotificationSchedule } from '../../features/home/memory-notifications';
-import type { AppPreferences, BackupSnapshot, BookExcerptRow, BookListEntryRow, BookListRow, BookRow, CheckInRow, DraftRow, HomeMemory, LedgerTransactionRow, MediaRow, MusicCollectionEntryRow, MusicPlaylistEntryRow, MusicPlaylistRow, MusicTrackRow, PersonBookRow, PersonEventRow, PersonRelationshipNodeRow, PersonRelationshipRow, PersonRow, PostRow, ProfileCollectionRequestRow, AiProviderProfileRow, AiUsageRecordRow, AiConversationRow, AiChatMessageRow, KnowledgeAggregateRow, KnowledgeChunkRow, KnowledgeSourceRow, MemoryItemRow, MemoryRevisionRowModel, MemorySourceRowModel } from './database-models';
+import type { AppPreferences, BackupSnapshot, BookExcerptRow, BookListEntryRow, BookListRow, BookRow, CheckInRow, DraftRow, HomeMemory, LanMessageRow, LanPeerRow, LedgerTransactionRow, MediaRow, MusicCollectionEntryRow, MusicPlaylistEntryRow, MusicPlaylistRow, MusicTrackRow, PersonBookRow, PersonEventRow, PersonRelationshipNodeRow, PersonRelationshipRow, PersonRow, PostRow, ProfileCollectionRequestRow, AiProviderProfileRow, AiUsageRecordRow, AiConversationRow, AiChatMessageRow, KnowledgeAggregateRow, KnowledgeChunkRow, KnowledgeSourceRow, MemoryItemRow, MemoryRevisionRowModel, MemorySourceRowModel } from './database-models';
 import { createLocalId, defaultTagSystemSettings, mapBook, mapBookExcerpt, mapCheckIn, mapDraft, mapLedgerTransaction, mapMedia, mapMusicTrack, mapPerson, mapPersonEvent, mapPost, mapProfileCollectionRequest, parseAppTheme, parseGender, parseNameStyle, parseQuoteSnapshots, parseStringList } from './sqlite-mappers';
 import { writePersistentError } from '../platform/persistent-log';
 import { AI_USAGE_TASK_IDS, parseAiContextTier, parseAiReasoningEffort } from '../ai/ai-types';
@@ -1200,7 +1200,7 @@ export class SQLiteStillAliveRepository implements StillAliveRepository {
 
   async deleteAllData(): Promise<void> {
     await this.withTransaction(async (transaction) => {
-      await transaction.execAsync("DELETE FROM profile_collection_requests; DELETE FROM birthday_notification_schedules; DELETE FROM memory_notification_schedules; DELETE FROM reading_note_sources; DELETE FROM book_excerpts; DELETE FROM person_events; DELETE FROM person_books; DELETE FROM book_list_entries; DELETE FROM book_lists; DELETE FROM books; DELETE FROM music_playlist_entries; DELETE FROM music_playlists; DELETE FROM music_collection_entries; DELETE FROM music_tracks; DELETE FROM album_media; DELETE FROM person_albums; DELETE FROM person_tag_assignments; DELETE FROM person_relationships; DELETE FROM person_relationship_nodes; DELETE FROM tag_definitions; DELETE FROM tag_groups; DELETE FROM tag_system_settings; INSERT INTO tag_system_settings (system, enabled, sort_order) VALUES ('mbti', 1, 0), ('constellation', 1, 1), ('zodiac', 1, 2), ('custom', 1, 3); DELETE FROM memory_exposures; DELETE FROM post_persons; DELETE FROM ledger_transactions; DELETE FROM posts; DELETE FROM drafts; DELETE FROM checkins; DELETE FROM persons; DELETE FROM media; DELETE FROM settings; DELETE FROM ai_provider_profiles; DELETE FROM ai_usage_records; DELETE FROM ai_chat_messages; DELETE FROM ai_conversations; DELETE FROM ai_settings; DELETE FROM knowledge_chunks; DELETE FROM knowledge_sources; DELETE FROM knowledge_aggregates; DELETE FROM knowledge_state; DELETE FROM memory_revisions; DELETE FROM memory_sources; DELETE FROM memory_items; INSERT INTO person_relationship_nodes (id, node_type, person_id, label, created_at, updated_at) VALUES ('self', 'self', NULL, NULL, datetime('now'), datetime('now'));");
+      await transaction.execAsync("DELETE FROM lan_messages; DELETE FROM lan_peers; DELETE FROM profile_collection_requests; DELETE FROM birthday_notification_schedules; DELETE FROM memory_notification_schedules; DELETE FROM reading_note_sources; DELETE FROM book_excerpts; DELETE FROM person_events; DELETE FROM person_books; DELETE FROM book_list_entries; DELETE FROM book_lists; DELETE FROM books; DELETE FROM music_playlist_entries; DELETE FROM music_playlists; DELETE FROM music_collection_entries; DELETE FROM music_tracks; DELETE FROM album_media; DELETE FROM person_albums; DELETE FROM person_tag_assignments; DELETE FROM person_relationships; DELETE FROM person_relationship_nodes; DELETE FROM tag_definitions; DELETE FROM tag_groups; DELETE FROM tag_system_settings; INSERT INTO tag_system_settings (system, enabled, sort_order) VALUES ('mbti', 1, 0), ('constellation', 1, 1), ('zodiac', 1, 2), ('custom', 1, 3); DELETE FROM memory_exposures; DELETE FROM post_persons; DELETE FROM ledger_transactions; DELETE FROM posts; DELETE FROM drafts; DELETE FROM checkins; DELETE FROM persons; DELETE FROM media; DELETE FROM settings; DELETE FROM ai_provider_profiles; DELETE FROM ai_usage_records; DELETE FROM ai_chat_messages; DELETE FROM ai_conversations; DELETE FROM ai_settings; DELETE FROM knowledge_chunks; DELETE FROM knowledge_sources; DELETE FROM knowledge_aggregates; DELETE FROM knowledge_state; DELETE FROM memory_revisions; DELETE FROM memory_sources; DELETE FROM memory_items; INSERT INTO person_relationship_nodes (id, node_type, person_id, label, created_at, updated_at) VALUES ('self', 'self', NULL, NULL, datetime('now'), datetime('now'));");
     });
   }
 
@@ -1698,6 +1698,96 @@ export class SQLiteStillAliveRepository implements StillAliveRepository {
       }
     });
   }
+
+  async listLanPeers(): Promise<LanPeerRecord[]> {
+    const rows = await this.db.getAllAsync<LanPeerRow>('SELECT * FROM lan_peers ORDER BY trusted DESC, last_seen_at DESC');
+    return rows.map(mapLanPeer);
+  }
+
+  async upsertLanPeer(peer: LanPeerRecord): Promise<void> {
+    await this.enqueueWrite(() => this.db.runAsync(
+      `INSERT INTO lan_peers (device_id, device_name, platform, fingerprint, last_host, last_port, trusted, last_seen_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(device_id) DO UPDATE SET
+         device_name = excluded.device_name,
+         platform = excluded.platform,
+         fingerprint = CASE WHEN excluded.fingerprint <> '' THEN excluded.fingerprint ELSE lan_peers.fingerprint END,
+         last_host = COALESCE(excluded.last_host, lan_peers.last_host),
+         last_port = COALESCE(excluded.last_port, lan_peers.last_port),
+         trusted = excluded.trusted,
+         last_seen_at = excluded.last_seen_at,
+         updated_at = excluded.updated_at`,
+      peer.deviceId, peer.deviceName, peer.platform, peer.fingerprint, peer.lastHost, peer.lastPort,
+      peer.trusted ? 1 : 0, peer.lastSeenAt, peer.createdAt, peer.updatedAt,
+    ));
+  }
+
+  async setLanPeerTrusted(deviceId: string, trusted: boolean): Promise<void> {
+    await this.enqueueWrite(() => this.db.runAsync(
+      'UPDATE lan_peers SET trusted = ?, updated_at = ? WHERE device_id = ?',
+      trusted ? 1 : 0, new Date().toISOString(), deviceId,
+    ));
+  }
+
+  async deleteLanPeer(deviceId: string): Promise<void> {
+    await this.enqueueWrite(() => this.db.runAsync('DELETE FROM lan_peers WHERE device_id = ?', deviceId));
+  }
+
+  async listLanMessages(peerDeviceId: string): Promise<LanMessageRecord[]> {
+    const rows = await this.db.getAllAsync<LanMessageRow>(
+      'SELECT * FROM lan_messages WHERE peer_device_id = ? ORDER BY created_at ASC',
+      peerDeviceId,
+    );
+    return rows.map(mapLanMessage);
+  }
+
+  async saveLanMessage(message: LanMessageRecord): Promise<void> {
+    await this.enqueueWrite(() => this.db.runAsync(
+      `INSERT OR REPLACE INTO lan_messages (id, peer_device_id, direction, kind, status, text_content, payload_json, file_name, file_uri, file_mime_type, file_size_bytes, file_sha256, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      message.id, message.peerDeviceId, message.direction, message.kind, message.status,
+      message.textContent, message.payloadJson, message.fileName, message.fileUri,
+      message.fileMimeType, message.fileSizeBytes, message.fileSha256,
+      message.createdAt, message.updatedAt,
+    ));
+  }
+
+  async updateLanMessage(
+    id: string,
+    changes: Partial<Pick<LanMessageRecord, 'status' | 'textContent' | 'payloadJson' | 'fileName' | 'fileUri' | 'fileMimeType' | 'fileSizeBytes' | 'fileSha256' | 'updatedAt'>>,
+  ): Promise<void> {
+    const assignments: string[] = [];
+    const params: (string | number | null)[] = [];
+    if (changes.status !== undefined) { assignments.push('status = ?'); params.push(changes.status); }
+    if (changes.textContent !== undefined) { assignments.push('text_content = ?'); params.push(changes.textContent); }
+    if (changes.payloadJson !== undefined) { assignments.push('payload_json = ?'); params.push(changes.payloadJson); }
+    if (changes.fileName !== undefined) { assignments.push('file_name = ?'); params.push(changes.fileName); }
+    if (changes.fileUri !== undefined) { assignments.push('file_uri = ?'); params.push(changes.fileUri); }
+    if (changes.fileMimeType !== undefined) { assignments.push('file_mime_type = ?'); params.push(changes.fileMimeType); }
+    if (changes.fileSizeBytes !== undefined) { assignments.push('file_size_bytes = ?'); params.push(changes.fileSizeBytes); }
+    if (changes.fileSha256 !== undefined) { assignments.push('file_sha256 = ?'); params.push(changes.fileSha256); }
+    assignments.push('updated_at = ?');
+    params.push(changes.updatedAt ?? new Date().toISOString());
+    params.push(id);
+    await this.enqueueWrite(() => this.db.runAsync(`UPDATE lan_messages SET ${assignments.join(', ')} WHERE id = ?`, ...params));
+  }
+
+  async deleteLanMessage(id: string): Promise<void> {
+    await this.enqueueWrite(() => this.db.runAsync('DELETE FROM lan_messages WHERE id = ?', id));
+  }
+
+  async clearLanPeerMessages(peerDeviceId: string): Promise<void> {
+    await this.enqueueWrite(() => this.db.runAsync('DELETE FROM lan_messages WHERE peer_device_id = ?', peerDeviceId));
+  }
+
+  async getLanSetting(key: string): Promise<string | null> {
+    const row = await this.db.getFirstAsync<{ value: string }>('SELECT value FROM settings WHERE key = ?', key);
+    return row?.value ?? null;
+  }
+
+  async setLanSetting(key: string, value: string): Promise<void> {
+    await this.enqueueWrite(() => this.db.runAsync('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', key, value));
+  }
 }
 
 function mapAiProviderProfile(row: AiProviderProfileRow): AiProviderProfile {
@@ -1890,6 +1980,43 @@ function mapMemoryItem(row: MemoryItemRow): MemoryItem {
     lastUsedAt: row.last_used_at,
     useCount: row.use_count,
     contentHash: row.content_hash,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function mapLanPeer(row: LanPeerRow): LanPeerRecord {
+  const platform: LanPlatform = (row.platform === 'ios' || row.platform === 'android' || row.platform === 'macos' || row.platform === 'windows' || row.platform === 'linux')
+    ? row.platform
+    : 'unknown';
+  return {
+    deviceId: row.device_id,
+    deviceName: row.device_name,
+    platform,
+    fingerprint: row.fingerprint,
+    lastHost: row.last_host,
+    lastPort: row.last_port,
+    trusted: Boolean(row.trusted),
+    lastSeenAt: row.last_seen_at,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function mapLanMessage(row: LanMessageRow): LanMessageRecord {
+  return {
+    id: row.id,
+    peerDeviceId: row.peer_device_id,
+    direction: row.direction as LanMessageDirection,
+    kind: row.kind as LanMessageKind,
+    status: row.status as LanMessageStatus,
+    textContent: row.text_content,
+    payloadJson: row.payload_json,
+    fileName: row.file_name,
+    fileUri: row.file_uri,
+    fileMimeType: row.file_mime_type,
+    fileSizeBytes: row.file_size_bytes,
+    fileSha256: row.file_sha256,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

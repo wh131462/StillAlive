@@ -17,6 +17,7 @@ import { persistPickedImage } from '../../infrastructure/files/local-media';
 import { pickMediaFromLibrary } from '../../infrastructure/platform/media-picker';
 import { useMusicPlayer } from './music-player-state';
 import { createThemedStyles, TABULAR_NUMS, withAlpha } from '../../shared/theme/app-theme';
+import { AppKeyboardAvoidingView } from '../../shared/components/app-keyboard-avoiding-view';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
 import { ToolPageHeader, ToolPageHeaderAction, ToolPageHeaderTextAction, ToolPageOverview } from '../../shared/components/tool-page-header';
 import { orderMusicTracksByCollectionEntries } from './music-library';
@@ -639,6 +640,7 @@ export default function MusicBoxScreen() {
           </View>
         </View>
       ) : (
+      <AppKeyboardAvoidingView style={styles.flex}>
       <FlatList
         ref={listRef}
         contentContainerStyle={[styles.content, listBottomPadding > 0 && { paddingBottom: listBottomPadding }]}
@@ -711,6 +713,7 @@ export default function MusicBoxScreen() {
         stickyHeaderIndices={[1]}
         windowSize={7}
       />
+      </AppKeyboardAvoidingView>
       )}
 
       {!desktop && batchMode ? <View style={[styles.batchActionBar, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>

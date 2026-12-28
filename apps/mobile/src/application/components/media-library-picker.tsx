@@ -5,7 +5,7 @@ import * as MediaLibrary from 'expo-media-library/legacy';
 import { usePathname, useRouter } from 'expo-router';
 import { ActivityIndicator, FlatList, Image, Modal, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, spacing, typography } from '@still-alive/tokens';
+import { colors, getActiveColorTheme, spacing, typography } from '@still-alive/tokens';
 import { registerMediaLibraryPicker } from '../../infrastructure/platform/media-picker';
 import { feedback } from '../../shared/feedback';
 import { ToolPageHeader, ToolPageHeaderTextAction } from '../../shared/components/tool-page-header';
@@ -165,7 +165,7 @@ function MediaLibraryPicker({ onClose, request }: { onClose(result: ImagePicker.
       const fileName = asset.filename || (video ? 'video.mp4' : 'image.jpg');
       const files = [{ height: asset.height, name: fileName, type: mimeType(fileName, video), url: uri, width: asset.width }];
       if (getDesktopBridge()) {
-        await getDesktopBridge()!.preview.open(files, 0);
+        await getDesktopBridge()!.preview.open(files, 0, { theme: getActiveColorTheme() });
         return;
       }
       previewOriginPathname.current = pathname;
