@@ -52,17 +52,21 @@ describe('mobile schema migration on the desktop SQLite service', () => {
     const { migrateDatabase } = await import('../../mobile/src/infrastructure/database/sqlite-schema');
     await migrateDatabase(migrateAdapter() as never);
 
-    expect(database.get('PRAGMA user_version', [])).toEqual({ user_version: 49 });
+    expect(database.get('PRAGMA user_version', [])).toEqual({ user_version: 50 });
     expect(database.get('SELECT id FROM checkins WHERE id = ?', ['checkin_old'])).toEqual({ id: 'checkin_old' });
     const columns = database.all('PRAGMA table_info(posts)', []).map((column) => column.name);
     expect(columns).toContain('liked');
     expect(columns).toContain('liked_updated_at');
+    const lanPeersTable = database.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'lan_peers'", []);
+    const lanMessagesTable = database.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'lan_messages'", []);
+    expect(lanPeersTable).toEqual({ name: 'lan_peers' });
+    expect(lanMessagesTable).toEqual({ name: 'lan_messages' });
   });
 
   it('is idempotent when the current version is already applied', async () => {
     const { migrateDatabase } = await import('../../mobile/src/infrastructure/database/sqlite-schema');
     await migrateDatabase(migrateAdapter() as never);
     await migrateDatabase(migrateAdapter() as never);
-    expect(database.get('PRAGMA user_version', [])).toEqual({ user_version: 49 });
+    expect(database.get('PRAGMA user_version', [])).toEqual({ user_version: 50 });
   });
 });
