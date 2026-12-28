@@ -1,6 +1,6 @@
 {
-  "versionCode": 39,
-  "versionName": "1.1.30",
-  "apkUrl": "https://github.com/wh131462/StillAlive/releases/download/android-v1.1.30/still-alive-pro-v1.1.30.apk",
-  "releaseNotes": "新增本地语音转文字：日记、AI 问答与账本“一句话记账”均可边说边看文字，结束后成为可编辑文本；录音仅在本机识别，不上传、不保存。\n模型支持下载更新、后台下载与自动选择最快下载源，实时显示速度；AI 问答听写时发送按钮变为结束。\n书摘可跳回原文，页面、弹窗与页头样式和文字对比度优化；修复首页打卡点击区、列表内嵌详情、评论按钮与数据页热力图。"
+  "versionCode": 40,
+  "versionName": "1.1.31",
+  "apkUrl": "https://github.com/wh131462/StillAlive/releases/download/android-v1.1.31/still-alive-pro-v1.1.31.apk",
+  "releaseNotes": "新增局域网互联：自动发现同网设备，端到端加密配对后可互发消息、文件并分享单条内容，可按需双向或单向同步记录、人物、书架、音乐、账本与 AI 记忆，密码本与 API Key 不参与。\n文件预览新增 PDF、Office、音频与 Markdown、CSV、JSON 等格式，图片可旋转并沉浸查看；资料收集新增联系方式、自定义资料和重要日期，邀请与导入改为分步。\n修复键盘遮挡弹窗、底部表单与输入页的问题。"
 }
