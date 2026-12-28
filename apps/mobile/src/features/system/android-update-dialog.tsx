@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, AppState, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
 import { writePersistentError, writePersistentLog } from '../../infrastructure/platform/persistent-log';
 import {
-  downloadAndInstallAndroidUpdate,
+  clearAndroidUpdateDownloaded,
+  downloadAndroidUpdate,
   getCurrentAndroidVersion,
   installDownloadedAndroidUpdate,
+  notifyAndroidUpdateDownloaded,
+  startGooglePlayAndroidUpdate,
   type AndroidUpdateDownloadProgress,
   type AndroidUpdateManifest,
 } from './android-update';
@@ -27,7 +30,7 @@ export interface AndroidUpdateNotice {
   title: string;
 }
 
-type Phase = 'ready' | 'downloading' | 'permission' | 'error';
+type Phase = 'ready' | 'downloading' | 'downloaded' | 'permission' | 'error';
 
 interface ProgressView extends AndroidUpdateDownloadProgress {
   bytesPerSecond: number | null;
@@ -53,6 +56,13 @@ export function AndroidUpdateDialog({ checking = false, manifest, notice = null,
     setError('');
     setContentUri(null);
   }, [manifest]);
+  useEffect(() => {
+    if (phase !== 'downloaded') return;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void clearAndroidUpdateDownloaded();
+    });
+    return () => subscription.remove();
+  }, [phase]);
 
   if (!manifest && !checking && !notice) return null;
 
@@ -81,10 +91,15 @@ export function AndroidUpdateDialog({ checking = false, manifest, notice = null,
         onDismiss();
         return;
       }
-      const result = await downloadAndInstallAndroidUpdate(manifest, { onProgress: handleProgress, signal: controller.signal });
-      setContentUri(result.contentUri);
-      if (result.status === 'permission-required') setPhase('permission');
-      else onDismiss();
+      if (manifest.channel === 'play') {
+        await startGooglePlayAndroidUpdate();
+        onDismiss();
+        return;
+      }
+      const nextContentUri = await downloadAndroidUpdate(manifest, { onProgress: handleProgress, signal: controller.signal });
+      setContentUri(nextContentUri);
+      setPhase('downloaded');
+      if (AppState.currentState !== 'active') void notifyAndroidUpdateDownloaded(manifest.versionName);
     } catch (cause) {
       if (controller.signal.aborted) return;
       writePersistentError('update.dialog.download.failed', cause, { versionCode: manifest.versionCode, versionName: manifest.versionName });
@@ -100,6 +115,7 @@ export function AndroidUpdateDialog({ checking = false, manifest, notice = null,
     try {
       const result = await installDownloadedAndroidUpdate(contentUri);
       if (result === 'started') onDismiss();
+      else setPhase('permission');
     } catch (cause) {
       writePersistentError('update.dialog.install.failed', cause, { versionCode: manifest?.versionCode, versionName: manifest?.versionName });
       setError(errorMessage(cause));
@@ -163,6 +179,15 @@ export function AndroidUpdateDialog({ checking = false, manifest, notice = null,
               </View>
               <View style={styles.downloadStats}><Text numberOfLines={1} style={styles.progressMeta}>{formatProgress(progress)}</Text><Text numberOfLines={1} style={[styles.progressMeta, styles.progressMetaEnd]}>{progress.bytesPerSecond ? `${formatBytes(progress.bytesPerSecond)}/秒${remainingSeconds === null ? '' : ` / 约 ${formatDuration(remainingSeconds)}`}` : '正在计算速度'}</Text></View>
               <SecondaryButton label="暂停下载" onPress={pauseDownload} />
+            </>
+          ) : null}
+
+          {!checking && !notice && manifest && phase === 'downloaded' ? (
+            <>
+              <Text style={styles.title}>更新已下载</Text>
+              <Text style={styles.subtitle}>v{manifest.versionName}</Text>
+              <PrimaryButton label="安装" onPress={() => void continueInstall()} />
+              <SecondaryButton label="稍后" onPress={onDismiss} />
             </>
           ) : null}
 
