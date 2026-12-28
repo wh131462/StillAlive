@@ -1,0 +1,10 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["StillAliveLanSyncModule"],
+    "podspecPath": "StillAliveLanSync.podspec"
+  },
+  "android": {
+    "modules": ["com.eternalheart.stillalive.lansync.StillAliveLanSyncModule"]
+  }
+}

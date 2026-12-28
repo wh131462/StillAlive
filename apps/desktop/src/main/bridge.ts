@@ -1,5 +1,5 @@
-import { app, BrowserWindow, clipboard, ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
-import type { DesktopAppInfo, DesktopNotificationInput, DesktopPreviewFile, DesktopSaveFileOptions, DesktopSqlParam, DesktopPaths } from '@still-alive/types';
+import { app, BrowserWindow, clipboard, ClipboardItem, ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
+import type { AppThemeId, DesktopAppInfo, DesktopNotificationInput, DesktopPreviewFile, DesktopPreviewOptions, DesktopSaveFileOptions, DesktopSqlParam, DesktopPaths, LanSendFileRequest, LanStartConfig } from '@still-alive/types';
 import { CHANNELS } from '../shared/channels';
 import { SqliteService } from './database';
 import { pickDirectoryThroughDialog, pickFilesThroughDialog, saveFileThroughDialog } from './dialogs';
@@ -11,6 +11,8 @@ import { unlockDesktopMusic } from './music-unlocker';
 import { listSystemFonts } from './fonts';
 import { locateByIp } from './location';
 import { openDesktopPreviewWindow } from './preview-window';
+import { LanSyncService } from './lan-sync';
+import { readDesktopClipboardAttachments } from './clipboard-attachments';
 import { cancelDesktopUpdateDownload, downloadDesktopUpdate, openDownloadedDesktopUpdate, requestDesktopUpdateCheck } from './updater';
 import { buildTrustedPrefixes, isTrustedRendererUrl } from './trust';
 import {
@@ -79,6 +81,13 @@ function previewFilesArg(value: unknown): DesktopPreviewFile[] {
   });
 }
 
+function previewOptionsArg(value: unknown): DesktopPreviewOptions | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const rawTheme = (value as Record<string, unknown>).theme;
+  const theme: AppThemeId | undefined = rawTheme === 'moss' || rawTheme === 'sand' || rawTheme === 'midnight' ? rawTheme : undefined;
+  return theme ? { theme } : undefined;
+}
+
 function serializeError(error: unknown): string {
   if (error instanceof Error) return error.message || error.name;
   return String(error);
@@ -108,9 +117,10 @@ export interface BridgeDependencies {
   files: FileService;
   secureStore: SecureStoreService;
   notifications: NotificationService;
+  lanSync: LanSyncService;
 }
 
-export function registerBridgeHandlers({ paths, database, files, secureStore, notifications }: BridgeDependencies): void {
+export function registerBridgeHandlers({ paths, database, files, secureStore, notifications, lanSync }: BridgeDependencies): void {
   const guard = createSenderGuard();
   configureVoiceInput(files.resolveUri(paths.cache).absolutePath);
 
@@ -199,7 +209,17 @@ export function registerBridgeHandlers({ paths, database, files, secureStore, no
   handleInvoke(CHANNELS.clipboardWrite, guard, (...args) => {
     clipboard.writeText(stringArg(args, 0, 'text'));
   });
+  handleInvoke(CHANNELS.clipboardWriteImage, guard, async (...args) => {
+    const dataUrl = stringArg(args, 0, 'dataUrl');
+    const match = /^data:image\/png;base64,(.+)$/.exec(dataUrl);
+    const base64 = match?.[1];
+    if (!base64) throw new Error('图片数据格式无效');
+    const png = Buffer.from(base64, 'base64');
+    if (!png.length) throw new Error('图片数据无效');
+    await clipboard.write([new ClipboardItem({ 'image/png': new Blob([Uint8Array.from(png)], { type: 'image/png' }) })]);
+  });
   handleInvoke(CHANNELS.clipboardRead, guard, () => clipboard.readText());
+  handleInvoke(CHANNELS.clipboardReadAttachments, guard, () => readDesktopClipboardAttachments(files));
 
   const loginItemEnabled = (): boolean => {
     try { return app.getLoginItemSettings().openAtLogin; } catch { return false; }
@@ -221,7 +241,36 @@ export function registerBridgeHandlers({ paths, database, files, secureStore, no
     guard(event);
     const files = previewFilesArg(args[0]);
     const index = typeof args[1] === 'number' && Number.isFinite(args[1]) ? args[1] : 0;
-    openDesktopPreviewWindow(files, index, BrowserWindow.fromWebContents(event.sender) ?? undefined);
+    const options = previewOptionsArg(args[2]);
+    openDesktopPreviewWindow(files, index, BrowserWindow.fromWebContents(event.sender) ?? undefined, options);
+  });
+
+  handleInvoke(CHANNELS.lanGenerateKeyPair, guard, () => LanSyncService.generateIdentityKeyPair());
+  handleInvoke(CHANNELS.lanStart, guard, (...args) => {
+    const config = optionalObjectArg<LanStartConfig>(args, 0);
+    if (!config || typeof config.deviceId !== 'string' || typeof config.identityPrivateKeyBase64 !== 'string' || typeof config.identityPublicKeyBase64 !== 'string') {
+      throw new Error('局域网服务配置无效');
+    }
+    return lanSync.start(config);
+  });
+  handleInvoke(CHANNELS.lanStop, guard, () => lanSync.stop());
+  handleInvoke(CHANNELS.lanNodeInfo, guard, () => lanSync.getNodeInfo());
+  handleInvoke(CHANNELS.lanRefreshDiscovery, guard, () => lanSync.refreshDiscovery());
+  handleInvoke(CHANNELS.lanConnect, guard, (...args) => lanSync.connect(stringArg(args, 0, 'host'), numberArg(args, 1, 'port')));
+  handleInvoke(CHANNELS.lanRespondPairing, guard, (...args) => lanSync.respondPairing(stringArg(args, 0, 'sessionId'), Boolean(args[1]), Boolean(args[2])));
+  handleInvoke(CHANNELS.lanDisconnect, guard, (...args) => lanSync.disconnect(stringArg(args, 0, 'sessionId')));
+  handleInvoke(CHANNELS.lanSendJson, guard, (...args) => lanSync.sendJson(stringArg(args, 0, 'sessionId'), stringArg(args, 1, 'payload')));
+  handleInvoke(CHANNELS.lanSendFile, guard, (...args) => {
+    const req = optionalObjectArg<LanSendFileRequest>(args, 0);
+    if (!req || typeof req.sessionId !== 'string' || typeof req.transferId !== 'string' || typeof req.fileUri !== 'string' || typeof req.fileName !== 'string') {
+      throw new Error('文件发送参数无效');
+    }
+    return lanSync.sendFile(req);
+  });
+  handleInvoke(CHANNELS.lanCancelTransfer, guard, (...args) => lanSync.cancelTransfer(stringArg(args, 0, 'sessionId'), stringArg(args, 1, 'transferId')));
+  handleInvoke(CHANNELS.lanSetTrustedDevices, guard, (...args) => {
+    const trusted = optionalObjectArg<Record<string, string>>(args, 0);
+    lanSync.setTrustedDevices(trusted ?? {});
   });
 
   const windowFor = (event: IpcMainInvokeEvent): BrowserWindow => {

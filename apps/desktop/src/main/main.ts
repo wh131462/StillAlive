@@ -6,6 +6,7 @@ import { registerBridgeHandlers } from './bridge';
 import { SqliteService } from './database';
 import { deepLinkUrl, DEEP_LINK_SCHEME, findDeepLinkArgument, parseDeepLink } from './deep-link';
 import { FileService } from './file-service';
+import { LanSyncService } from './lan-sync';
 import { installEditableContextMenu } from './context-menu';
 import { installApplicationMenu } from './menu';
 import {
@@ -30,6 +31,7 @@ let mainWindow: BrowserWindow | null = null;
 let directories: AppDirectories | null = null;
 let database: SqliteService | null = null;
 let files: FileService | null = null;
+let lanSync: LanSyncService | null = null;
 let pendingDeepLink: string | null = null;
 
 function normalizedPageMenuCommands(value: unknown): DesktopMenuPageCommand[] {
@@ -243,6 +245,19 @@ async function start(): Promise<void> {
   files = new FileService(directories.data, directories.cache);
   const secureStore = new SecureStoreService(path.join(directories.userData, 'secure-store.json'));
   const notifications = new NotificationService();
+  const activeFiles = files;
+  lanSync = new LanSyncService(
+    {
+      resolveUriToPath: (uri) => activeFiles.resolveUri(uri).absolutePath,
+      pathToUri: (root, absolutePath) => activeFiles.uriFor(root, absolutePath, false),
+      getRootDir: (root) => activeFiles.roots[root],
+    },
+    (event) => {
+      for (const window of BrowserWindow.getAllWindows()) {
+        if (!window.isDestroyed()) window.webContents.send(CHANNELS.lanEvent, event);
+      }
+    },
+  );
 
   registerAppProtocol(directories.renderer);
   registerDataProtocol(files);
@@ -251,7 +266,8 @@ async function start(): Promise<void> {
     database,
     files,
     secureStore,
-    notifications
+    notifications,
+    lanSync
   });
   ipcMain.on(CHANNELS.menuPageCommands, (event, commands) => {
     const window = BrowserWindow.fromWebContents(event.sender);
@@ -298,6 +314,7 @@ if (!hasSingleInstanceLock) {
     if (process.platform !== 'darwin') app.quit();
   });
   app.on('before-quit', () => {
+    void lanSync?.stop();
     files?.closeAllHandles();
     database?.close();
   });

@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type { DesktopAppInfo, DesktopBridge, DesktopPaths, DesktopUpdateCheckResult, DesktopUpdateDownloadProgress, DesktopVoiceInputDownloadProgress } from '@still-alive/types';
+import type { DesktopAppInfo, DesktopBridge, DesktopPaths, DesktopUpdateCheckResult, DesktopUpdateDownloadProgress, DesktopVoiceInputDownloadProgress, LanTransportEvent } from '@still-alive/types';
 import { CHANNELS } from '../shared/channels';
 
 interface SyncResult<T> {
@@ -110,7 +110,9 @@ const api: DesktopBridge = {
   },
   clipboard: {
     writeText: (text) => ipcRenderer.invoke(CHANNELS.clipboardWrite, text),
-    readText: () => ipcRenderer.invoke(CHANNELS.clipboardRead)
+    writeImage: (dataUrl) => ipcRenderer.invoke(CHANNELS.clipboardWriteImage, dataUrl),
+    readText: () => ipcRenderer.invoke(CHANNELS.clipboardRead),
+    readAttachments: () => ipcRenderer.invoke(CHANNELS.clipboardReadAttachments)
   },
   system: {
     getLoginItemEnabled: () => ipcRenderer.invoke(CHANNELS.systemGetLoginItem),
@@ -158,7 +160,28 @@ const api: DesktopBridge = {
     }
   },
   preview: {
-    open: (files, index = 0) => ipcRenderer.invoke(CHANNELS.previewOpen, files, index)
+    open: (files, index = 0, options) => ipcRenderer.invoke(CHANNELS.previewOpen, files, index, options)
+  },
+  lan: {
+    generateIdentityKeyPair: () => ipcRenderer.invoke(CHANNELS.lanGenerateKeyPair),
+    start: (config) => ipcRenderer.invoke(CHANNELS.lanStart, config),
+    stop: () => ipcRenderer.invoke(CHANNELS.lanStop),
+    getNodeInfo: () => ipcRenderer.invoke(CHANNELS.lanNodeInfo),
+    refreshDiscovery: () => ipcRenderer.invoke(CHANNELS.lanRefreshDiscovery),
+    connect: (host, port) => ipcRenderer.invoke(CHANNELS.lanConnect, host, port),
+    respondPairing: (sessionId, accept, trust) => ipcRenderer.invoke(CHANNELS.lanRespondPairing, sessionId, accept, trust),
+    disconnect: (sessionId) => ipcRenderer.invoke(CHANNELS.lanDisconnect, sessionId),
+    sendJson: (sessionId, payload) => ipcRenderer.invoke(CHANNELS.lanSendJson, sessionId, payload),
+    sendFile: (request) => ipcRenderer.invoke(CHANNELS.lanSendFile, request),
+    cancelTransfer: (sessionId, transferId) => ipcRenderer.invoke(CHANNELS.lanCancelTransfer, sessionId, transferId),
+    setTrustedDevices: (trustedDevices) => ipcRenderer.invoke(CHANNELS.lanSetTrustedDevices, trustedDevices),
+    onEvent: (listener) => {
+      const handler = (_event: unknown, payload: unknown): void => {
+        if (payload && typeof payload === 'object') listener(payload as LanTransportEvent);
+      };
+      ipcRenderer.on(CHANNELS.lanEvent, handler);
+      return () => ipcRenderer.removeListener(CHANNELS.lanEvent, handler);
+    }
   },
   menu: {
     setPageCommands: (commands) => {

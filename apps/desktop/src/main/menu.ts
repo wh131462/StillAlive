@@ -20,6 +20,7 @@ export type DesktopMenuAction =
   | 'go-bookshelf'
   | 'go-ledger'
   | 'go-vault'
+  | 'go-lan-sync'
   | `page-command:${string}`;
 
 export function installApplicationMenu(window: BrowserWindow, pageCommands: readonly DesktopMenuPageCommand[] = []): void {
@@ -94,7 +95,8 @@ export function installApplicationMenu(window: BrowserWindow, pageCommands: read
         { label: '音乐', accelerator: 'CmdOrCtrl+7', click: () => send('go-music') },
         { label: '书架', accelerator: 'CmdOrCtrl+8', click: () => send('go-bookshelf') },
         { label: '账本', accelerator: 'CmdOrCtrl+9', click: () => send('go-ledger') },
-        { label: '密码', accelerator: 'CmdOrCtrl+0', click: () => send('go-vault') }
+        { label: '密码', accelerator: 'CmdOrCtrl+0', click: () => send('go-vault') },
+        { label: '互联', click: () => send('go-lan-sync') }
       ]
     },
     {

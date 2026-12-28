@@ -23,10 +23,10 @@ env.STILL_ALIVE_DESKTOP_RENDERER = rendererRoot;
 
 const routes = [
   '/', '/time', '/people', '/data', '/ai', '/settings', '/backup', '/bookshelf', '/music-box', '/ledger',
-  '/vault', '/tag-management', '/relationship-tree', '/about', '/privacy-policy', '/excerpts', '/book-list',
+  '/vault', '/lan-sync', '/tag-management', '/relationship-tree', '/about', '/privacy-policy', '/excerpts', '/book-list',
   '/music-playlist', '/ai-memory', '/ai-settings', '/ai-usage', '/permissions', '/debug', '/ledger-summary', '/reader'
 ];
-const desktopPrimaryRoutes = ['/', '/time', '/people', '/data', '/ai', '/settings', '/bookshelf', '/music-box', '/ledger', '/vault'];
+const desktopPrimaryRoutes = ['/', '/time', '/people', '/data', '/ai', '/settings', '/bookshelf', '/music-box', '/ledger', '/vault', '/lan-sync'];
 
 let electronApp;
 try {
