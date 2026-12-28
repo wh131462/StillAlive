@@ -1,3 +1,4 @@
+const fs = require('fs');
 const path = require('path');
 const { getDefaultConfig } = require('expo/metro-config');
 
@@ -30,7 +31,15 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
     if (moduleName === 'expo-file-system/legacy') return { filePath: path.join(desktopPlatformRoot, 'expo-file-system-legacy.web.ts'), type: 'sourceFile' };
     if (moduleName === 'expo-file-system') return { filePath: path.join(desktopPlatformRoot, 'expo-file-system.web.ts'), type: 'sourceFile' };
   }
-  return context.resolveRequest(context, moduleName, platform);
+  const resolved = context.resolveRequest(context, moduleName, platform);
+  // tslib@2.3.0 的 exports.import 指向 modules/index.js，其 `import tslib from '../tslib.js'`
+  // 经 Metro/Babel 转换后会读取 tslib.default.__extends；但 tslib.js 标记了 __esModule 却无 default 导出。
+  if (resolved?.type === 'sourceFile' && /[\\/]tslib[\\/]modules[\\/]index\.js$/u.test(resolved.filePath)) {
+    const packageRoot = path.resolve(path.dirname(resolved.filePath), '..');
+    const es6Entry = [path.join(packageRoot, 'tslib.es6.mjs'), path.join(packageRoot, 'tslib.es6.js')].find((candidate) => fs.existsSync(candidate));
+    if (es6Entry) return { filePath: es6Entry, type: 'sourceFile' };
+  }
+  return resolved;
 };
 
 module.exports = config;
