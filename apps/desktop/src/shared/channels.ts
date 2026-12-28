@@ -67,6 +67,7 @@ export const CHANNELS = {
   windowMaximized: 'stillalive:window:maximized',
   locationLocate: 'stillalive:location:locate',
   updateCheck: 'stillalive:update:check',
+  updateHistory: 'stillalive:update:history',
   updateDownload: 'stillalive:update:download',
   updateDownloadProgress: 'stillalive:update:download-progress',
   updateCancelDownload: 'stillalive:update:cancel-download',

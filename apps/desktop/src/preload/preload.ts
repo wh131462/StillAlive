@@ -141,6 +141,7 @@ const api: DesktopBridge = {
   },
   updater: {
     check: () => ipcRenderer.invoke(CHANNELS.updateCheck),
+    history: () => ipcRenderer.invoke(CHANNELS.updateHistory),
     download: () => ipcRenderer.invoke(CHANNELS.updateDownload),
     cancelDownload: () => ipcRenderer.invoke(CHANNELS.updateCancelDownload),
     openDownloaded: () => ipcRenderer.invoke(CHANNELS.updateOpenDownloaded),

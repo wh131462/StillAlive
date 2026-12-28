@@ -584,6 +584,16 @@ export interface DesktopLocationBridge {
   locate(): Promise<DesktopLocationResult>;
 }
 
+export type UpdateHistoryPlatform = 'android' | 'desktop' | 'shared';
+
+export interface UpdateHistoryEntry {
+  tag: string;
+  version: string;
+  platform: UpdateHistoryPlatform;
+  publishedAt: string;
+  notes: string;
+}
+
 export type DesktopUpdateStatus = 'available' | 'current' | 'error';
 
 export interface DesktopUpdateCheckResult {
@@ -608,6 +618,7 @@ export interface DesktopUpdateDownloadResult {
 
 export interface DesktopUpdaterBridge {
   check(): Promise<DesktopUpdateCheckResult>;
+  history(): Promise<UpdateHistoryEntry[]>;
   download(): Promise<DesktopUpdateDownloadResult>;
   cancelDownload(): Promise<void>;
   openDownloaded(): Promise<boolean>;

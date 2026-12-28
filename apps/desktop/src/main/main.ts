@@ -20,7 +20,7 @@ import { registerAppProtocol, registerDataProtocol, registerPrivilegedSchemes } 
 import { SecureStoreService } from './secure-store';
 import { NotificationService } from './notifications';
 import { installApplicationTray } from './tray';
-import { installDesktopUpdater } from './updater';
+import { installDesktopUpdater, isDesktopUpdateDownloadActive } from './updater';
 import { loadWindowState, MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH, trackWindowState } from './window-state';
 import { CHANNELS } from '../shared/channels';
 
@@ -33,6 +33,7 @@ let database: SqliteService | null = null;
 let files: FileService | null = null;
 let lanSync: LanSyncService | null = null;
 let pendingDeepLink: string | null = null;
+let isQuitting = false;
 
 function normalizedPageMenuCommands(value: unknown): DesktopMenuPageCommand[] {
   if (!Array.isArray(value)) return [];
@@ -146,6 +147,12 @@ function createMainWindow(): BrowserWindow {
   });
   window.on('closed', () => {
     if (mainWindow === window) mainWindow = null;
+  });
+  window.on('close', (event) => {
+    if (!isQuitting && isDesktopUpdateDownloadActive()) {
+      event.preventDefault();
+      window.hide();
+    }
   });
 
   const allowedPrefixes = [`${APP_ORIGIN}/`];
@@ -314,6 +321,7 @@ if (!hasSingleInstanceLock) {
     if (process.platform !== 'darwin') app.quit();
   });
   app.on('before-quit', () => {
+    isQuitting = true;
     void lanSync?.stop();
     files?.closeAllHandles();
     database?.close();

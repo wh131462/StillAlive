@@ -13,7 +13,7 @@ import { locateByIp } from './location';
 import { openDesktopPreviewWindow } from './preview-window';
 import { LanSyncService } from './lan-sync';
 import { readDesktopClipboardAttachments } from './clipboard-attachments';
-import { cancelDesktopUpdateDownload, downloadDesktopUpdate, openDownloadedDesktopUpdate, requestDesktopUpdateCheck } from './updater';
+import { cancelDesktopUpdateDownload, downloadDesktopUpdate, fetchDesktopUpdateHistory, openDownloadedDesktopUpdate, requestDesktopUpdateCheck } from './updater';
 import { buildTrustedPrefixes, isTrustedRendererUrl } from './trust';
 import {
   acceptVoiceSamples,
@@ -228,6 +228,7 @@ export function registerBridgeHandlers({ paths, database, files, secureStore, no
   handleInvoke(CHANNELS.fontsList, guard, () => listSystemFonts());
   handleInvoke(CHANNELS.locationLocate, guard, () => locateByIp());
   handleInvoke(CHANNELS.updateCheck, guard, () => requestDesktopUpdateCheck());
+  handleInvoke(CHANNELS.updateHistory, guard, () => fetchDesktopUpdateHistory());
   ipcMain.handle(CHANNELS.updateDownload, async (event) => {
     guard(event);
     return downloadDesktopUpdate((progress) => {
