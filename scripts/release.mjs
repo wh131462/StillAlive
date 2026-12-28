@@ -59,13 +59,19 @@ function includesDesktop(target) {
   return target === 'all' || target === 'desktop';
 }
 
-function releaseTag(target, androidVersion, desktopVersion) {
-  if (target === 'android') return `android-v${androidVersion}`;
-  if (target === 'desktop') return `desktop-v${desktopVersion}`;
-  if (androidVersion !== desktopVersion) {
-    throw new Error(`目标 all 要求 Android 与桌面版本一致（当前 ${androidVersion} / ${desktopVersion}）；请分别使用 target=android 和 target=desktop`);
-  }
-  return `v${androidVersion}`;
+function releaseTags(target, androidVersion, desktopVersion) {
+  return {
+    android: includesAndroid(target) ? `android-v${androidVersion}` : '',
+    desktop: includesDesktop(target) ? `desktop-v${desktopVersion}` : '',
+  };
+}
+
+function releaseCommitMessage(target, androidVersion, desktopVersion) {
+  if (target === 'android') return `feat(android): v${androidVersion}`;
+  if (target === 'desktop') return `feat(desktop): v${desktopVersion}`;
+  return androidVersion === desktopVersion
+    ? `feat: v${androidVersion}`
+    : `feat: v${androidVersion} / v${desktopVersion}`;
 }
 
 function assertRequestedVersion(target, state, requestedVersion) {
@@ -80,27 +86,46 @@ function assertRequestedVersion(target, state, requestedVersion) {
 }
 
 function parseReleaseCommitMessage(message) {
-  const match = /^feat(?:\((android|desktop)\))?: v(\d+\.\d+\.\d+)$/u.exec(message.trim());
+  const trimmed = message.trim();
+  const allMatch = /^feat: v(\d+\.\d+\.\d+) \/ v(\d+\.\d+\.\d+)$/u.exec(trimmed);
+  if (allMatch) {
+    return { target: 'all', androidVersion: allMatch[1], desktopVersion: allMatch[2] };
+  }
+  const match = /^feat(?:\((android|desktop)\))?: v(\d+\.\d+\.\d+)$/u.exec(trimmed);
   if (!match) return null;
-  return { target: match[1] ?? 'all', version: match[2] };
+  if (!match[1]) return { target: 'all', androidVersion: match[2], desktopVersion: match[2] };
+  return match[1] === 'android'
+    ? { target: 'android', androidVersion: match[2] }
+    : { target: 'desktop', desktopVersion: match[2] };
+}
+
+function assertRequestedPushVersions(state, parsed) {
+  if (parsed.androidVersion && parsed.androidVersion !== state.androidVersion) {
+    throw new Error(`发布版本 ${parsed.androidVersion} 与 Android app.json 的 ${state.androidVersion} 不一致`);
+  }
+  if (parsed.desktopVersion && parsed.desktopVersion !== state.desktopVersion) {
+    throw new Error(`发布版本 ${parsed.desktopVersion} 与桌面 package.json 的 ${state.desktopVersion} 不一致`);
+  }
 }
 
 async function printReleasePlan() {
   const state = await readReleaseState();
   let target;
-  let requestedVersion = process.env.INPUT_VERSION?.trim() || '';
   if (process.env.GITHUB_EVENT_NAME === 'push') {
     const parsed = parseReleaseCommitMessage(gitOutput(['log', '-1', '--pretty=%s']));
-    if (!parsed) throw new Error('Push 发布提交标题必须匹配 feat: vX.Y.Z、feat(android): vX.Y.Z 或 feat(desktop): vX.Y.Z');
+    if (!parsed) throw new Error('Push 发布提交标题必须匹配 feat: vX.Y.Z、feat: vA / vD、feat(android): vX.Y.Z 或 feat(desktop): vX.Y.Z');
     target = parsed.target;
-    requestedVersion = parsed.version;
+    assertRequestedPushVersions(state, parsed);
   } else {
     target = validateTarget(process.env.INPUT_TARGET);
+    assertRequestedVersion(target, state, process.env.INPUT_VERSION?.trim() || '');
   }
-  assertRequestedVersion(target, state, requestedVersion);
-  const tag = releaseTag(target, state.androidVersion, state.desktopVersion);
+  const tags = releaseTags(target, state.androidVersion, state.desktopVersion);
+  const tag = tags.android && tags.desktop ? '' : tags.android || tags.desktop;
   console.log([
     `target=${target}`,
+    `android_tag=${tags.android}`,
+    `desktop_tag=${tags.desktop}`,
     `tag=${tag}`,
     `android_version=${state.androidVersion}`,
     `desktop_version=${state.desktopVersion}`,
@@ -138,29 +163,34 @@ async function prepareInteractiveRelease() {
   const terminal = createInterface({ input: process.stdin, output: process.stdout });
 
   try {
-    const currentVersion = target === 'desktop'
-      ? state.desktopVersion
-      : target === 'android'
-        ? state.androidVersion
-        : maxVersion(state.androidVersion, state.desktopVersion);
-    const defaultVersion = incrementPatch(currentVersion);
-    const versionInput = (await terminal.question(`版本号 [${defaultVersion}]：`)).trim();
-    const version = validateVersion(versionInput || defaultVersion);
-    assertVersionGreater(version, currentVersion);
+    let nextAndroidVersion = state.androidVersion;
+    let nextDesktopVersion = state.desktopVersion;
+    if (includesAndroid(target)) {
+      nextAndroidVersion = await promptVersion(terminal, 'Android 版本号', state.androidVersion);
+    }
+    if (includesDesktop(target)) {
+      nextDesktopVersion = await promptVersion(terminal, '桌面端版本号', state.desktopVersion);
+    }
+    const tags = releaseTags(target, nextAndroidVersion, nextDesktopVersion);
+    if (tags.android) ensureTagDoesNotExist(tags.android);
+    if (tags.desktop) ensureTagDoesNotExist(tags.desktop);
 
-    const nextAndroidVersion = includesAndroid(target) ? version : state.androidVersion;
-    const nextDesktopVersion = includesDesktop(target) ? version : state.desktopVersion;
-    const tag = releaseTag(target, nextAndroidVersion, nextDesktopVersion);
-    ensureTagDoesNotExist(tag);
-
-    const releaseNotes = await readMultilineInput(terminal);
+    const androidReleaseNotes = includesAndroid(target)
+      ? await readMultilineInput(terminal, target === 'all' ? 'Android 更新详情' : '更新详情')
+      : '';
+    const desktopReleaseNotes = includesDesktop(target)
+      ? await readMultilineInput(terminal, target === 'all' ? '桌面端更新详情' : '更新详情')
+      : '';
     const buildCode = includesAndroid(target) ? state.buildCode + 1 : state.buildCode;
+    const commitMessage = releaseCommitMessage(target, nextAndroidVersion, nextDesktopVersion);
     const summary = [
       `目标：${target}`,
-      `版本：${currentVersion} -> ${version}`,
+      ...(includesAndroid(target) ? [`Android 版本：${state.androidVersion} -> ${nextAndroidVersion}`] : []),
+      ...(includesDesktop(target) ? [`桌面端版本：${state.desktopVersion} -> ${nextDesktopVersion}`] : []),
       ...(includesAndroid(target) ? [`Android 构建号：${state.buildCode} -> ${buildCode}`] : []),
-      `更新详情：${releaseNotes || '无'}`,
-      `提交：${target === 'all' ? `feat: v${version}` : `feat(${target}): v${version}`}`,
+      ...(includesAndroid(target) ? [`Android 更新详情：${androidReleaseNotes || '无'}`] : []),
+      ...(includesDesktop(target) ? [`桌面端更新详情：${desktopReleaseNotes || '无'}`] : []),
+      `提交：${commitMessage}`,
     ].join('\n');
     console.log(`\n${summary}\n`);
 
@@ -175,31 +205,46 @@ async function prepareInteractiveRelease() {
     const desktopPackage = await readJson(DESKTOP_PACKAGE_PATH);
     const repository = resolveGitHubRepository();
 
-    rootPackage.version = version;
+    rootPackage.version = target === 'all'
+      ? maxVersion(nextAndroidVersion, nextDesktopVersion)
+      : target === 'desktop'
+        ? nextDesktopVersion
+        : nextAndroidVersion;
     if (includesAndroid(target)) {
-      mobilePackage.version = version;
-      state.appConfig.expo.version = version;
+      mobilePackage.version = nextAndroidVersion;
+      state.appConfig.expo.version = nextAndroidVersion;
       state.appConfig.expo.android.versionCode = buildCode;
       state.appConfig.expo.ios.buildNumber = String(buildCode);
     }
-    if (includesDesktop(target)) desktopPackage.version = version;
+    if (includesDesktop(target)) desktopPackage.version = nextDesktopVersion;
 
     await writeJson(ROOT_PACKAGE_PATH, rootPackage);
     if (includesAndroid(target)) {
       await writeJson(MOBILE_PACKAGE_PATH, mobilePackage);
       await writeJson(APP_CONFIG_PATH, state.appConfig);
-      await writeAndroidManifest({ buildCode, releaseNotes, repository, tag, version: nextAndroidVersion });
+      await writeAndroidManifest({
+        buildCode,
+        releaseNotes: androidReleaseNotes,
+        repository,
+        tag: tags.android,
+        version: nextAndroidVersion,
+      });
     }
     if (includesDesktop(target)) {
       await writeJson(DESKTOP_PACKAGE_PATH, desktopPackage);
-      await writeDesktopManifest({ releaseNotes, repository, tag, version: nextDesktopVersion });
+      await writeDesktopManifest({
+        releaseNotes: desktopReleaseNotes,
+        repository,
+        tag: tags.desktop,
+        version: nextDesktopVersion,
+      });
     }
 
     const stagedFiles = ['package.json'];
     if (includesAndroid(target)) stagedFiles.push('apps/mobile/package.json', 'apps/mobile/app.json', 'release/latest.json');
     if (includesDesktop(target)) stagedFiles.push('apps/desktop/package.json', 'release/latest-desktop.json');
     runGit(['add', ...stagedFiles]);
-    runGit(['commit', '-m', target === 'all' ? `feat: v${version}` : `feat(${target}): v${version}`]);
+    runGit(['commit', '-m', commitMessage]);
     console.log(`\n发布提交已创建。推送后将触发 CI：git push origin ${currentBranch()}`);
   } finally {
     terminal.close();
@@ -210,24 +255,38 @@ async function prepareForCi() {
   const target = validateTarget(process.env.RELEASE_TARGET);
   const state = await readReleaseState();
   assertRequestedVersion(target, state, process.env.RELEASE_VERSION?.trim());
-  const tag = releaseTag(target, state.androidVersion, state.desktopVersion);
+  const tags = releaseTags(target, state.androidVersion, state.desktopVersion);
   const repository = process.env.GITHUB_REPOSITORY?.trim() || resolveGitHubRepository();
   const explicitNotes = normalizeReleaseNotes(process.env.RELEASE_NOTES || '');
 
   if (includesAndroid(target)) {
     const existing = await readExistingManifest(ANDROID_MANIFEST_PATH);
     const releaseNotes = explicitNotes || (existing?.versionName === state.androidVersion ? normalizeReleaseNotes(existing.releaseNotes || '') : '');
-    await writeAndroidManifest({ buildCode: state.buildCode, releaseNotes, repository, tag, version: state.androidVersion });
+    await writeAndroidManifest({
+      buildCode: state.buildCode,
+      releaseNotes,
+      repository,
+      tag: tags.android,
+      version: state.androidVersion,
+    });
   }
   if (includesDesktop(target)) {
     const existing = await readExistingManifest(DESKTOP_MANIFEST_PATH);
     const releaseNotes = explicitNotes || (existing?.versionName === state.desktopVersion ? normalizeReleaseNotes(existing.releaseNotes || '') : '');
-    await writeDesktopManifest({ releaseNotes, repository, tag, version: state.desktopVersion });
+    await writeDesktopManifest({
+      releaseNotes,
+      repository,
+      tag: tags.desktop,
+      version: state.desktopVersion,
+    });
   }
 
   if (process.env.GITHUB_OUTPUT) {
+    const tag = tags.android && tags.desktop ? '' : tags.android || tags.desktop;
     await appendFile(process.env.GITHUB_OUTPUT, [
       `target=${target}`,
+      `android_tag=${tags.android}`,
+      `desktop_tag=${tags.desktop}`,
       `tag=${tag}`,
       `android_version=${state.androidVersion}`,
       `desktop_version=${state.desktopVersion}`,
@@ -236,7 +295,8 @@ async function prepareForCi() {
       '',
     ].join('\n'));
   }
-  console.log(`已准备 ${tag}（target=${target}）的更新清单`);
+  const tagSummary = tags.android && tags.desktop ? `${tags.android} / ${tags.desktop}` : tags.android || tags.desktop;
+  console.log(`已准备 ${tagSummary}（target=${target}）的更新清单`);
 }
 
 async function writeAndroidManifest({ buildCode, releaseNotes, repository, tag, version }) {
@@ -268,8 +328,8 @@ async function writeDesktopManifest({ releaseNotes, repository, tag, version }) 
   await writeJson(DESKTOP_MANIFEST_PATH, manifest);
 }
 
-async function readMultilineInput(terminal) {
-  console.log('更新详情（支持多行，单独输入 . 结束；直接输入 . 可留空）：');
+async function readMultilineInput(terminal, label = '更新详情') {
+  console.log(`${label}（支持多行，单独输入 . 结束；直接输入 . 可留空）：`);
   const lines = [];
   while (true) {
     const line = await terminal.question(lines.length ? '  ' : '> ');
@@ -277,6 +337,14 @@ async function readMultilineInput(terminal) {
     lines.push(line);
   }
   return normalizeReleaseNotes(lines.join('\n'));
+}
+
+async function promptVersion(terminal, label, currentVersion) {
+  const defaultVersion = incrementPatch(currentVersion);
+  const versionInput = (await terminal.question(`${label} [${defaultVersion}]：`)).trim();
+  const version = validateVersion(versionInput || defaultVersion);
+  assertVersionGreater(version, currentVersion);
+  return version;
 }
 
 function normalizeReleaseNotes(value) {
