@@ -818,7 +818,7 @@ export class SQLiteStillAliveRepository implements StillAliveRepository {
          SET name = ?, nickname = ?, bio = ?, avatar_media_id = ?, gender = ?, relation_to_me = ?, impression = ?,
              birthday_calendar = ?, birthday_year = ?, birthday_month = ?, birthday_day = ?, birthday_is_leap_month = ?, birthday_reminder_mode = ?,
              birthday_reminder_enabled = ?, birthday_reminder_hour = ?, birthday_reminder_minute = ?,
-             memory_enabled = ?, updated_at = ?
+             contacts_json = ?, custom_fields_json = ?, important_dates_json = ?, memory_enabled = ?, updated_at = ?
          WHERE id = ?`,
         person.name,
         person.nickname,
@@ -836,6 +836,9 @@ export class SQLiteStillAliveRepository implements StillAliveRepository {
         person.birthday?.reminderEnabled === false ? 0 : 1,
         person.birthday?.reminderHour ?? null,
         person.birthday?.reminderMinute ?? null,
+        JSON.stringify(person.contacts),
+        JSON.stringify(person.customFields ?? {}),
+        JSON.stringify(person.importantDates ?? []),
         person.memoryEnabled ? 1 : 0,
         person.updatedAt,
         person.id,

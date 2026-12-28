@@ -1,6 +1,8 @@
 import { strFromU8, strToU8 } from 'fflate';
-import { PROFILE_COLLECTION_FIELDS, type BirthdayCalendar, type Gender, type ProfileCollectionField, type ProfileCollectionRequest } from '@still-alive/types';
+import { PERSON_CUSTOM_FIELD_VALUE_MAX_LENGTH, PROFILE_COLLECTION_FIELDS, type BirthdayCalendar, type Gender, type ProfileCollectionField, type ProfileCollectionRequest } from '@still-alive/types';
 import { MBTI_TYPES, validateBirthday } from '../people/person-profile';
+import { PROFILE_COLLECTION_CONTACTS_MAX, PROFILE_COLLECTION_CONTACT_TYPE_MAX_LENGTH, PROFILE_COLLECTION_CONTACT_VALUE_MAX_LENGTH, PROFILE_COLLECTION_CUSTOM_FIELDS_MAX, PROFILE_COLLECTION_CUSTOM_FIELD_KEY_MAX_LENGTH, PROFILE_COLLECTION_IMPORTANT_DATES_MAX, PROFILE_COLLECTION_IMPORTANT_DATE_NAME_MAX_LENGTH, PROFILE_COLLECTION_IMPORTANT_DATE_NOTE_MAX_LENGTH } from './profile-collection-form';
+import type { ProfileCollectionFormField } from './profile-collection-form';
 
 export const PROFILE_COLLECTION_PROTOCOL_VERSION = 1;
 export const PROFILE_COLLECTION_PORTAL_URL = 'https://still-alive.me';
@@ -10,19 +12,12 @@ export const PROFILE_COLLECTION_RESPONSE_MAX_BYTES = 8 * 1024;
 export const PROFILE_COLLECTION_PLAINTEXT_MAX_BYTES = 4 * 1024;
 export const PROFILE_COLLECTION_INVITATION_DAYS = 7;
 
-export interface ProfileCollectionTagOption {
-  id: string;
-  label: string;
-  group: string | null;
-}
-
-export interface ProfileCollectionInvitationV1 {
-  v: 1;
+export interface ProfileCollectionInvitationV2 {
+  v: 2;
   id: string;
   exp: string;
   pk: string;
-  f: ProfileCollectionField[];
-  tags: ProfileCollectionTagOption[];
+  fields: ProfileCollectionFormField[];
 }
 
 export interface ProfileCollectionBirthdayAnswer {
@@ -31,6 +26,22 @@ export interface ProfileCollectionBirthdayAnswer {
   month: number;
   day: number;
   isLeapMonth: boolean;
+}
+
+export interface ProfileCollectionContactAnswer {
+  type: string;
+  value: string;
+}
+
+export interface ProfileCollectionCustomFieldAnswer {
+  key: string;
+  value: string;
+}
+
+export interface ProfileCollectionImportantDateAnswer {
+  name: string;
+  date: string;
+  note?: string;
 }
 
 export interface ProfileCollectionAnswers {
@@ -42,6 +53,9 @@ export interface ProfileCollectionAnswers {
   mbti?: string;
   customTags?: string[];
   newCustomTags?: string[];
+  contacts?: ProfileCollectionContactAnswer[];
+  customFields?: ProfileCollectionCustomFieldAnswer[];
+  importantDates?: ProfileCollectionImportantDateAnswer[];
 }
 
 export interface ProfileCollectionResponsePayloadV1 {
@@ -60,7 +74,7 @@ export interface ProfileCollectionResponseEnvelopeV1 {
   data: string;
 }
 
-export function encodeProfileCollectionInvitation(invitation: ProfileCollectionInvitationV1): string {
+export function encodeProfileCollectionInvitation(invitation: ProfileCollectionInvitationV2): string {
   validateInvitation(invitation);
   const encoded = encodeBase64Url(strToU8(JSON.stringify(invitation)));
   if (encoded.length > PROFILE_COLLECTION_REQUEST_MAX_BYTES) throw new Error('邀请内容过长');
@@ -173,6 +187,46 @@ export function validateProfileCollectionPayload(payload: unknown, request: Prof
     if (names.some((item) => !item || item.length > 24) || new Set(names.map((item) => item.toLocaleLowerCase())).size !== names.length) throw new Error('新标签内容无效');
     result.newCustomTags = names;
   }
+  if (answers.contacts !== undefined) {
+    assertRequested(request, 'contacts');
+    if (!Array.isArray(answers.contacts) || !answers.contacts.length || answers.contacts.length > PROFILE_COLLECTION_CONTACTS_MAX) throw new Error('联系方式内容无效');
+    const contacts = answers.contacts.map((item) => {
+      if (!isRecord(item) || !hasOnlyKeys(item, ['type', 'value']) || typeof item.type !== 'string' || typeof item.value !== 'string') throw new Error('联系方式内容无效');
+      const type = item.type.trim();
+      const value = item.value.trim();
+      if (!type || !value || type.length > PROFILE_COLLECTION_CONTACT_TYPE_MAX_LENGTH || value.length > PROFILE_COLLECTION_CONTACT_VALUE_MAX_LENGTH) throw new Error('联系方式内容无效');
+      return { type, value };
+    });
+    if (new Set(contacts.map((item) => `${item.type}\u0000${item.value}`)).size !== contacts.length) throw new Error('联系方式不能重复');
+    result.contacts = contacts;
+  }
+  if (answers.customFields !== undefined) {
+    assertRequested(request, 'customFields');
+    if (!Array.isArray(answers.customFields) || !answers.customFields.length || answers.customFields.length > PROFILE_COLLECTION_CUSTOM_FIELDS_MAX) throw new Error('自定义资料内容无效');
+    const fields = answers.customFields.map((item) => {
+      if (!isRecord(item) || !hasOnlyKeys(item, ['key', 'value']) || typeof item.key !== 'string' || typeof item.value !== 'string') throw new Error('自定义资料内容无效');
+      const key = item.key.trim();
+      const value = item.value.trim();
+      if (!key || !value || key.length > PROFILE_COLLECTION_CUSTOM_FIELD_KEY_MAX_LENGTH || value.length > PERSON_CUSTOM_FIELD_VALUE_MAX_LENGTH) throw new Error('自定义资料内容无效');
+      return { key, value };
+    });
+    if (new Set(fields.map((item) => item.key)).size !== fields.length) throw new Error('自定义资料名称不能重复');
+    result.customFields = fields;
+  }
+  if (answers.importantDates !== undefined) {
+    assertRequested(request, 'importantDates');
+    if (!Array.isArray(answers.importantDates) || !answers.importantDates.length || answers.importantDates.length > PROFILE_COLLECTION_IMPORTANT_DATES_MAX) throw new Error('重要日期内容无效');
+    const dates = answers.importantDates.map((item) => {
+      if (!isRecord(item) || Object.keys(item).some((key) => key !== 'name' && key !== 'date' && key !== 'note') || typeof item.name !== 'string' || typeof item.date !== 'string' || (item.note !== undefined && typeof item.note !== 'string')) throw new Error('重要日期内容无效');
+      const name = item.name.trim();
+      const date = item.date.trim();
+      const note = typeof item.note === 'string' ? item.note.trim() : '';
+      if (!name || !date || name.length > PROFILE_COLLECTION_IMPORTANT_DATE_NAME_MAX_LENGTH || note.length > PROFILE_COLLECTION_IMPORTANT_DATE_NOTE_MAX_LENGTH || !validImportantDate(date)) throw new Error('重要日期内容无效');
+      return note ? { name, date, note } : { name, date };
+    });
+    if (new Set(dates.map((item) => `${item.name}\u0000${item.date}`)).size !== dates.length) throw new Error('重要日期不能重复');
+    result.importantDates = dates;
+  }
   if (!Object.keys(result).length) throw new Error('填写结果中没有可导入的内容');
   return { v: 1, id: request.id, submittedAt: payload.submittedAt, answers: result };
 }
@@ -190,15 +244,12 @@ export function decodeBase64Url(value: string, maxBytes: number): Uint8Array {
   return bytes;
 }
 
-function validateInvitation(value: unknown): asserts value is ProfileCollectionInvitationV1 {
-  if (!isRecord(value) || !hasOnlyKeys(value, ['v', 'id', 'exp', 'pk', 'f', 'tags']) || value.v !== 1 || !validRequestId(value.id) || !validIsoDate(value.exp) || typeof value.pk !== 'string' || !Array.isArray(value.f) || !value.f.length || value.f.length > PROFILE_COLLECTION_FIELDS.length || !Array.isArray(value.tags) || value.tags.length > 100) throw new Error('邀请内容无效');
-  const fields = value.f;
-  if (fields.some((field) => typeof field !== 'string' || !PROFILE_COLLECTION_FIELDS.includes(field as ProfileCollectionField)) || new Set(fields).size !== fields.length) throw new Error('邀请字段无效');
-  decodeBase64Url(value.pk, 65);
+function validateInvitation(value: unknown): asserts value is ProfileCollectionInvitationV2 {
+  if (!isRecord(value) || !hasOnlyKeys(value, ['v', 'id', 'exp', 'pk', 'fields']) || value.v !== 2 || !validRequestId(value.id) || !validIsoDate(value.exp) || typeof value.pk !== 'string' || !Array.isArray(value.fields) || !value.fields.length || value.fields.length > PROFILE_COLLECTION_FIELDS.length) throw new Error('邀请内容无效');
+  const fields = value.fields;
+  const fieldKeys = fields.map((field) => isRecord(field) && typeof field.key === 'string' ? field.key : '');
+  if (fieldKeys.some((key) => !PROFILE_COLLECTION_FIELDS.includes(key as ProfileCollectionField)) || new Set(fieldKeys).size !== fields.length) throw new Error('邀请字段无效');
   if (decodeBase64Url(value.pk, 65).byteLength !== 65) throw new Error('邀请公钥无效');
-  for (const option of value.tags) {
-    if (!isRecord(option) || !hasOnlyKeys(option, ['id', 'label', 'group']) || typeof option.id !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/.test(option.id) || typeof option.label !== 'string' || !option.label.trim() || option.label.length > 24 || (option.group !== null && (typeof option.group !== 'string' || !option.group.trim() || option.group.length > 24))) throw new Error('邀请标签无效');
-  }
 }
 
 function validateResponseEnvelope(value: unknown): asserts value is ProfileCollectionResponseEnvelopeV1 {
@@ -213,6 +264,16 @@ function validateResponseEnvelope(value: unknown): asserts value is ProfileColle
 
 function assertRequested(request: ProfileCollectionRequest, field: ProfileCollectionField): void {
   if (!request.fields.includes(field)) throw new Error('填写结果包含未请求的字段');
+}
+
+function validImportantDate(value: string): boolean {
+  const match = /^(?:(\d{4})-)?(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const year = Number(match[1] ?? 2000);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
 function encodeBase64(bytes: Uint8Array): string {
