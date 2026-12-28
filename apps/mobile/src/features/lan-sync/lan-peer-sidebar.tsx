@@ -264,24 +264,26 @@ function SavedPeerRow({
 }) {
   const connected = session?.state === 'connected';
   return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onSelect}
-      style={({ pressed }) => [styles.peerRow, last && styles.peerRowLast, selected && styles.peerRowSelected, pressed && styles.pressed]}
-    >
-      <View style={[styles.peerIcon, connected && styles.peerIconOn]}>
-        <SymbolView name={platformIcon(peer.platform)} size={19} tintColor={connected ? colors.onLife : colors.inkSoft} type="hierarchical" />
-      </View>
-      <View style={styles.peerCopy}>
-        <View style={styles.peerNameLine}>
-          <Text numberOfLines={1} style={styles.peerName}>{peer.deviceName}</Text>
-          {peer.trusted ? <SymbolView name={{ android: 'verified_user', ios: 'checkmark.shield.fill', web: 'verified_user' }} size={14} tintColor={colors.life} type="hierarchical" /> : null}
+    <View style={[styles.peerRow, styles.peerRowSplit, last && styles.peerRowLast, selected && styles.peerRowSelected]}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onSelect}
+        style={({ pressed }) => [styles.peerRowMain, pressed && styles.pressed]}
+      >
+        <View style={[styles.peerIcon, connected && styles.peerIconOn]}>
+          <SymbolView name={platformIcon(peer.platform)} size={19} tintColor={connected ? colors.onLife : colors.inkSoft} type="hierarchical" />
         </View>
-        <Text numberOfLines={1} style={styles.peerMeta}>
-          {`${platformLabel(peer.platform)}${peer.lastHost && peer.lastPort ? ` · ${peer.lastHost}:${peer.lastPort}` : ' · 离线'}`}
-        </Text>
-      </View>
-      {unread > 0 ? <View style={styles.unreadBadge}><Text style={styles.unreadText}>{unread}</Text></View> : null}
+        <View style={styles.peerCopy}>
+          <View style={styles.peerNameLine}>
+            <Text numberOfLines={1} style={styles.peerName}>{peer.deviceName}</Text>
+            {peer.trusted ? <SymbolView name={{ android: 'verified_user', ios: 'checkmark.shield.fill', web: 'verified_user' }} size={14} tintColor={colors.life} type="hierarchical" /> : null}
+          </View>
+          <Text numberOfLines={1} style={styles.peerMeta}>
+            {`${platformLabel(peer.platform)}${peer.lastHost && peer.lastPort ? ` · ${peer.lastHost}:${peer.lastPort}` : ' · 离线'}`}
+          </Text>
+        </View>
+        {unread > 0 ? <View style={styles.unreadBadge}><Text style={styles.unreadText}>{unread}</Text></View> : null}
+      </Pressable>
       {connected ? (
         <View style={[styles.stateChip, styles.stateChipOn]}><Text style={[styles.stateText, styles.stateTextOn]}>已连接</Text></View>
       ) : onConnect ? (
@@ -289,7 +291,7 @@ function SavedPeerRow({
           <Text style={styles.stateText}>重连</Text>
         </Pressable>
       ) : null}
-    </Pressable>
+    </View>
   );
 }
 
@@ -376,6 +378,16 @@ const styles = createThemedStyles(() => ({
   },
   peerRowLast: { borderBottomWidth: 0 },
   peerRowSelected: { backgroundColor: colors.lifeLight },
+  peerRowSplit: { paddingVertical: 0 },
+  peerRowMain: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'stretch',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+  },
   peerIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: colors.sheetSubtle },
   peerIconOn: { backgroundColor: colors.life },
   peerCopy: { flex: 1, minWidth: 0 },
