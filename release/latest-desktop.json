@@ -1,12 +1,12 @@
 {
-  "versionName": "1.1.36",
-  "releaseUrl": "https://github.com/wh131462/StillAlive/releases/tag/desktop-v1.1.36",
+  "versionName": "1.1.37",
+  "releaseUrl": "https://github.com/wh131462/StillAlive/releases/tag/desktop-v1.1.37",
   "downloads": {
-    "darwin-arm64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.36/StillAlive-1.1.36-mac-arm64.dmg",
-    "darwin-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.36/StillAlive-1.1.36-mac-x64.dmg",
-    "win32-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.36/StillAlive-1.1.36-win-x64.exe",
-    "linux-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.36/StillAlive-1.1.36-linux-x64.AppImage",
-    "linux-x64-deb": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.36/StillAlive-1.1.36-linux-x64.deb"
+    "darwin-arm64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.37/StillAlive-1.1.37-mac-arm64.dmg",
+    "darwin-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.37/StillAlive-1.1.37-mac-x64.dmg",
+    "win32-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.37/StillAlive-1.1.37-win-x64.exe",
+    "linux-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.37/StillAlive-1.1.37-linux-x64.AppImage",
+    "linux-x64-deb": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.37/StillAlive-1.1.37-linux-x64.deb"
   },
-  "releaseNotes": "新增局域网互联：自动发现同网设备，加密配对后可互发消息与文件、分享单条内容，支持拖拽或粘贴文件，可按需同步记录、人物、书架、音乐、账本与 AI 记忆，密码本与 API Key 不参与。\n文件预览窗口可记忆位置尺寸与主题，支持另存为；记录长图支持复制图片或另存为；资料收集支持联系方式、自定义资料和重要日期。\n修复侧栏菜单错位、Markdown 样式串扰与悬停提示遮挡。"
+  "releaseNotes": "关于页新增更新记录与开源组件协议入口，可查看各版本更新内容与开源许可。\n优化更新下载：关闭更新提示后仍在后台继续，下载期间关闭主窗口也不会中断；完成后可立即打开安装包或稍后处理，应用未在前台时会发送系统通知，点击可返回应用继续安装。"
 }

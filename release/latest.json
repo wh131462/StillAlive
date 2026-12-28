@@ -1,6 +1,6 @@
 {
-  "versionCode": 40,
-  "versionName": "1.1.31",
-  "apkUrl": "https://github.com/wh131462/StillAlive/releases/download/android-v1.1.31/still-alive-pro-v1.1.31.apk",
-  "releaseNotes": "新增局域网互联：自动发现同网设备，端到端加密配对后可互发消息、文件并分享单条内容，可按需双向或单向同步记录、人物、书架、音乐、账本与 AI 记忆，密码本与 API Key 不参与。\n文件预览新增 PDF、Office、音频与 Markdown、CSV、JSON 等格式，图片可旋转并沉浸查看；资料收集新增联系方式、自定义资料和重要日期，邀请与导入改为分步。\n修复键盘遮挡弹窗、底部表单与输入页的问题。"
+  "versionCode": 41,
+  "versionName": "1.1.32",
+  "apkUrl": "https://github.com/wh131462/StillAlive/releases/download/android-v1.1.32/still-alive-pro-v1.1.32.apk",
+  "releaseNotes": "关于页新增更新记录与开源组件协议入口，可查看各版本更新内容与开源许可。\n优化更新下载：自动选择可用线路并在失败时切换，下载期间会显示常驻通知并在后台继续；下载完成后可立即安装或稍后处理，应用不在前台时会收到完成通知，点击返回安装。"
 }
