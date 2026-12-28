@@ -87,18 +87,23 @@ export default function AboutScreen() {
           {checking ? <ActivityIndicator color={colors.life} size="small" /> : <SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} size={18} tintColor={colors.inkFaint} type="hierarchical" />}
         </Pressable>
         <View style={styles.separator} />
+        <Pressable accessibilityRole="button" onPress={() => router.push('/update-history' as RelativePathString)} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
+          <View style={styles.linkIcon}><SymbolView name={{ android: 'history', ios: 'clock.arrow.circlepath', web: 'history' }} size={20} tintColor={colors.life} type="hierarchical" /></View>
+          <View style={styles.linkCopy}><Text style={styles.linkText}>更新记录</Text></View>
+          <SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} size={18} tintColor={colors.inkFaint} type="hierarchical" />
+        </Pressable>
+        <View style={styles.separator} />
         <Pressable accessibilityRole="button" onPress={() => router.push('/privacy-policy' as RelativePathString)} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
           <View style={styles.linkIcon}><SymbolView name={{ android: 'shield', ios: 'checkmark.shield', web: 'shield' }} size={20} tintColor={colors.life} type="hierarchical" /></View>
           <View style={styles.linkCopy}><Text style={styles.linkText}>隐私协议</Text></View>
           <SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} size={18} tintColor={colors.inkFaint} type="hierarchical" />
         </Pressable>
-      </View>
-
-      <View style={styles.licenseCard}>
-        <Text style={styles.licenseTitle}>开源组件</Text>
-        <Text style={styles.licenseText}>本地语音转文字使用 sherpa-onnx 与 X-ASR-zh-en 模型，均以 Apache-2.0 许可发布。</Text>
-        <Text style={styles.licenseMeta}>sherpa-onnx · github.com/k2-fsa/sherpa-onnx</Text>
-        <Text style={styles.licenseMeta}>X-ASR · github.com/Gilgamesh-J/X-ASR</Text>
+        <View style={styles.separator} />
+        <Pressable accessibilityRole="button" onPress={() => router.push('/open-source-licenses' as RelativePathString)} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
+          <View style={styles.linkIcon}><SymbolView name={{ android: 'description', ios: 'doc.text', web: 'description' }} size={20} tintColor={colors.life} type="hierarchical" /></View>
+          <View style={styles.linkCopy}><Text style={styles.linkText}>开源组件协议</Text></View>
+          <SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} size={18} tintColor={colors.inkFaint} type="hierarchical" />
+        </Pressable>
       </View>
     </ScrollView>
     <AndroidUpdateDialog checking={checkingUpdate} manifest={updateManifest} notice={updateNotice} onDismiss={() => { setUpdateManifest(null); setUpdateNotice(null); }} />
@@ -125,9 +130,5 @@ const styles = createThemedStyles(() => ({
   linkText: { color: colors.ink, fontSize: 13, fontWeight: '600' },
   linkHint: { marginTop: 4, color: colors.inkFaint, fontSize: typography.size.meta },
   separator: { height: StyleSheet.hairlineWidth, marginLeft: 64, backgroundColor: colors.line },
-  licenseCard: { marginTop: spacing.lg, padding: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet, gap: 5 },
-  licenseTitle: { color: colors.ink, fontSize: 13, fontWeight: '600' },
-  licenseText: { color: colors.inkSoft, fontSize: typography.size.caption, lineHeight: 19 },
-  licenseMeta: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: typography.size.meta, lineHeight: 17 },
   pressed: { opacity: 0.76, transform: [{ scale: 0.97 }] },
 }));
