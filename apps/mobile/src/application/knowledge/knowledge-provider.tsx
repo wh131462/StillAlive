@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { PropsWithChildren } from 'react';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useSerializedSQLiteDatabase } from '../../infrastructure/database/use-serialized-sqlite';
 import { useAppState } from '../state/app-state';
 import { useAi } from '../ai/ai-provider';
 import { SQLiteStillAliveRepository } from '../../infrastructure/database/sqlite-repository';
@@ -68,7 +68,7 @@ export interface KnowledgeContextValue {
 const KnowledgeContext = createContext<KnowledgeContextValue | null>(null);
 
 export function KnowledgeProvider({ children }: PropsWithChildren) {
-  const database = useSQLiteContext();
+  const database = useSerializedSQLiteDatabase();
   const repository = useMemo(() => new SQLiteStillAliveRepository(database), [database]);
   const appState = useAppState();
   const ai = useAi();

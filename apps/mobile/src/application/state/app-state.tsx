@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { PropsWithChildren } from 'react';
 import { PERSON_CUSTOM_FIELD_VALUE_MAX_LENGTH } from '@still-alive/types';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useSerializedSQLiteDatabase } from '../../infrastructure/database/use-serialized-sqlite';
 import { Directory, File, Paths } from 'expo-file-system';
 import { AppState as NativeAppState, Linking } from 'react-native';
 import type { AlbumMedia, Book, BookExcerpt, BookList, BookListEntry, Birthday, CheckIn, DayKey, Draft, LedgerTransaction, Media, MusicCollectionEntry, MusicPlaylist, MusicPlaylistEntry, MusicTrack, Person, PersonAlbum, PersonBook, PersonEvent, PersonRelationship, PersonRelationshipKind, PersonRelationshipNode, PersonTagAssignment, Post, ProfileCollectionRequest, ReadingNoteSource, TagDefinition, TagGroup, TagSystemSetting } from '@still-alive/types';
@@ -102,7 +102,7 @@ async function backfillMissingMusicCovers(tracks: MusicTrack[], media: Media[], 
 }
 
 export function AppStateProvider({ children }: PropsWithChildren) {
-  const database = useSQLiteContext();
+  const database = useSerializedSQLiteDatabase();
   const repository = useMemo(() => new SQLiteStillAliveRepository(database), [database]);
   const databaseReadyRef = useRef(false);
   const musicCoverBackfillInFlightRef = useRef<Promise<void> | null>(null);

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { PropsWithChildren } from 'react';
 import { AppState, Pressable, Text, View } from 'react-native';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useSerializedSQLiteDatabase } from '../../infrastructure/database/use-serialized-sqlite';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as DocumentPicker from 'expo-document-picker';
 import { colors, radius, spacing, typography } from '@still-alive/tokens';
@@ -200,7 +200,7 @@ function scopeLabelSummary(scopes: LanSyncScope[]): string {
 }
 
 export function LanSyncProvider({ children }: PropsWithChildren) {
-  const database = useSQLiteContext();
+  const database = useSerializedSQLiteDatabase();
   const repository = useMemo(() => new SQLiteStillAliveRepository(database), [database]);
   const appState = useAppState();
   const knowledge = useKnowledge();

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { PropsWithChildren } from 'react';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useSerializedSQLiteDatabase } from '../../infrastructure/database/use-serialized-sqlite';
 import { SQLiteStillAliveRepository } from '../../infrastructure/database/sqlite-repository';
 import type { AiChatMessage, AiConversation } from '../../infrastructure/ai/ai-types';
 import { writePersistentError } from '../../infrastructure/platform/persistent-log';
@@ -36,7 +36,7 @@ export function createChatId(prefix: string): string {
 }
 
 export function ChatHistoryProvider({ children }: PropsWithChildren) {
-  const database = useSQLiteContext();
+  const database = useSerializedSQLiteDatabase();
   const repository = useMemo(() => new SQLiteStillAliveRepository(database), [database]);
   const [conversations, setConversations] = useState<AiConversation[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);

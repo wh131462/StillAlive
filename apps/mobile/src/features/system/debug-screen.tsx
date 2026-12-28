@@ -4,7 +4,7 @@ import * as Sharing from 'expo-sharing';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useRouter } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useSerializedSQLiteDatabase } from '../../infrastructure/database/use-serialized-sqlite';
 import { Directory, Paths } from 'expo-file-system';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
@@ -40,7 +40,7 @@ const DEBUG_POST_MARKER = '<!-- still-alive-developer-fixture -->';
 
 export default function DebugScreen() {
   const router = useRouter();
-  const database = useSQLiteContext();
+  const database = useSerializedSQLiteDatabase();
   const state = useAppState();
   const [permission, setPermission] = useState<Permission>('undetermined');
   const [powerState, setPowerState] = useState<PowerState | null>(null);

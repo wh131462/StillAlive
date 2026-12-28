@@ -1,7 +1,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
-import type { SQLiteDatabase } from 'expo-sqlite';
 import type { Book, Media, MusicTrack, Person, PersonAlbum, Post, AlbumMedia } from '@still-alive/types';
 import type { AppPreferences } from '../../infrastructure/database/database-models';
+import type { SerializedSQLiteDatabase } from '../../infrastructure/database/sqlite-database-queue';
 import { extractEmbeddedMediaIds } from '../journal/embedded-media';
 
 const DIAGNOSTIC_TABLES = [
@@ -30,7 +30,7 @@ export interface StorageDiagnostics {
   cacheBytes: number;
 }
 
-export async function inspectDatabase(db: SQLiteDatabase): Promise<DatabaseDiagnostics> {
+export async function inspectDatabase(db: Pick<SerializedSQLiteDatabase, 'getFirstAsync' | 'getAllAsync'>): Promise<DatabaseDiagnostics> {
   const startedAt = Date.now();
   const versionRow = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
   const counts = await Promise.all(DIAGNOSTIC_TABLES.map(async (table) => {

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { PropsWithChildren } from 'react';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useSerializedSQLiteDatabase } from '../../infrastructure/database/use-serialized-sqlite';
 import { SQLiteStillAliveRepository } from '../../infrastructure/database/sqlite-repository';
 import { AI_PROVIDER_KIND_META, adapterForProvider } from '../../infrastructure/ai/ai-adapters';
 import type {
@@ -70,7 +70,7 @@ export interface AiContextValue {
 const AiContext = createContext<AiContextValue | null>(null);
 
 export function AiProvider({ children }: PropsWithChildren) {
-  const database = useSQLiteContext();
+  const database = useSerializedSQLiteDatabase();
   const repository = useMemo(() => new SQLiteStillAliveRepository(database), [database]);
   const [enabled, setEnabledState] = useState(false);
   const [providers, setProviders] = useState<AiProviderProfile[]>([]);
