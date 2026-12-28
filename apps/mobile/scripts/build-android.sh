@@ -7,6 +7,11 @@ if [[ "$BUILD_FORMAT" != "aab" && "$BUILD_FORMAT" != "apk" ]]; then
   printf 'Error: 构建格式必须是 aab 或 apk：%s\n' "$BUILD_FORMAT" >&2
   exit 1
 fi
+BUILD_MODE="${2:-full}"
+if [[ "$BUILD_MODE" != "full" && "$BUILD_MODE" != "fast" ]]; then
+  printf 'Error: 构建模式必须是 full 或 fast：%s\n' "$BUILD_MODE" >&2
+  exit 1
+fi
 
 MOBILE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ROOT_DIR="$(cd "$MOBILE_DIR/../.." && pwd)"
@@ -81,10 +86,43 @@ if [[ ! -f "$SDK_DIR/ndk/$NDK_VERSION/source.properties" ]]; then
   done
 fi
 
-pnpm --dir "$ROOT_DIR" install --frozen-lockfile
-pnpm --dir "$MOBILE_DIR" exec expo prebuild --platform android --no-install --no-clean
-# prebuild 不清理既有原生构建目录；清除自动链接生成物，避免开发包名残留到正式构建。
-rm -rf "$MOBILE_DIR/android/build/generated/autolinking" "$MOBILE_DIR/android/app/build/generated/autolinking"
+if [[ "$BUILD_MODE" == "fast" ]]; then
+  printf 'Fast mode: 跳过依赖安装、Expo prebuild 和自动链接生成物清理；仅适用于 JS 变更。\n' >&2
+
+  ANDROID_BUILD_GRADLE="$MOBILE_DIR/android/app/build.gradle"
+  ANDROID_MANIFEST="$MOBILE_DIR/android/app/src/main/AndroidManifest.xml"
+  if [[ ! -f "$ANDROID_BUILD_GRADLE" || ! -f "$ANDROID_MANIFEST" ]]; then
+    printf 'Error: fast 模式需要已生成的 Android 原生工程，请先执行一次完整构建。\n' >&2
+    exit 1
+  fi
+
+  ANDROID_METADATA="$(node -e "const { expo } = require(process.argv[1]); process.stdout.write([expo.android.package, expo.android.versionCode].join('|'));" "$MOBILE_DIR/app.json")"
+  IFS='|' read -r EXPECTED_ANDROID_PACKAGE EXPECTED_ANDROID_VERSION_CODE <<< "$ANDROID_METADATA"
+
+  if ! grep -Fq "namespace '$EXPECTED_ANDROID_PACKAGE'" "$ANDROID_BUILD_GRADLE" \
+    || ! grep -Fq "applicationId '$EXPECTED_ANDROID_PACKAGE'" "$ANDROID_BUILD_GRADLE" \
+    || ! grep -Eq "^[[:space:]]*versionCode ${EXPECTED_ANDROID_VERSION_CODE}[[:space:]]*$" "$ANDROID_BUILD_GRADLE" \
+    || ! grep -Fq "versionName \"$APP_VERSION\"" "$ANDROID_BUILD_GRADLE"; then
+    printf 'Error: Android 原生工程与 app.json 的生产包名或版本不一致，请先执行完整构建。\n' >&2
+    exit 1
+  fi
+
+  REQUEST_INSTALL_PERMISSION='android:name="android.permission.REQUEST_INSTALL_PACKAGES"'
+  if [[ "$STILL_ALIVE_UPDATE_CHANNEL" == "github" ]]; then
+    if ! grep -Fq "$REQUEST_INSTALL_PERMISSION" "$ANDROID_MANIFEST"; then
+      printf 'Error: Android 清单与 %s 更新渠道不一致，请先执行完整构建。\n' "$STILL_ALIVE_UPDATE_CHANNEL" >&2
+      exit 1
+    fi
+  elif grep -Fq "$REQUEST_INSTALL_PERMISSION" "$ANDROID_MANIFEST"; then
+    printf 'Error: Android 清单与 %s 更新渠道不一致，请先执行完整构建。\n' "$STILL_ALIVE_UPDATE_CHANNEL" >&2
+    exit 1
+  fi
+else
+  pnpm --dir "$ROOT_DIR" install --frozen-lockfile
+  pnpm --dir "$MOBILE_DIR" exec expo prebuild --platform android --no-install --no-clean
+  # prebuild 不清理既有原生构建目录；清除自动链接生成物，避免开发包名残留到正式构建。
+  rm -rf "$MOBILE_DIR/android/build/generated/autolinking" "$MOBILE_DIR/android/app/build/generated/autolinking"
+fi
 
 GRADLE_PROPERTIES="$MOBILE_DIR/android/gradle.properties"
 CONFIGURED_JAVA_HOME="$(sed -n 's/^org\.gradle\.java\.installations\.paths=//p' "$GRADLE_PROPERTIES")"
@@ -137,9 +175,9 @@ fi
 (
   cd "$MOBILE_DIR/android"
   if [[ "$BUILD_FORMAT" == "aab" ]]; then
-    ./gradlew --init-script "$SIGNING_CONFIG" -Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=512m" -PndkVersion="$NDK_VERSION" -PreactNativeArchitectures=arm64-v8a bundleRelease
+    ./gradlew --init-script "$SIGNING_CONFIG" --build-cache -Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=512m" -PndkVersion="$NDK_VERSION" -PreactNativeArchitectures=arm64-v8a bundleRelease
   else
-    ./gradlew --init-script "$SIGNING_CONFIG" -Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=512m" -PndkVersion="$NDK_VERSION" -PreactNativeArchitectures=arm64-v8a assembleRelease
+    ./gradlew --init-script "$SIGNING_CONFIG" --build-cache -Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=512m" -PndkVersion="$NDK_VERSION" -PreactNativeArchitectures=arm64-v8a assembleRelease
   fi
 )
 
