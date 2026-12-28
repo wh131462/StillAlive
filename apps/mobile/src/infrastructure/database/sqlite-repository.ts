@@ -1,4 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
+import type { SerializedSQLiteDatabase } from './sqlite-database-queue';
 import type { StillAliveRepository } from './repository-contract';
 import type { AlbumMedia, AppThemeId, BirthdayCalendar, BirthdayNotificationSchedule, BirthdayReminderMode, Book, BookExcerpt, BookFormat, BookList, BookListEntry, BookLocationType, BookParseStatus, CheckIn, DayKey, Draft, LanMessageDirection, LanMessageKind, LanMessageRecord, LanMessageStatus, LanPeerRecord, LanPlatform, LedgerTransaction, Media, MusicCollectionEntry, MusicCollectionTargetType, MusicPlaybackMode, MusicPlaylist, MusicPlaylistEntry, MusicTrack, NameStyleId, Person, PersonAlbum, PersonBook, PersonEvent, PersonRelationship, PersonRelationshipNode, PersonTagAssignment, Post, ProfileCollectionField, ProfileCollectionRequest, ProfileCollectionRequestStatus, ReaderTocItem, ReadingNoteSource, TagDefinition, TagGroup, TagSystemSetting } from '@still-alive/types';
 import type { MemoryNotificationExposure, MemoryNotificationSchedule } from '../../features/home/memory-notifications';
@@ -18,7 +19,7 @@ function mediaKindForMimeType(mimeType: string): 'image' | 'video' | 'audio' {
 export class SQLiteStillAliveRepository implements StillAliveRepository {
   private writeQueue: Promise<void> = Promise.resolve();
 
-  constructor(private readonly db: SQLiteDatabase) {}
+  constructor(private readonly db: SerializedSQLiteDatabase) {}
 
   private enqueueWrite<T>(operation: () => Promise<T>): Promise<T> {
     const task = this.writeQueue.catch((cause) => {
@@ -35,7 +36,7 @@ export class SQLiteStillAliveRepository implements StillAliveRepository {
   private withTransaction<T>(operation: (transaction: SQLiteDatabase) => Promise<T>): Promise<T> {
     return this.enqueueWrite(async () => {
       let result: T;
-      await this.db.withTransactionAsync(async () => { result = await operation(this.db); });
+      await this.db.withTransactionAsync(async (transaction) => { result = await operation(transaction); });
       return result!;
     });
   }
