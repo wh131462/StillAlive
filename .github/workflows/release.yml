@@ -83,15 +83,16 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: '24'
-
-      - name: Setup pnpm
-        run: |
-          corepack enable
-          corepack prepare pnpm@9.15.0 --activate
+          cache: pnpm
 
       - name: Setup JDK 17
         uses: actions/setup-java@v5
@@ -108,13 +109,14 @@ jobs:
       - name: Install Android NDK
         run: sdkmanager 'ndk;27.1.12297006'
 
-      - name: Install Rust Android targets
-        run: |
-          rustup target add \
-            aarch64-linux-android \
-            armv7-linux-androideabi \
-            i686-linux-android \
-            x86_64-linux-android
+      - name: Install Rust Android target
+        run: rustup target add aarch64-linux-android
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: 'apps/mobile/modules/stillalive-music-unlocker/native -> target'
+          key: android-arm64-ndk-27.1.12297006
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
