@@ -137,9 +137,9 @@ fi
 (
   cd "$MOBILE_DIR/android"
   if [[ "$BUILD_FORMAT" == "aab" ]]; then
-    ./gradlew --init-script "$SIGNING_CONFIG" -PndkVersion="$NDK_VERSION" -PreactNativeArchitectures=arm64-v8a bundleRelease
+    ./gradlew --init-script "$SIGNING_CONFIG" -Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=512m" -PndkVersion="$NDK_VERSION" -PreactNativeArchitectures=arm64-v8a bundleRelease
   else
-    ./gradlew --init-script "$SIGNING_CONFIG" -PndkVersion="$NDK_VERSION" -PreactNativeArchitectures=arm64-v8a assembleRelease
+    ./gradlew --init-script "$SIGNING_CONFIG" -Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=512m" -PndkVersion="$NDK_VERSION" -PreactNativeArchitectures=arm64-v8a assembleRelease
   fi
 )
 
