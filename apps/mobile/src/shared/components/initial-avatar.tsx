@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Image, Platform, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Image, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { typography } from '@still-alive/tokens';
 import { avatarTone, type AvatarToneStyle } from '../theme/app-theme';
 
@@ -30,11 +30,12 @@ export function InitialAvatar({ imageLabel, label, seed, size, style, uppercase 
   const borderWidth = typeof flattenedStyle?.borderWidth === 'number' ? flattenedStyle.borderWidth : 0;
   const visualSize = Math.max(0, size - borderWidth * 2);
   const fontSize = Math.round(size * 0.4);
+  // 衬线字形的墨迹在行框内偏下，按字号上移使其对齐圆心。
   return (
     <View style={[styles.disc, { width: size, height: size, borderRadius: size / 2, backgroundColor: tone.backgroundColor }, style]}>
       {uri && !failed
         ? <Image accessibilityLabel={imageLabel} onError={() => setFailed(true)} resizeMode="cover" source={{ uri }} style={styles.image} />
-        : <><Rim size={visualSize} tone={tone} /><Text style={{ color: tone.color, fontFamily: typography.display, fontSize, ...(Platform.OS === 'web' ? { transform: [{ translateY: -Math.round(fontSize * 0.06) }] } : {}) }}>{glyph}</Text></>}
+        : <><Rim size={visualSize} tone={tone} /><Text style={{ color: tone.color, fontFamily: typography.display, fontSize, transform: [{ translateY: -Math.round(fontSize * 0.06) }] }}>{glyph}</Text></>}
     </View>
   );
 }
