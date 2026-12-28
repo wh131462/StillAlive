@@ -1,0 +1,34 @@
+/* GitHub：一张纸面仓库卡，圆形标记承接品牌，右侧给出仓库与 Star 入口。 */
+.github-card { position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: clamp(24px, 4vw, 56px); padding: clamp(28px, 4.2vw, 56px); border: 1px solid var(--line-strong); border-radius: var(--radius-window); background: var(--sheet); box-shadow: var(--shadow-small); }
+.github-card::before { content: ""; position: absolute; z-index: -1; top: -56%; right: -5%; width: min(46vw, 540px); aspect-ratio: 1; border: 1px solid var(--line); border-radius: 50%; }
+.github-card::after { content: ""; position: absolute; z-index: -1; top: clamp(22px, 3vw, 40px); right: clamp(24px, 3.4vw, 48px); width: 10px; aspect-ratio: 1; border-radius: 50%; background: var(--sun); }
+
+.github-mark { position: relative; display: grid; place-items: center; flex: none; width: clamp(78px, 8vw, 104px); aspect-ratio: 1; border-radius: 50%; background: var(--life); color: var(--on-life); box-shadow: 0 0 0 10px var(--life-light); }
+.github-mark svg { width: 52%; fill: currentColor; }
+.github-mark::after { content: ""; position: absolute; top: 2px; right: 0; width: 14px; aspect-ratio: 1; border: 3px solid var(--sheet); border-radius: 50%; background: var(--sun); }
+
+.github-body { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.github-body h2 { font-size: clamp(30px, 3.6vw, 50px); line-height: 1.22; letter-spacing: -.01em; }
+.github-lead { max-width: 30rem; color: var(--ink-soft); font-size: 17px; line-height: 1.8; text-wrap: pretty; }
+
+.github-aside { position: relative; display: flex; flex-direction: column; align-items: flex-end; gap: 18px; text-align: right; }
+.github-repo { display: flex; flex-direction: column; gap: 6px; }
+.github-repo span { color: var(--meta); font: 600 10px/1.5 var(--font-mono); letter-spacing: .14em; }
+.github-repo strong { color: var(--ink); font: 600 16px/1.5 var(--font-mono); }
+
+@media (max-width: 900px) {
+  .github-card { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+  .github-aside { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; gap: 20px; padding-top: 22px; border-top: 1px solid var(--line); text-align: left; }
+}
+
+@media (max-width: 767px) {
+  .github-card { grid-template-columns: 1fr; gap: 22px; padding: 26px 20px; }
+  .github-card::before { top: auto; right: -30%; bottom: -44%; width: 86%; }
+  .github-mark { width: 74px; box-shadow: 0 0 0 8px var(--life-light); }
+  .github-body { gap: 10px; }
+  .github-body h2 { font-size: clamp(28px, 7.4vw, 36px); }
+  .github-lead { font-size: 15px; }
+  .github-aside { flex-direction: column; align-items: stretch; gap: 16px; padding-top: 20px; }
+  .github-repo { text-align: left; }
+  .github-cta { width: 100%; }
+}
