@@ -1,12 +1,12 @@
 {
-  "versionName": "1.1.35",
-  "releaseUrl": "https://github.com/wh131462/StillAlive/releases/tag/desktop-v1.1.35",
+  "versionName": "1.1.36",
+  "releaseUrl": "https://github.com/wh131462/StillAlive/releases/tag/desktop-v1.1.36",
   "downloads": {
-    "darwin-arm64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.35/StillAlive-1.1.35-mac-arm64.dmg",
-    "darwin-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.35/StillAlive-1.1.35-mac-x64.dmg",
-    "win32-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.35/StillAlive-1.1.35-win-x64.exe",
-    "linux-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.35/StillAlive-1.1.35-linux-x64.AppImage",
-    "linux-x64-deb": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.35/StillAlive-1.1.35-linux-x64.deb"
+    "darwin-arm64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.36/StillAlive-1.1.36-mac-arm64.dmg",
+    "darwin-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.36/StillAlive-1.1.36-mac-x64.dmg",
+    "win32-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.36/StillAlive-1.1.36-win-x64.exe",
+    "linux-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.36/StillAlive-1.1.36-linux-x64.AppImage",
+    "linux-x64-deb": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.36/StillAlive-1.1.36-linux-x64.deb"
   },
-  "releaseNotes": "新增本地语音转文字：日记、AI 问答与账本“一句话记账”均可边说边看实时文字，结束后成为可编辑文本；录音仅在本机识别，不上传、不保存。\nAI 问答语音按钮紧邻发送，听写时发送变为结束；桌面端一句话记账改用更符合 macOS 习惯的表单，支持快捷键与悬停反馈。\n模型支持后台下载、实时速度与进度、自动选择最快下载源及重新下载更新，修复重复下载报错的问题。"
+  "releaseNotes": "新增局域网互联：自动发现同网设备，加密配对后可互发消息与文件、分享单条内容，支持拖拽或粘贴文件，可按需同步记录、人物、书架、音乐、账本与 AI 记忆，密码本与 API Key 不参与。\n文件预览窗口可记忆位置尺寸与主题，支持另存为；记录长图支持复制图片或另存为；资料收集支持联系方式、自定义资料和重要日期。\n修复侧栏菜单错位、Markdown 样式串扰与悬停提示遮挡。"
 }
