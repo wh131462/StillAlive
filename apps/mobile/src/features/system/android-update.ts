@@ -5,23 +5,29 @@ import { Platform } from 'react-native';
 import { writePersistentError, writePersistentLog } from '../../infrastructure/platform/persistent-log';
 
 const GITHUB_RELEASE_BASE_URL = 'https://github.com/wh131462/StillAlive/releases/latest/download';
+const GITHUB_PROXY_BASE_URL = 'https://gh-proxy.com/';
+const LATEST_ANDROID_MANIFEST_URL = `${GITHUB_RELEASE_BASE_URL}/latest.json`;
+const APK_SOURCE_PROBE_TIMEOUT_MS = 8_000;
+const MIN_ANDROID_UPDATE_BYTES = 1024 * 1024;
+const UPDATE_SOURCE_UNAVAILABLE_MESSAGE = '更新源暂不可用，请稍后重试';
+const UPDATE_DOWNLOAD_FAILED_MESSAGE = '所有更新源均下载失败，请稍后重试';
 
 interface AndroidUpdateSource {
   name: string;
   manifestUrl: string;
-  resolveApkUrl(manifest: AndroidUpdateManifest): string;
+  resolveApkUrl(apkUrl: string): string;
 }
 
 export const ANDROID_UPDATE_SOURCES: readonly AndroidUpdateSource[] = [
   {
     name: 'GitHub Proxy',
-    manifestUrl: `https://gh-proxy.com/${GITHUB_RELEASE_BASE_URL}/latest.json`,
-    resolveApkUrl: (manifest) => `https://gh-proxy.com/${GITHUB_RELEASE_BASE_URL}/still-alive-pro-v${manifest.versionName}.apk`,
+    manifestUrl: `${GITHUB_PROXY_BASE_URL}${LATEST_ANDROID_MANIFEST_URL}`,
+    resolveApkUrl: (apkUrl) => apkUrl.startsWith('https://github.com/') ? `${GITHUB_PROXY_BASE_URL}${apkUrl}` : apkUrl,
   },
   {
     name: 'GitHub',
-    manifestUrl: `${GITHUB_RELEASE_BASE_URL}/latest.json`,
-    resolveApkUrl: (manifest) => `${GITHUB_RELEASE_BASE_URL}/still-alive-pro-v${manifest.versionName}.apk`,
+    manifestUrl: LATEST_ANDROID_MANIFEST_URL,
+    resolveApkUrl: (apkUrl) => apkUrl,
   },
 ];
 
@@ -59,6 +65,10 @@ interface ApkInstallerModule {
   nativeVersion: string;
   nativeBuildVersion: number;
   installApkAsync(contentUri: string): Promise<'started' | 'permission-required'>;
+  beginUpdateDownloadAsync?(): Promise<void>;
+  endUpdateDownloadAsync?(): Promise<void>;
+  notifyUpdateDownloadedAsync?(versionName: string): Promise<void>;
+  clearUpdateDownloadedAsync?(): Promise<void>;
 }
 
 interface PlayInAppUpdateModule {
@@ -114,32 +124,62 @@ export async function checkForAndroidUpdate(): Promise<AndroidUpdateCheckResult>
       const lastCause = checks.at(-1)?.cause;
       throw lastCause instanceof Error ? lastCause : new Error('所有更新源均不可用');
     }
-    const selectedCheck = successfulChecks.reduce((selected, check) => check.manifest.versionCode > selected.manifest.versionCode ? check : selected);
-    const manifest = resolveManifestDownloadSources(selectedCheck.manifest, selectedCheck.source, sources);
-    const result: AndroidUpdateCheckResult = manifest.versionCode > getCurrentAndroidVersion().versionCode
-      ? { status: 'available', manifest }
-      : { status: 'current' };
-    writePersistentLog('INFO', 'update.check.finished', { source: selectedCheck.source.name, status: result.status, versionCode: manifest.versionCode, versionName: manifest.versionName });
-    return result;
+    successfulChecks.sort((left, right) => right.manifest.versionCode - left.manifest.versionCode);
+    const currentVersionCode = getCurrentAndroidVersion().versionCode;
+    let advertisedUnreachable = false;
+    for (const check of successfulChecks) {
+      if (check.manifest.versionCode <= currentVersionCode) break;
+      const manifest = resolveManifestDownloadSources(check.manifest, check.source, sources);
+      const probe = await orderApkSourcesByAvailability(getManifestApkUrls(manifest));
+      if (probe.availableCount === 0) {
+        advertisedUnreachable = true;
+        writePersistentLog('WARN', 'update.check.apk-unavailable', {
+          source: check.source.name,
+          versionCode: manifest.versionCode,
+          versionName: manifest.versionName,
+          apkUrls: manifest.apkUrls,
+        });
+        continue;
+      }
+      const readyManifest = {
+        ...manifest,
+        apkUrl: probe.apkUrls[0] ?? manifest.apkUrl,
+        apkUrls: probe.apkUrls,
+      };
+      writePersistentLog('INFO', 'update.check.finished', {
+        source: check.source.name,
+        status: 'available',
+        versionCode: readyManifest.versionCode,
+        versionName: readyManifest.versionName,
+      });
+      return { status: 'available', manifest: readyManifest };
+    }
+    if (advertisedUnreachable) {
+      writePersistentLog('WARN', 'update.check.unavailable', { checkedSources: successfulChecks.map((check) => check.source.name) });
+      throw new Error(UPDATE_SOURCE_UNAVAILABLE_MESSAGE);
+    }
+    const latestCheck = successfulChecks[0];
+    writePersistentLog('INFO', 'update.check.finished', {
+      source: latestCheck?.source.name,
+      status: 'current',
+      versionCode: latestCheck?.manifest.versionCode,
+      versionName: latestCheck?.manifest.versionName,
+    });
+    return { status: 'current' };
   } catch (cause) {
     writePersistentError('update.check.failed', cause);
     throw cause;
   }
 }
 
-export async function downloadAndInstallAndroidUpdate(
+export async function downloadAndroidUpdate(
   manifest: AndroidUpdateManifest,
   options: AndroidUpdateDownloadOptions = {},
-): Promise<AndroidUpdateInstallResult> {
+): Promise<string> {
+  let keepAliveStarted = false;
   try {
-    if (manifest.channel === 'play') {
-      if (!playUpdate) throw new Error('当前版本未包含 Google Play 更新模块');
-      const started = await playUpdate.startAsync(true);
-      if (!started) throw new Error('Google Play 当前无法启动更新，请稍后重试。');
-      return { status: 'started', contentUri: '' };
-    }
     if (Platform.OS !== 'android' || !apkInstaller) throw new Error('当前环境不支持 APK 更新');
-    writePersistentLog('INFO', 'update.install.started', { versionCode: manifest.versionCode, versionName: manifest.versionName });
+    writePersistentLog('INFO', 'update.download.started', { versionCode: manifest.versionCode, versionName: manifest.versionName });
     const apkUrls = getManifestApkUrls(manifest);
     if (!FileSystem.cacheDirectory) throw new Error('无法访问应用缓存目录');
 
@@ -151,27 +191,42 @@ export async function downloadAndInstallAndroidUpdate(
     if (options.signal?.aborted) throw cancelledError();
     if (cachedContentUri) {
       writePersistentLog('INFO', 'update.download.cache-hit', { versionCode: manifest.versionCode, versionName: manifest.versionName });
-      const installResult = await apkInstaller.installApkAsync(cachedContentUri);
-      writePersistentLog('INFO', 'update.install.finished', { result: installResult, cached: true });
-      return { status: installResult, contentUri: cachedContentUri };
+      writePersistentLog('INFO', 'update.download.finished', { versionCode: manifest.versionCode, versionName: manifest.versionName, cached: true });
+      return cachedContentUri;
+    }
+
+    keepAliveStarted = await beginUpdateDownloadKeepAlive();
+    if (options.signal?.aborted) throw cancelledError();
+    const probe = await orderApkSourcesByAvailability(apkUrls, options.signal);
+    if (probe.availableCount === 0) {
+      writePersistentLog('WARN', 'update.download.no-ready-source', {
+        versionCode: manifest.versionCode,
+        versionName: manifest.versionName,
+        apkUrls,
+      });
+      throw new Error(UPDATE_SOURCE_UNAVAILABLE_MESSAGE);
     }
 
     let downloadedUri: string | null = null;
     let downloadedApkUrl: string | null = null;
     let lastCause: unknown;
-    for (const apkUrl of apkUrls) {
+    for (const apkUrl of probe.apkUrls) {
       try {
         downloadedUri = await downloadAndroidUpdateApk(apkUrl, destination, marker, partialMarker, manifest, options);
         downloadedApkUrl = apkUrl;
         break;
       } catch (cause) {
-        if (options.signal?.aborted || (cause instanceof Error && cause.name === 'AbortError')) throw cause;
+        if (options.signal?.aborted) throw cancelledError();
         lastCause = cause;
         writePersistentError('update.download.source-failed', cause, { apkUrl, versionCode: manifest.versionCode });
         await deleteUpdateFiles(destination, marker, partialMarker);
       }
     }
-    if (!downloadedUri || !downloadedApkUrl) throw lastCause instanceof Error ? lastCause : new Error('所有 APK 下载源均不可用');
+    if (!downloadedUri || !downloadedApkUrl) {
+      throw lastCause instanceof ApkDownloadSourceError
+        ? new Error(UPDATE_DOWNLOAD_FAILED_MESSAGE)
+        : lastCause instanceof Error ? lastCause : new Error(UPDATE_DOWNLOAD_FAILED_MESSAGE);
+    }
 
     const fileInfo = await FileSystem.getInfoAsync(downloadedUri);
     if (!fileInfo.exists || fileInfo.isDirectory || fileInfo.size <= 0) throw new Error('下载的 APK 文件为空');
@@ -183,17 +238,40 @@ export async function downloadAndInstallAndroidUpdate(
     await FileSystem.deleteAsync(partialMarker, { idempotent: true });
     const contentUri = await FileSystem.getContentUriAsync(downloadedUri);
     if (options.signal?.aborted) throw cancelledError();
-    const installResult = await apkInstaller.installApkAsync(contentUri);
-    writePersistentLog('INFO', 'update.install.finished', { result: installResult });
-    return { status: installResult, contentUri };
+    writePersistentLog('INFO', 'update.download.finished', { versionCode: manifest.versionCode, versionName: manifest.versionName });
+    return contentUri;
   } catch (cause) {
     const normalizedCause = options.signal?.aborted ? cancelledError() : cause;
-    if (normalizedCause instanceof Error && normalizedCause.name === 'AbortError') {
-      writePersistentLog('INFO', 'update.install.cancelled', { versionCode: manifest.versionCode, versionName: manifest.versionName });
+    if (options.signal?.aborted) {
+      writePersistentLog('INFO', 'update.download.cancelled', { versionCode: manifest.versionCode, versionName: manifest.versionName });
     } else {
-      writePersistentError('update.install.failed', normalizedCause, { versionCode: manifest.versionCode, versionName: manifest.versionName });
+      writePersistentError('update.download.failed', normalizedCause, { versionCode: manifest.versionCode, versionName: manifest.versionName });
     }
     throw normalizedCause;
+  } finally {
+    if (keepAliveStarted) await endUpdateDownloadKeepAlive();
+  }
+}
+
+export async function startGooglePlayAndroidUpdate(): Promise<void> {
+  if (!playUpdate) throw new Error('当前版本未包含 Google Play 更新模块');
+  const started = await playUpdate.startAsync(true);
+  if (!started) throw new Error('Google Play 当前无法启动更新，请稍后重试。');
+}
+
+export async function notifyAndroidUpdateDownloaded(versionName: string): Promise<void> {
+  try {
+    await apkInstaller?.notifyUpdateDownloadedAsync?.(versionName);
+  } catch (cause) {
+    writePersistentLog('WARN', 'update.notification.failed', { reason: cause instanceof Error ? cause.message : String(cause) });
+  }
+}
+
+export async function clearAndroidUpdateDownloaded(): Promise<void> {
+  try {
+    await apkInstaller?.clearUpdateDownloadedAsync?.();
+  } catch (cause) {
+    writePersistentLog('WARN', 'update.notification.clear-failed', { reason: cause instanceof Error ? cause.message : String(cause) });
   }
 }
 
@@ -203,7 +281,7 @@ async function fetchAndroidUpdateManifest(source: AndroidUpdateSource) {
   const timeout = setTimeout(() => controller.abort(), 10_000);
   try {
     const response = await fetch(source.manifestUrl, {
-      headers: { Accept: 'application/json' },
+      headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' },
       signal: controller.signal,
     });
     if (!response.ok) throw new Error(`更新服务器返回 ${response.status}`);
@@ -218,16 +296,119 @@ async function fetchAndroidUpdateManifest(source: AndroidUpdateSource) {
 
 function resolveManifestDownloadSources(manifest: AndroidUpdateManifest, preferredSource: AndroidUpdateSource, sources: AndroidUpdateSource[]): AndroidUpdateManifest {
   const orderedSources = [preferredSource, ...sources.filter((source) => source !== preferredSource)];
-  const apkUrls = [...new Set([manifest.apkUrl.trim(), ...orderedSources.map((source) => source.resolveApkUrl(manifest))].filter(Boolean))];
+  const publishedApkUrls = [...new Set([manifest.apkUrl, ...(manifest.apkUrls ?? [])].map((apkUrl) => apkUrl.trim()).filter(Boolean))];
+  const latestApkUrl = `${GITHUB_RELEASE_BASE_URL}/still-alive-pro-v${encodeURIComponent(manifest.versionName)}.apk`;
+  const apkUrls = [...new Set(orderedSources.flatMap((source) => [
+    ...publishedApkUrls.map((apkUrl) => source.resolveApkUrl(apkUrl)),
+    source.resolveApkUrl(latestApkUrl),
+  ]))].filter(Boolean);
   apkUrls.forEach((apkUrl) => assertHttpsUrl(apkUrl, 'APK 下载地址'));
-  return { ...manifest, apkUrl: apkUrls[0], apkUrls };
+  return { ...manifest, apkUrl: apkUrls[0] ?? manifest.apkUrl, apkUrls };
 }
 
 function getManifestApkUrls(manifest: AndroidUpdateManifest) {
-  const apkUrls = [...new Set([...(manifest.apkUrls || []), manifest.apkUrl].filter(Boolean))];
+  const apkUrls = [...new Set([...(manifest.apkUrls || []), manifest.apkUrl].map((apkUrl) => apkUrl.trim()).filter(Boolean))];
   if (!apkUrls.length) throw new Error('没有可用的 APK 下载地址');
   apkUrls.forEach((apkUrl) => assertHttpsUrl(apkUrl, 'APK 下载地址'));
   return apkUrls;
+}
+
+class ApkDownloadSourceError extends Error {
+  constructor(readonly status: number) {
+    super(`APK 下载失败，服务器返回 ${status}`);
+    this.name = 'ApkDownloadSourceError';
+  }
+}
+
+async function probeApkSource(apkUrl: string, signal?: AbortSignal): Promise<boolean> {
+  if (signal?.aborted) return false;
+  const controller = new AbortController();
+  let timedOut = false;
+  const timeout = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, APK_SOURCE_PROBE_TIMEOUT_MS);
+  const abortProbe = () => controller.abort();
+  signal?.addEventListener('abort', abortProbe, { once: true });
+  try {
+    const response = await fetch(apkUrl, {
+      method: 'GET',
+      headers: { Range: 'bytes=0-0' },
+      signal: controller.signal,
+    });
+    if (response.status !== 200 && response.status !== 206) {
+      writePersistentLog('WARN', 'update.source.unavailable', { apkUrl, status: response.status });
+      return false;
+    }
+    const contentType = response.headers.get('content-type')?.toLowerCase() ?? '';
+    if (contentType.includes('text/html') || contentType.includes('application/json')) {
+      writePersistentLog('WARN', 'update.source.unavailable', { apkUrl, status: response.status, contentType });
+      return false;
+    }
+    const totalBytes = getApkTotalBytes(response);
+    if (totalBytes !== null && totalBytes < MIN_ANDROID_UPDATE_BYTES) {
+      writePersistentLog('WARN', 'update.source.unavailable', { apkUrl, status: response.status, totalBytes });
+      return false;
+    }
+    writePersistentLog('INFO', 'update.source.available', { apkUrl, status: response.status, totalBytes });
+    return true;
+  } catch (cause) {
+    if (!signal?.aborted) {
+      writePersistentLog('WARN', 'update.source.probe-failed', {
+        apkUrl,
+        reason: timedOut ? 'timeout' : cause instanceof Error ? cause.message : String(cause),
+      });
+    }
+    return false;
+  } finally {
+    clearTimeout(timeout);
+    signal?.removeEventListener('abort', abortProbe);
+    controller.abort();
+  }
+}
+
+function getApkTotalBytes(response: Response): number | null {
+  const contentRange = response.headers.get('content-range');
+  const rangeMatch = contentRange ? /\/(\d+)$/u.exec(contentRange) : null;
+  if (rangeMatch?.[1]) return Number(rangeMatch[1]);
+  if (response.status === 206) return null;
+  const contentLength = response.headers.get('content-length');
+  if (!contentLength) return null;
+  const totalBytes = Number(contentLength);
+  return Number.isFinite(totalBytes) && totalBytes > 0 ? totalBytes : null;
+}
+
+async function orderApkSourcesByAvailability(apkUrls: string[], signal?: AbortSignal): Promise<{ apkUrls: string[]; availableCount: number }> {
+  const probes = await Promise.all(apkUrls.map(async (apkUrl) => ({
+    apkUrl,
+    available: await probeApkSource(apkUrl, signal),
+  })));
+  if (signal?.aborted) throw cancelledError();
+  const available = probes.filter((probe) => probe.available).map((probe) => probe.apkUrl);
+  const unavailable = probes.filter((probe) => !probe.available).map((probe) => probe.apkUrl);
+  writePersistentLog('INFO', 'update.source.probe-finished', { available, unavailable });
+  return { apkUrls: [...available, ...unavailable], availableCount: available.length };
+}
+
+async function beginUpdateDownloadKeepAlive(): Promise<boolean> {
+  if (!apkInstaller?.beginUpdateDownloadAsync) return false;
+  try {
+    await apkInstaller.beginUpdateDownloadAsync();
+    writePersistentLog('INFO', 'update.keepalive.started', {});
+    return true;
+  } catch (cause) {
+    writePersistentLog('WARN', 'update.keepalive.start-failed', { reason: cause instanceof Error ? cause.message : String(cause) });
+    return false;
+  }
+}
+
+async function endUpdateDownloadKeepAlive() {
+  try {
+    await apkInstaller?.endUpdateDownloadAsync?.();
+    writePersistentLog('INFO', 'update.keepalive.finished', {});
+  } catch (cause) {
+    writePersistentLog('WARN', 'update.keepalive.stop-failed', { reason: cause instanceof Error ? cause.message : String(cause) });
+  }
 }
 
 async function downloadAndroidUpdateApk(
@@ -280,7 +461,7 @@ async function downloadAndroidUpdateApk(
       resumeData = undefined;
       continue;
     }
-    if (result.status < 200 || result.status >= 300) throw new Error(`APK 下载失败，服务器返回 ${result.status}`);
+    if (result.status < 200 || result.status >= 300) throw new ApkDownloadSourceError(result.status);
     return result.uri;
   }
 }
@@ -316,13 +497,22 @@ export async function installDownloadedAndroidUpdate(contentUri: string) {
 
 function parseManifest(value: unknown): AndroidUpdateManifest {
   if (!isRecord(value)) throw new Error('更新清单格式无效');
-  const { versionCode, versionName, apkUrl, releaseNotes } = value;
+  const { versionCode, versionName, apkUrl, apkUrls, releaseNotes } = value;
   if (!Number.isInteger(versionCode) || (versionCode as number) <= 0) throw new Error('更新清单的 versionCode 无效');
   if (typeof versionName !== 'string' || !versionName.trim()) throw new Error('更新清单的 versionName 无效');
   if (typeof apkUrl !== 'string') throw new Error('更新清单的 apkUrl 无效');
-  assertHttpsUrl(apkUrl, 'APK 下载地址');
+  if (apkUrls !== undefined && (!Array.isArray(apkUrls) || apkUrls.some((url) => typeof url !== 'string'))) throw new Error('更新清单的 apkUrls 无效');
+  const urls = [...new Set([apkUrl, ...(Array.isArray(apkUrls) ? apkUrls as string[] : [])].map((url) => url.trim()).filter(Boolean))];
+  if (!urls.length) throw new Error('更新清单没有可用的 APK 下载地址');
+  urls.forEach((url) => assertHttpsUrl(url, 'APK 下载地址'));
   if (releaseNotes !== undefined && typeof releaseNotes !== 'string') throw new Error('更新清单的 releaseNotes 无效');
-  return { versionCode: versionCode as number, versionName: versionName.trim(), apkUrl, releaseNotes: releaseNotes?.trim() || undefined };
+  return {
+    versionCode: versionCode as number,
+    versionName: versionName.trim(),
+    apkUrl: urls[0] ?? apkUrl.trim(),
+    ...(urls.length > 1 ? { apkUrls: urls.slice(1) } : {}),
+    releaseNotes: releaseNotes?.trim() || undefined,
+  };
 }
 
 function assertHttpsUrl(value: string, label: string) {

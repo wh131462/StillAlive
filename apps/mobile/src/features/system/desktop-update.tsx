@@ -24,6 +24,7 @@ export function useDesktopUpdateCheck(): DesktopUpdateContextValue | null {
 export function DesktopUpdateProvider({ children }: PropsWithChildren) {
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState<DesktopUpdateCheckResult | null>(null);
+  const [visible, setVisible] = useState(false);
   const busyRef = useRef(false);
 
   const check = useCallback(() => {
@@ -33,17 +34,24 @@ export function DesktopUpdateProvider({ children }: PropsWithChildren) {
     busyRef.current = true;
     setResult(null);
     setChecking(true);
+    setVisible(true);
     void bridge.updater.check().then(
-      (next) => setResult(next),
-      (cause: unknown) => setResult({
-        status: 'error',
-        currentVersion: bridge.app.version,
-        latestVersion: null,
-        releaseNotes: '',
-        releaseUrl: null,
-        downloadUrl: null,
-        message: cause instanceof Error ? cause.message : '检查更新失败',
-      }),
+      (next) => {
+        setResult(next);
+        setVisible(true);
+      },
+      (cause: unknown) => {
+        setResult({
+          status: 'error',
+          currentVersion: bridge.app.version,
+          latestVersion: null,
+          releaseNotes: '',
+          releaseUrl: null,
+          downloadUrl: null,
+          message: cause instanceof Error ? cause.message : '检查更新失败',
+        });
+        setVisible(true);
+      },
     ).finally(() => {
       busyRef.current = false;
       setChecking(false);
@@ -54,7 +62,10 @@ export function DesktopUpdateProvider({ children }: PropsWithChildren) {
     const bridge = getDesktopBridge();
     if (!bridge) return;
     const unsubscribeAvailable = bridge.updater.onUpdateAvailable((next) => {
-      if (!busyRef.current) setResult(next);
+      if (!busyRef.current) {
+        setResult(next);
+        setVisible(true);
+      }
     });
     const unsubscribeMenu = bridge.onMenuAction((action) => {
       if (action === 'check-update') check();
@@ -66,37 +77,42 @@ export function DesktopUpdateProvider({ children }: PropsWithChildren) {
   }, [check]);
 
   const dismiss = useCallback(() => {
-    if (!busyRef.current) setResult(null);
+    if (!busyRef.current) setVisible(false);
   }, []);
+  const show = useCallback(() => setVisible(true), []);
 
   return (
     <DesktopUpdateContext.Provider value={{ checking, check }}>
       {children}
-      {checking || result ? <DesktopUpdateDialog checking={checking} onDismiss={dismiss} onRetry={check} result={result} /> : null}
+      <DesktopUpdateDialog checking={checking} onDismiss={dismiss} onRetry={check} onShow={show} result={result} visible={visible} />
     </DesktopUpdateContext.Provider>
   );
 }
 
-function DesktopUpdateDialog({ checking, onDismiss, onRetry, result }: {
+function DesktopUpdateDialog({ checking, onDismiss, onRetry, onShow, result, visible }: {
   checking: boolean;
   onDismiss(): void;
   onRetry(): void;
+  onShow(): void;
   result: DesktopUpdateCheckResult | null;
+  visible: boolean;
 }) {
   const [opening, setOpening] = useState(false);
   const [download, setDownload] = useState<DownloadState>({ status: 'idle' });
   const downloadRunRef = useRef(0);
+  const downloadVersionRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!result || result.status !== 'available') return;
     const bridge = getDesktopBridge();
     if (!bridge) return;
     return bridge.updater.onDownloadProgress((progress) => {
       setDownload((current) => current.status === 'downloading' ? { ...current, ...progress } : current);
     });
-  }, [result?.latestVersion, result?.status]);
+  }, []);
 
   useEffect(() => {
+    if (result?.status !== 'available' || !result.latestVersion || downloadVersionRef.current === result.latestVersion) return;
+    downloadVersionRef.current = result.latestVersion;
     downloadRunRef.current += 1;
     setDownload({ status: 'idle' });
   }, [result?.latestVersion, result?.status]);
@@ -108,11 +124,14 @@ function DesktopUpdateDialog({ checking, onDismiss, onRetry, result }: {
     setDownload({ status: 'downloading', bytesDownloaded: 0, totalBytes: null });
     void bridge.updater.download().then(
       () => {
-        if (downloadRunRef.current === run) setDownload({ status: 'downloaded' });
+        if (downloadRunRef.current !== run) return;
+        setDownload({ status: 'downloaded' });
+        onShow();
       },
       (cause: unknown) => {
         if (downloadRunRef.current !== run) return;
         setDownload({ status: 'error', message: downloadErrorMessage(cause) });
+        onShow();
       },
     );
   };
@@ -124,10 +143,6 @@ function DesktopUpdateDialog({ checking, onDismiss, onRetry, result }: {
   };
 
   const dismiss = () => {
-    if (download.status === 'downloading') {
-      downloadRunRef.current += 1;
-      void getDesktopBridge()?.updater.cancelDownload();
-    }
     onDismiss();
   };
 
@@ -137,8 +152,11 @@ function DesktopUpdateDialog({ checking, onDismiss, onRetry, result }: {
     setOpening(true);
     try {
       const opened = await bridge.updater.openDownloaded();
-      if (opened) onDismiss();
-      else feedback.alert('无法打开安装包', '请重新下载更新后再试。');
+      if (opened) {
+        downloadRunRef.current += 1;
+        setDownload({ status: 'idle' });
+        onDismiss();
+      } else feedback.alert('无法打开安装包', '请重新下载更新后再试。');
     } catch (cause) {
       feedback.alert('无法打开安装包', downloadErrorMessage(cause));
     } finally {
@@ -146,6 +164,7 @@ function DesktopUpdateDialog({ checking, onDismiss, onRetry, result }: {
     }
   };
 
+  if (!visible) return null;
   if (checking) {
     return (
       <FeedbackDialog onRequestClose={() => undefined}>
