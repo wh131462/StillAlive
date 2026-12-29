@@ -38,6 +38,8 @@ import { LanDiscoveryService, listLocalLanIPv4Addresses } from './lan-mdns';
 
 const HEARTBEAT_INTERVAL_MS = 15_000;
 const HEARTBEAT_TIMEOUT_MS = 45_000;
+const SESSION_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
+const SESSION_IDLE_REASON = '长时间无操作，已自动断开连接';
 const PROGRESS_INTERVAL_MS = 120;
 const NETWORK_WATCH_INTERVAL_MS = 3_000;
 
@@ -88,6 +90,7 @@ interface LanSession {
   localTrusted: boolean;
   peerTrusted: boolean;
   lastActivityAt: number;
+  lastUserActivityAt: number;
   incomingFiles: Map<string, ActiveIncomingFile>;
   outgoingFiles: Map<string, ActiveOutgoingFile>;
   closed: boolean;
@@ -162,6 +165,15 @@ export class LanSyncService {
       addresses: listLocalLanIPv4Addresses(),
       fingerprint: fingerprintForPublicKey(this.identityKey.publicKeyBase64),
     };
+  }
+
+  getSessions(): LanSessionInfo[] {
+    const sessions: LanSessionInfo[] = [];
+    for (const session of this.sessions.values()) {
+      const info = this.sessionInfo(session);
+      if (info) sessions.push(info);
+    }
+    return sessions;
   }
 
   static generateIdentityKeyPair(): { privateKeyBase64: string; publicKeyBase64: string } {
@@ -340,6 +352,7 @@ export class LanSyncService {
 
   sendJson(sessionId: string, payload: string): void {
     const session = this.requireConnectedSession(sessionId);
+    session.lastUserActivityAt = Date.now();
     this.sendEncrypted(session, LAN_INNER_APP_JSON, Buffer.from(payload, 'utf8'));
   }
 
@@ -350,6 +363,7 @@ export class LanSyncService {
     const transferId = request.transferId;
     const transferState: ActiveOutgoingFile = { transferId, cancelled: false };
     session.outgoingFiles.set(transferId, transferState);
+    session.lastUserActivityAt = Date.now();
 
     const peerDeviceId = session.peerHello!.deviceId;
     this.emitEvent({
@@ -396,6 +410,7 @@ export class LanSyncService {
           transferIdBytes.copy(payload, 1);
           chunkBuffer.copy(payload, 1 + transferIdBytes.length, 0, bytesRead);
           await this.sendEncryptedWithBackpressure(session, LAN_INNER_FILE_CHUNK, payload);
+          session.lastUserActivityAt = Date.now();
           bytesDone += bytesRead;
           const now = Date.now();
           if (now - lastProgressAt >= PROGRESS_INTERVAL_MS || bytesDone === sizeBytes) {
@@ -498,6 +513,7 @@ export class LanSyncService {
       localTrusted: false,
       peerTrusted: false,
       lastActivityAt: Date.now(),
+      lastUserActivityAt: Date.now(),
       incomingFiles: new Map(),
       outgoingFiles: new Map(),
       closed: false,
@@ -633,6 +649,7 @@ export class LanSyncService {
           this.closeSession(session, '未完成配对前收到业务消息');
           return;
         }
+        session.lastUserActivityAt = Date.now();
         this.emitEvent({
           type: 'json_received',
           sessionId: session.id,
@@ -642,17 +659,21 @@ export class LanSyncService {
         break;
       case LAN_INNER_FILE_META:
         if (session.state !== 'connected') return;
+        session.lastUserActivityAt = Date.now();
         this.handleFileMeta(session, decrypted.payload);
         break;
       case LAN_INNER_FILE_CHUNK:
         if (session.state !== 'connected') return;
+        session.lastUserActivityAt = Date.now();
         this.handleFileChunk(session, decrypted.payload);
         break;
       case LAN_INNER_FILE_END:
         if (session.state !== 'connected') return;
+        session.lastUserActivityAt = Date.now();
         this.handleFileEnd(session, decrypted.payload);
         break;
       case LAN_INNER_FILE_CANCEL:
+        session.lastUserActivityAt = Date.now();
         this.handleFileCancel(session, decrypted.payload);
         break;
       default:
@@ -689,6 +710,7 @@ export class LanSyncService {
   private evaluatePairingCompletion(session: LanSession): void {
     if (session.localAccepted && session.peerAccepted) {
       session.state = 'connected';
+      session.lastUserActivityAt = Date.now();
       this.emitSessionState(session);
     }
   }
@@ -922,10 +944,10 @@ export class LanSyncService {
     }
   }
 
-  private emitSessionState(session: LanSession): void {
-    if (!session.peerHello) return;
+  private sessionInfo(session: LanSession): LanSessionInfo | null {
+    if (!session.peerHello) return null;
     const trusted = this.trustedDevices[session.peerHello.deviceId] === session.peerFingerprint;
-    const info: LanSessionInfo = {
+    return {
       sessionId: session.id,
       peerDeviceId: session.peerHello.deviceId,
       peerDeviceName: session.peerHello.deviceName,
@@ -939,6 +961,11 @@ export class LanSyncService {
       trusted,
       isInitiator: session.isInitiator,
     };
+  }
+
+  private emitSessionState(session: LanSession): void {
+    const info = this.sessionInfo(session);
+    if (!info) return;
     this.emitEvent({ type: 'session_state', session: info });
   }
 
@@ -948,6 +975,10 @@ export class LanSyncService {
       if (session.closed) continue;
       if (now - session.lastActivityAt > HEARTBEAT_TIMEOUT_MS) {
         this.closeSession(session, '心跳超时');
+        continue;
+      }
+      if (session.state === 'connected' && now - session.lastUserActivityAt > SESSION_IDLE_TIMEOUT_MS) {
+        this.closeSession(session, SESSION_IDLE_REASON);
         continue;
       }
       if (session.state === 'connected' && session.cipher) {

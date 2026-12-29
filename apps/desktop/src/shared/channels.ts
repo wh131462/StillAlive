@@ -78,6 +78,7 @@ export const CHANNELS = {
   lanStart: 'stillalive:lan:start',
   lanStop: 'stillalive:lan:stop',
   lanNodeInfo: 'stillalive:lan:node-info',
+  lanSessions: 'stillalive:lan:sessions',
   lanRefreshDiscovery: 'stillalive:lan:refresh-discovery',
   lanConnect: 'stillalive:lan:connect',
   lanRespondPairing: 'stillalive:lan:respond-pairing',

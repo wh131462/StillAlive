@@ -45,6 +45,14 @@ public final class StillAliveLanSyncModule: Module {
       self.nodeInfo()
     }
 
+    AsyncFunction("getSessionsAsync") { () -> [[String: Any]] in
+      var result: [[String: Any]] = []
+      self.queue.sync {
+        result = self.sessions.values.compactMap { $0.sessionInfo() }
+      }
+      return result
+    }
+
     AsyncFunction("refreshDiscoveryAsync") {
       self.queue.async {
         self.checkAddressChange(forceRefreshDiscovery: true)

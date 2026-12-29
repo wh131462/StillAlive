@@ -2,6 +2,9 @@ import CryptoKit
 import Foundation
 import Network
 
+private let sessionIdleTimeout: TimeInterval = 30 * 60
+private let sessionIdleReason = "长时间无操作，已自动断开连接"
+
 final class LanConnection {
   let sessionId: String
   let isInitiator: Bool
@@ -30,6 +33,8 @@ final class LanConnection {
   private var peerTrusted = false
   private var closed = false
   private var lastActivity = Date()
+  private var lastUserActivityAt = Date()
+  private let userActivityLock = NSLock()
   private var receiveBuffer = Data()
 
   private var incomingFiles: [String: IncomingFile] = [:]
@@ -123,6 +128,10 @@ final class LanConnection {
         self.close(reason: "心跳超时")
         return
       }
+      if self.state == "connected", self.idleTime(now: now) > sessionIdleTimeout {
+        self.close(reason: sessionIdleReason)
+        return
+      }
       if self.state == "connected", self.cipher != nil {
         try? self.sendEncrypted(innerType: LanFrameType.ping, payload: Data())
       }
@@ -151,6 +160,7 @@ final class LanConnection {
     guard !closed, state == "connected", cipher != nil else {
       throw LanError.protocolError("当前设备尚未连接")
     }
+    touchUserActivity()
     try sendEncrypted(innerType: LanFrameType.appJson, payload: Data(payload.utf8))
   }
 
@@ -165,6 +175,7 @@ final class LanConnection {
     guard !closed, state == "connected", cipher != nil, let peerDeviceId = peerHello?.deviceId else {
       throw LanError.protocolError("当前设备尚未连接")
     }
+    touchUserActivity()
     let url = fileURL(from: fileUri)
     let (sizeBytes, sha256) = try LanCrypto.sha256Hex(ofFile: url)
 
@@ -214,6 +225,7 @@ final class LanConnection {
         payload.append(idData)
         payload.append(chunk)
         try sendEncryptedSync(innerType: LanFrameType.fileChunk, payload: payload)
+        touchUserActivity()
 
         bytesDone += Int64(chunk.count)
         let now = Date().timeIntervalSince1970
@@ -425,6 +437,9 @@ final class LanConnection {
       close(reason: error.localizedDescription)
       return
     }
+    if decrypted.innerType != LanFrameType.ping && decrypted.innerType != LanFrameType.pong && decrypted.innerType != LanFrameType.pairAuth {
+      touchUserActivity()
+    }
     switch decrypted.innerType {
     case LanFrameType.pairAuth:
       handlePairAuth(decrypted.payload)
@@ -477,6 +492,7 @@ final class LanConnection {
   private func evaluatePairingCompletion() {
     if localAccepted && peerAccepted {
       state = "connected"
+      touchUserActivity()
       emitSessionState()
     }
   }
@@ -695,10 +711,10 @@ final class LanConnection {
     if let sendError { throw sendError }
   }
 
-  private func emitSessionState() {
-    guard let peer = peerHello else { return }
+  func sessionInfo() -> [String: Any]? {
+    guard let peer = peerHello else { return nil }
     let trusted = trustedProvider()[peer.deviceId] == peerFingerprint
-    onSessionState([
+    return [
       "sessionId": sessionId,
       "peerDeviceId": peer.deviceId,
       "peerDeviceName": peer.deviceName,
@@ -711,7 +727,24 @@ final class LanConnection {
       "pairingCode": pairingCode as Any,
       "trusted": trusted,
       "isInitiator": isInitiator,
-    ])
+    ]
+  }
+
+  private func emitSessionState() {
+    guard let info = sessionInfo() else { return }
+    onSessionState(info)
+  }
+
+  private func touchUserActivity() {
+    userActivityLock.lock()
+    lastUserActivityAt = Date()
+    userActivityLock.unlock()
+  }
+
+  private func idleTime(now: Date) -> TimeInterval {
+    userActivityLock.lock()
+    defer { userActivityLock.unlock() }
+    return now.timeIntervalSince(lastUserActivityAt)
   }
 
   private func normalizePlatform(_ raw: String) -> String {

@@ -15,6 +15,9 @@ import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
+private const val SESSION_IDLE_TIMEOUT_MS = 30 * 60 * 1000L
+private const val SESSION_IDLE_REASON = "长时间无操作，已自动断开连接"
+
 class LanConnection(
   val sessionId: String,
   private val context: Context,
@@ -59,6 +62,7 @@ class LanConnection(
   @Volatile private var localTrusted = false
   @Volatile private var peerTrusted = false
   @Volatile private var lastActivityAt = System.currentTimeMillis()
+  @Volatile private var lastUserActivityAt = System.currentTimeMillis()
   private val closed = AtomicBoolean(false)
 
   private data class IncomingFile(
@@ -98,6 +102,10 @@ class LanConnection(
       close("心跳超时")
       return
     }
+    if (state == "connected" && now - lastUserActivityAt > SESSION_IDLE_TIMEOUT_MS) {
+      close(SESSION_IDLE_REASON)
+      return
+    }
     if (state == "connected" && cipher != null) {
       try {
         sendEncrypted(LAN_INNER_PING, ByteArray(0))
@@ -131,6 +139,7 @@ class LanConnection(
 
   fun sendJson(payload: String) {
     require(!closed.get() && state == "connected" && cipher != null) { "当前设备尚未连接" }
+    lastUserActivityAt = System.currentTimeMillis()
     sendEncrypted(LAN_INNER_APP_JSON, payload.toByteArray(Charsets.UTF_8))
   }
 
@@ -144,6 +153,7 @@ class LanConnection(
   ) {
     val peer = peerHello
     require(!closed.get() && state == "connected" && cipher != null && peer != null) { "当前设备尚未连接" }
+    lastUserActivityAt = System.currentTimeMillis()
     val (sizeBytes, sha256) = openUriStream(fileUri).use { LanCrypto.sha256OfStream(it) }
 
     val meta = JSONObject()
@@ -191,6 +201,7 @@ class LanConnection(
           System.arraycopy(idBytes, 0, payload, 1, idBytes.size)
           System.arraycopy(buffer, 0, payload, 1 + idBytes.size, read)
           sendEncrypted(LAN_INNER_FILE_CHUNK, payload)
+          lastUserActivityAt = System.currentTimeMillis()
           bytesDone += read
           val now = System.currentTimeMillis()
           if (now - lastProgressAt >= 120L || bytesDone == sizeBytes) {
@@ -341,6 +352,9 @@ class LanConnection(
   private fun handleEncrypted(body: ByteArray) {
     val activeCipher = cipher ?: return
     val (innerType, payload) = activeCipher.decrypt(body)
+    if (innerType != LAN_INNER_PING && innerType != LAN_INNER_PONG && innerType != LAN_INNER_PAIR_AUTH) {
+      lastUserActivityAt = System.currentTimeMillis()
+    }
     when (innerType) {
       LAN_INNER_PAIR_AUTH -> handlePairAuth(payload)
       LAN_INNER_PING -> sendEncrypted(LAN_INNER_PONG, ByteArray(0))
@@ -390,6 +404,7 @@ class LanConnection(
   private fun evaluatePairingCompletion() {
     if (localAccepted && peerAccepted) {
       state = "connected"
+      lastUserActivityAt = System.currentTimeMillis()
       emitSessionState()
     }
   }
@@ -593,25 +608,27 @@ class LanConnection(
     }
   }
 
-  private fun emitSessionState() {
-    val peer = peerHello ?: return
+  fun sessionInfo(): Map<String, Any?>? {
+    val peer = peerHello ?: return null
     val trusted = trustedProvider()[peer.deviceId] == peerFingerprint
-    onSessionState(
-      mapOf(
-        "sessionId" to sessionId,
-        "peerDeviceId" to peer.deviceId,
-        "peerDeviceName" to peer.deviceName,
-        "peerPlatform" to normalizePlatform(peer.platform),
-        "peerAppVersion" to peer.appVersion,
-        "peerHost" to peerHost,
-        "peerPort" to peerPort,
-        "peerFingerprint" to peerFingerprint,
-        "state" to state,
-        "pairingCode" to pairingCode,
-        "trusted" to trusted,
-        "isInitiator" to isInitiator,
-      ),
+    return mapOf(
+      "sessionId" to sessionId,
+      "peerDeviceId" to peer.deviceId,
+      "peerDeviceName" to peer.deviceName,
+      "peerPlatform" to normalizePlatform(peer.platform),
+      "peerAppVersion" to peer.appVersion,
+      "peerHost" to peerHost,
+      "peerPort" to peerPort,
+      "peerFingerprint" to peerFingerprint,
+      "state" to state,
+      "pairingCode" to pairingCode,
+      "trusted" to trusted,
+      "isInitiator" to isInitiator,
     )
+  }
+
+  private fun emitSessionState() {
+    sessionInfo()?.let(onSessionState)
   }
 
   private fun normalizePlatform(raw: String): String =

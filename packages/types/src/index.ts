@@ -786,6 +786,7 @@ export interface DesktopLanBridge {
   start(config: LanStartConfig): Promise<LanNodeInfo>;
   stop(): Promise<void>;
   getNodeInfo(): Promise<LanNodeInfo | null>;
+  getSessions(): Promise<LanSessionInfo[]>;
   refreshDiscovery(): Promise<void>;
   connect(host: string, port: number): Promise<void>;
   respondPairing(sessionId: string, accept: boolean, trust: boolean): Promise<void>;

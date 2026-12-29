@@ -62,6 +62,10 @@ class StillAliveLanSyncModule : Module() {
       nodeInfo()
     }
 
+    AsyncFunction("getSessionsAsync") {
+      sessions.values.mapNotNull { it.sessionInfo() }
+    }
+
     AsyncFunction("refreshDiscoveryAsync") {
       checkAddressChange(forceRefreshDiscovery = true)
     }

@@ -168,6 +168,7 @@ const api: DesktopBridge = {
     start: (config) => ipcRenderer.invoke(CHANNELS.lanStart, config),
     stop: () => ipcRenderer.invoke(CHANNELS.lanStop),
     getNodeInfo: () => ipcRenderer.invoke(CHANNELS.lanNodeInfo),
+    getSessions: () => ipcRenderer.invoke(CHANNELS.lanSessions),
     refreshDiscovery: () => ipcRenderer.invoke(CHANNELS.lanRefreshDiscovery),
     connect: (host, port) => ipcRenderer.invoke(CHANNELS.lanConnect, host, port),
     respondPairing: (sessionId, accept, trust) => ipcRenderer.invoke(CHANNELS.lanRespondPairing, sessionId, accept, trust),

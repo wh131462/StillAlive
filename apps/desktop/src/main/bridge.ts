@@ -256,6 +256,7 @@ export function registerBridgeHandlers({ paths, database, files, secureStore, no
   });
   handleInvoke(CHANNELS.lanStop, guard, () => lanSync.stop());
   handleInvoke(CHANNELS.lanNodeInfo, guard, () => lanSync.getNodeInfo());
+  handleInvoke(CHANNELS.lanSessions, guard, () => lanSync.getSessions());
   handleInvoke(CHANNELS.lanRefreshDiscovery, guard, () => lanSync.refreshDiscovery());
   handleInvoke(CHANNELS.lanConnect, guard, (...args) => lanSync.connect(stringArg(args, 0, 'host'), numberArg(args, 1, 'port')));
   handleInvoke(CHANNELS.lanRespondPairing, guard, (...args) => lanSync.respondPairing(stringArg(args, 0, 'sessionId'), Boolean(args[1]), Boolean(args[2])));
