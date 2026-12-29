@@ -43,6 +43,9 @@ afterEach(() => {
 });
 
 describe('mobile schema migration on the desktop SQLite service', () => {
+  // 迁移需要依次执行 v1 到当前版本的全部 schema，Windows CI 上磁盘同步耗时可能超过默认 5s。
+  const migrationTimeout = 30_000;
+
   it('upgrades a real v1 database from the mobile schema to the current version', async () => {
     if (!firstMigration) throw new Error('未找到 schema 的 v1 迁移段');
     database.exec(firstMigration);
@@ -61,12 +64,12 @@ describe('mobile schema migration on the desktop SQLite service', () => {
     const lanMessagesTable = database.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'lan_messages'", []);
     expect(lanPeersTable).toEqual({ name: 'lan_peers' });
     expect(lanMessagesTable).toEqual({ name: 'lan_messages' });
-  });
+  }, migrationTimeout);
 
   it('is idempotent when the current version is already applied', async () => {
     const { migrateDatabase } = await import('../../mobile/src/infrastructure/database/sqlite-schema');
     await migrateDatabase(migrateAdapter() as never);
     await migrateDatabase(migrateAdapter() as never);
     expect(database.get('PRAGMA user_version', [])).toEqual({ user_version: 50 });
-  });
+  }, migrationTimeout);
 });
