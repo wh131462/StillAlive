@@ -312,7 +312,7 @@ export default function SpaceScreen() {
 
       {upcomingBirthday ? (
         <Pressable accessibilityRole="button" onPress={() => router.push(`/person/${upcomingBirthday.person.id}`)} style={({ pressed }) => [styles.birthdayCard, pressed && styles.pressed]}>
-          <InitialAvatar label={personDisplayName(upcomingBirthday.person)} seed={upcomingBirthday.person.id} size={46} />
+          <InitialAvatar imageLabel={`${personDisplayName(upcomingBirthday.person)}的头像`} label={personDisplayName(upcomingBirthday.person)} seed={upcomingBirthday.person.id} size={46} uri={upcomingBirthday.person.avatarMediaId ? mediaById.get(upcomingBirthday.person.avatarMediaId)?.localPath : null} />
           <View style={styles.birthdayContent}>
             <Text style={styles.birthdayTitle}>{birthdayPromptTitle(upcomingBirthday)}</Text>
             <Text style={styles.promptFoot}>去看看 ›</Text>

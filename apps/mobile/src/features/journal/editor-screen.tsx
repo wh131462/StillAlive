@@ -1272,7 +1272,7 @@ export default function EditorScreen() {
                 {people.map((person) => {
                   const selected = selectedPersonIds.includes(person.id);
                   return <Pressable key={person.id} accessibilityRole="button" accessibilityState={{ selected }} onPress={() => selectPerson(person)} style={styles.personRow}>
-                    <InitialAvatar label={personDisplayName(person)} seed={person.id} size={42} />
+                    <InitialAvatar imageLabel={`${personDisplayName(person)}的头像`} label={personDisplayName(person)} seed={person.id} size={42} uri={person.avatarMediaId ? media.find((item) => item.id === person.avatarMediaId)?.localPath : null} />
                     <View style={styles.personInfo}><Text style={styles.personName}>{personDisplayName(person)}</Text><Text style={styles.personRelation}>{person.relationToMe ?? '还没有填写关系'}</Text></View>
                     <Text style={[styles.personSelect, selected && styles.personSelected]}>{selected ? '取消关联' : '提到'}</Text>
                   </Pressable>;
