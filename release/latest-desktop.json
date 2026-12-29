@@ -1,12 +1,12 @@
 {
-  "versionName": "1.1.38",
-  "releaseUrl": "https://github.com/wh131462/StillAlive/releases/tag/desktop-v1.1.38",
+  "versionName": "1.1.39",
+  "releaseUrl": "https://github.com/wh131462/StillAlive/releases/tag/desktop-v1.1.39",
   "downloads": {
-    "darwin-arm64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.38/StillAlive-1.1.38-mac-arm64.dmg",
-    "darwin-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.38/StillAlive-1.1.38-mac-x64.dmg",
-    "win32-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.38/StillAlive-1.1.38-win-x64.exe",
-    "linux-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.38/StillAlive-1.1.38-linux-x64.AppImage",
-    "linux-x64-deb": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.38/StillAlive-1.1.38-linux-x64.deb"
+    "darwin-arm64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.39/StillAlive-1.1.39-mac-arm64.dmg",
+    "darwin-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.39/StillAlive-1.1.39-mac-x64.dmg",
+    "win32-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.39/StillAlive-1.1.39-win-x64.exe",
+    "linux-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.39/StillAlive-1.1.39-linux-x64.AppImage",
+    "linux-x64-deb": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.39/StillAlive-1.1.39-linux-x64.deb"
   },
-  "releaseNotes": "局域网互联支持自动刷新连接与服务状态，优化连接、文件传输和导入错误提示，长时间无操作会自动断开连接；密码本在记录编辑、设置等子页面间切换时保持解锁状态。\n个人资料支持恢复默认头像并优化头像首字母居中显示；修复数据库并发访问导致的偶发闪退与通知同步失败，提升启动、切换和后台恢复时的稳定性。"
+  "releaseNotes": "修复同一年出现两个农历生日时，时间线日历仅显示一个的问题，现可同时显示两个生日。"
 }

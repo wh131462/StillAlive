@@ -3,7 +3,7 @@
     "name": "仍在",
     "slug": "still-alive",
     "scheme": "stillalive",
-    "version": "1.1.34",
+    "version": "1.1.35",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
@@ -82,7 +82,7 @@
     },
     "ios": {
       "supportsTablet": false,
-      "buildNumber": "43",
+      "buildNumber": "44",
       "bundleIdentifier": "com.eternalheart.stillalive",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
@@ -94,7 +94,7 @@
     },
     "android": {
       "package": "com.eternalheart.stillalive",
-      "versionCode": 43,
+      "versionCode": 44,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "monochromeImage": "./assets/monochrome-icon.png",
