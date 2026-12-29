@@ -1,6 +1,6 @@
 {
-  "versionCode": 42,
-  "versionName": "1.1.33",
-  "apkUrl": "https://github.com/wh131462/StillAlive/releases/download/android-v1.1.33/still-alive-pro-v1.1.33.apk",
-  "releaseNotes": "个人资料支持恢复默认头像，并优化头像首字母的垂直居中显示。\n修复数据库并发访问导致的偶发闪退与通知同步失败，提升应用启动、切换和后台恢复时的稳定性。"
+  "versionCode": 43,
+  "versionName": "1.1.34",
+  "apkUrl": "https://github.com/wh131462/StillAlive/releases/download/android-v1.1.34/still-alive-pro-v1.1.34.apk",
+  "releaseNotes": "局域网互联支持自动刷新连接与服务状态，优化连接失败、文件传输和导入等场景的错误提示，长时间无操作会自动断开连接。\n优化 Android 更新流程：下载中可收起更新面板并继续下载，完成后可继续安装。"
 }
