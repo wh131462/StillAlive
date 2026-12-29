@@ -404,6 +404,8 @@ export function DesktopShell({ children }: PropsWithChildren) {
   const accountName = preferences.nickname.trim() || preferences.profileName.trim() || '我';
   const accountAvatar = preferences.profileAvatarMediaId ? media.find((item) => item.id === preferences.profileAvatarMediaId) : null;
   const standaloneRoute = pathname === '/reader' || pathname === '/file-preview';
+  // 密码本在子路由之间共享解锁状态，不能在切换记录表单时重置页面容器。
+  const pageKey = pathname === '/vault' || pathname.startsWith('/vault/') ? '/vault' : pathname;
   const activePersonId = useMemo(() => {
     const match = /^\/person\/([^/]+)\/?$/.exec(pathname);
     if (!match?.[1]) return null;
@@ -573,7 +575,7 @@ export function DesktopShell({ children }: PropsWithChildren) {
         </View>
         <View style={styles.content}>
           <DesktopUpdateProvider>
-            <View key={`${pathname}:${navigationEpoch}`} testID="still-page" style={styles.page}>
+            <View key={`${pageKey}:${navigationEpoch}`} testID="still-page" style={styles.page}>
               {activePersonId ? (
                 <DesktopSplitPane sidebar={<DesktopPeoplePane activePersonId={activePersonId} />}>{children}</DesktopSplitPane>
               ) : children}
