@@ -13,9 +13,9 @@ import type { SymbolViewProps } from 'expo-symbols';
 import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import { useAppState } from '../../application/state/app-state';
 import { getLastBirthdayNotificationResponse, getScheduledNotificationCount, expoBirthdayNotificationAdapter, scheduleDebugNotification } from '../../infrastructure/notifications/expo-notifications';
-import { AndroidUpdateDialog } from './android-update-dialog';
 import { checkForAndroidUpdate } from './android-update';
 import type { AndroidUpdateCheckResult, AndroidUpdateManifest } from './android-update';
+import { useAndroidUpdate } from './android-update-provider';
 import { getCurrentAppVersion } from './app-version';
 import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
@@ -50,7 +50,7 @@ export default function DebugScreen() {
   const [logSize, setLogSize] = useState(0);
   const [logLines, setLogLines] = useState<string[]>([]);
   const [logFilter, setLogFilter] = useState<LogFilter>('ALL');
-  const [updatePreviewVisible, setUpdatePreviewVisible] = useState(false);
+  const androidUpdate = useAndroidUpdate();
   const [databaseDiagnostics, setDatabaseDiagnostics] = useState<Awaited<ReturnType<typeof inspectDatabase>> | null>(null);
   const [mediaHealth, setMediaHealth] = useState<Awaited<ReturnType<typeof inspectMediaHealth>> | null>(null);
   const [storageDiagnostics, setStorageDiagnostics] = useState<ReturnType<typeof inspectStorage> | null>(null);
@@ -247,7 +247,7 @@ export default function DebugScreen() {
       <View style={styles.runtimeCard}><StatusRow icon="bell" label="数据库计划" value={`${count('birthday_notification_schedules')} 个生日，${count('memory_notification_schedules')} 个回忆`} /><View style={styles.separator} /><StatusRow icon="calendar" label="系统计划" value={scheduledNotificationCount === null ? '不可用' : `${scheduledNotificationCount} 个`} /><View style={styles.separator} /><StatusRow icon="info" label="最近响应" value={lastResponse ? '有记录' : '暂无记录'} /><View style={styles.separator} /><View style={styles.inlineActions}><ActionButton title="同步生日" onPress={() => void state.retryBirthdayNotifications().then(() => setMessage('生日通知已同步')).catch((cause) => feedback.alert('同步失败', errorMessage(cause)))} /><ActionButton title="同步回忆" onPress={() => void state.retryMemoryNotifications().then(() => setMessage('回忆通知已同步')).catch((cause) => feedback.alert('同步失败', errorMessage(cause)))} /></View></View>
 
       <SectionHeading title="快速诊断" />
-      <View style={styles.toolGrid}><ToolButton icon="bell" title="测试通知" hint="本机安排" onPress={() => void testNotification()} disabled={busy} primary /><ToolButton icon="download" title="模拟更新" hint="预览完整流程" onPress={() => setUpdatePreviewVisible(true)} /><ToolButton icon="refresh" title="刷新状态" hint="重新读取设备" onPress={() => void refreshDiagnostics()} disabled={refreshing} /><ToolButton icon="share" title="分享日志" hint="包含完整诊断上下文" onPress={() => void shareLog()} /></View>
+      <View style={styles.toolGrid}><ToolButton icon="bell" title="测试通知" hint="本机安排" onPress={() => void testNotification()} disabled={busy} primary /><ToolButton icon="download" title="模拟更新" hint="预览完整流程" onPress={() => androidUpdate.preview(DEBUG_UPDATE_MANIFEST)} /><ToolButton icon="refresh" title="刷新状态" hint="重新读取设备" onPress={() => void refreshDiagnostics()} disabled={refreshing} /><ToolButton icon="share" title="分享日志" hint="包含完整诊断上下文" onPress={() => void shareLog()} /></View>
 
       <SectionHeading title="更新诊断" action={updateChecking ? <ActivityIndicator color={colors.life} size="small" /> : null} />
       <View style={styles.logCard}><View style={styles.updateRow}><View style={styles.logCopy}><Text style={styles.logTitle}>更新源与 Manifest</Text><Text style={styles.logHint}>{updateDiagnostic ? `${updateDiagnostic.label}（${updateDiagnostic.durationMs} ms）` : '尚未执行更新源检查'}</Text></View><ActionButton title={updateChecking ? '检查中…' : '检查'} disabled={updateChecking} onPress={() => void inspectUpdate()} /></View></View>
@@ -269,7 +269,6 @@ export default function DebugScreen() {
 
       <View style={styles.notice}><SymbolView name={{ android: 'info', ios: 'info.circle', web: 'info' }} size={16} tintColor={colors.inkFaint} type="hierarchical" /><View style={styles.noticeCopy}><Text style={styles.noticeText}>{message || '开发者工具只影响本机环境'}</Text>{state.error ? <Text style={styles.noticeError}>应用状态：{state.error}</Text> : null}</View></View>
     </ScrollView>
-    <AndroidUpdateDialog manifest={updatePreviewVisible ? DEBUG_UPDATE_MANIFEST : null} onDismiss={() => setUpdatePreviewVisible(false)} simulateDownload />
   </SafeAreaView>;
 }
 

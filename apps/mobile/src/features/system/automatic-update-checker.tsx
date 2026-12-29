@@ -1,19 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
-import { AndroidUpdateDialog } from './android-update-dialog';
-import { ANDROID_UPDATE_SOURCES, checkForAndroidUpdate, type AndroidUpdateManifest } from './android-update';
+import { useEffect, useRef } from 'react';
+import { useAndroidUpdate } from './android-update-provider';
 
 export function AutomaticUpdateChecker() {
   const checked = useRef(false);
-  const [manifest, setManifest] = useState<AndroidUpdateManifest | null>(null);
+  const { check } = useAndroidUpdate();
 
   useEffect(() => {
-    if (checked.current || !ANDROID_UPDATE_SOURCES.length) return;
+    if (checked.current) return;
     checked.current = true;
-    void checkForAndroidUpdate().then((result) => {
-      if (result.status !== 'available') return;
-      setManifest(result.manifest);
-    }).catch(() => undefined);
-  }, []);
+    check({ silent: true });
+  }, [check]);
 
-  return <AndroidUpdateDialog manifest={manifest} onDismiss={() => setManifest(null)} />;
+  return null;
 }

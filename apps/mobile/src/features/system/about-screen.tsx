@@ -4,27 +4,24 @@ import { SymbolView } from 'expo-symbols';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { feedback } from '../../shared/feedback';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import { createThemedStyles, floatingShadow, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { desktopFormStyle } from '../../shared/theme/desktop-layout';
 import { ToolPageHeader } from '../../shared/components/tool-page-header';
-import { AndroidUpdateDialog, type AndroidUpdateNotice } from './android-update-dialog';
-import { checkForAndroidUpdate, type AndroidUpdateManifest } from './android-update';
+import { useAndroidUpdate } from './android-update-provider';
 import { getCurrentAppVersion } from './app-version';
 import { useDesktopUpdateCheck } from './desktop-update';
 import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
 
 export default function AboutScreen() {
   const router = useRouter();
-  const [checkingUpdate, setCheckingUpdate] = useState(false);
-  const [updateManifest, setUpdateManifest] = useState<AndroidUpdateManifest | null>(null);
-  const [updateNotice, setUpdateNotice] = useState<AndroidUpdateNotice | null>(null);
   const logoTapCountRef = useRef(0);
   const logoTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const desktopUpdate = useDesktopUpdateCheck();
+  const androidUpdate = useAndroidUpdate();
   const currentVersion = getCurrentAppVersion();
-  const checking = desktopUpdate?.checking ?? checkingUpdate;
+  const checking = desktopUpdate?.checking ?? androidUpdate.checking;
 
   useEffect(() => () => {
     if (logoTapTimerRef.current) clearTimeout(logoTapTimerRef.current);
@@ -43,28 +40,6 @@ export default function AboutScreen() {
     }, 900);
   };
 
-  const checkUpdate = async () => {
-    setUpdateManifest(null);
-    setUpdateNotice(null);
-    setCheckingUpdate(true);
-    try {
-      const result = await checkForAndroidUpdate();
-      if (result.status === 'not-configured') {
-        setUpdateNotice({ title: '更新服务未配置', message: '请先填写 Android 更新清单地址。' });
-      } else if (result.status === 'unsupported') {
-        setUpdateNotice({ title: '当前平台不支持', message: '应用内更新仅支持 Android 正式安装包。' });
-      } else if (result.status === 'current') {
-        setUpdateNotice({ title: '已是最新版本', message: `当前版本 v${currentVersion.versionName}。` });
-      } else {
-        setUpdateManifest(result.manifest);
-      }
-    } catch (cause) {
-      setUpdateNotice({ title: '检查更新失败', message: errorMessage(cause), error: true });
-    } finally {
-      setCheckingUpdate(false);
-    }
-  };
-
   return <SafeAreaView style={styles.safeArea}>
     <ToolPageHeader onBack={() => router.back()} title="关于" />
     <ScrollView contentContainerStyle={[styles.content, isDesktopShell() && desktopFormStyle]} showsVerticalScrollIndicator={false}>
@@ -78,7 +53,7 @@ export default function AboutScreen() {
       </View>
 
       <View style={styles.links}>
-        <Pressable accessibilityRole="button" disabled={checking} onPress={() => { if (desktopUpdate) desktopUpdate.check(); else void checkUpdate(); }} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
+        <Pressable accessibilityRole="button" disabled={checking} onPress={() => { if (desktopUpdate) desktopUpdate.check(); else androidUpdate.check(); }} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
           <View style={styles.linkIcon}><SymbolView name={{ android: 'system_update', ios: 'arrow.down.circle', web: 'system_update' }} size={20} tintColor={colors.life} type="hierarchical" /></View>
           <View style={styles.linkCopy}>
             <Text style={styles.linkText}>{checking ? '正在检查更新…' : '检查更新'}</Text>
@@ -106,12 +81,7 @@ export default function AboutScreen() {
         </Pressable>
       </View>
     </ScrollView>
-    <AndroidUpdateDialog checking={checkingUpdate} manifest={updateManifest} notice={updateNotice} onDismiss={() => { setUpdateManifest(null); setUpdateNotice(null); }} />
   </SafeAreaView>;
-}
-
-function errorMessage(cause: unknown) {
-  return cause instanceof Error ? cause.message : '请稍后重试。';
 }
 
 const styles = createThemedStyles(() => ({

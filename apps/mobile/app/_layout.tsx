@@ -25,6 +25,7 @@ import { NotificationReminderPrompt } from '../src/application/components/notifi
 import { LaunchScreen } from '../src/features/onboarding/launch-screen';
 import { installGlobalErrorLogging, writePersistentError, writePersistentLog } from '../src/infrastructure/platform/persistent-log';
 import { MusicPlayerProvider } from '../src/features/music/music-player-state';
+import { AndroidUpdateProvider } from '../src/features/system/android-update-provider';
 import { FeedbackProvider } from '../src/application/feedback-provider';
 import { MediaLibraryPickerProvider } from '../src/application/components/media-library-picker';
 import { DesktopShell } from '../src/application/components/desktop-shell';
@@ -102,7 +103,9 @@ function MainLayout() {
                       <LanSyncProvider>
                         <ReaderProvider>
                           <MusicPlayerProvider>
-                            <ThemedNavigator />
+                            <AndroidUpdateProvider>
+                              <ThemedNavigator />
+                            </AndroidUpdateProvider>
                           </MusicPlayerProvider>
                         </ReaderProvider>
                       </LanSyncProvider>
