@@ -9,7 +9,7 @@ import { colors, spacing, typography } from '@still-alive/tokens';
 import { SolarDay } from 'tyme4ts';
 import { useAppState } from '../../application/state/app-state';
 import { extractAudioEmbeds, withoutEmbeddedAttachments } from '../journal/embedded-media';
-import { birthdayFromDateString, birthdayInSolarYear, birthdaySolarDate, toLocalDayKey } from '../people/person-profile';
+import { birthdayFromDateString, birthdaysInSolarYear, toLocalDayKey } from '../people/person-profile';
 import { TabPageHeader } from '../../shared/components/tab-page-header';
 import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { extractMusicShares } from '../../application/music-share';
@@ -366,9 +366,11 @@ interface CalendarBirthdayOwner {
 function calendarBirthdaysByDay(people: CalendarBirthdayOwner[], solarYear: number): Map<DayKey, CalendarBirthday[]> {
   const values = new Map<DayKey, CalendarBirthday[]>();
   for (const person of people) {
-    if (!person.birthday || birthdaySolarDate(person.birthday).getFullYear() > solarYear) continue;
-    const dayKey = toLocalDayKey(birthdayInSolarYear(person.birthday, solarYear));
-    values.set(dayKey, [...(values.get(dayKey) ?? []), { calendar: person.birthday.calendar, personId: person.id, personName: person.name }]);
+    if (!person.birthday) continue;
+    for (const occurrence of birthdaysInSolarYear(person.birthday, solarYear)) {
+      const dayKey = toLocalDayKey(occurrence);
+      values.set(dayKey, [...(values.get(dayKey) ?? []), { calendar: person.birthday.calendar, personId: person.id, personName: person.name }]);
+    }
   }
   for (const birthdays of values.values()) birthdays.sort((left, right) => left.personName.localeCompare(right.personName) || left.calendar.localeCompare(right.calendar));
   return values;

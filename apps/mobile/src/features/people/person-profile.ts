@@ -46,16 +46,25 @@ export function birthdaySolarDate(birthday: Birthday): Date {
   return localDate(day.getYear(), day.getMonth(), day.getDay());
 }
 
-export function birthdayInSolarYear(birthday: Birthday, solarYear: number): Date {
+export function birthdaysInSolarYear(birthday: Birthday, solarYear: number): Date[] {
+  const birth = birthdaySolarDate(birthday);
   if (birthday.calendar === 'solar') {
     const day = birthday.month === 2 && birthday.day === 29 && !isSolarLeapYear(solarYear) ? 28 : birthday.day;
-    return localDate(solarYear, birthday.month, day);
+    const occurrence = localDate(solarYear, birthday.month, day);
+    return occurrence.getTime() >= birth.getTime() ? [occurrence] : [];
   }
+  const occurrences: Date[] = [];
   for (let lunarYear = solarYear - 1; lunarYear <= solarYear + 1; lunarYear += 1) {
     const day = lunarBirthdaySolarDate(birthday, lunarYear);
-    if (day.getFullYear() === solarYear) return day;
+    if (day.getFullYear() === solarYear && day.getTime() >= birth.getTime()) occurrences.push(day);
   }
-  throw new Error('无法计算该年的农历生日');
+  return occurrences.sort((left, right) => left.getTime() - right.getTime());
+}
+
+export function birthdayInSolarYear(birthday: Birthday, solarYear: number): Date {
+  const occurrence = birthdaysInSolarYear(birthday, solarYear)[0];
+  if (!occurrence) throw new Error('无法计算该年的生日');
+  return occurrence;
 }
 
 export function nextBirthday(birthday: Birthday, now = new Date()): Date {
