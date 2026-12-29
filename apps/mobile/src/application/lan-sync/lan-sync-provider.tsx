@@ -34,6 +34,7 @@ import {
   defaultDeviceName,
   loadOrCreateLanIdentity,
 } from '../../features/lan-sync/lan-transport';
+import { reportLanError } from '../../features/lan-sync/lan-errors';
 import {
   parseLanAppMessage,
   serializeLanAppMessage,
@@ -137,6 +138,7 @@ export interface LanSyncContextValue {
   startService(): Promise<void>;
   stopService(): Promise<void>;
   refreshDiscovery(): Promise<void>;
+  refreshServiceState(): Promise<void>;
   connectToPeer(host: string, port: number): Promise<void>;
   disconnectPeer(peerDeviceId: string): Promise<void>;
   toggleTrustPeer(peerDeviceId: string, trusted: boolean): Promise<void>;
@@ -230,6 +232,7 @@ export function LanSyncProvider({ children }: PropsWithChildren) {
   const incomingSyncRef = useRef<Map<string, IncomingSyncContext>>(new Map());
   const pendingShareImportRef = useRef<Map<string, PendingShareImport>>(new Map());
   const mediaTransferMetaRef = useRef<Map<string, { purpose: 'sync_snapshot' | 'sync_media' | 'share_media'; id: string; mediaId?: string }>>(new Map());
+  const serviceStateVersionRef = useRef(0);
 
   useEffect(() => { activePeerIdRef.current = activePeerId; }, [activePeerId]);
   useEffect(() => { nodeInfoRef.current = nodeInfo; }, [nodeInfo]);
@@ -250,6 +253,23 @@ export function LanSyncProvider({ children }: PropsWithChildren) {
       }).catch(() => undefined);
     }
   }, [repository]);
+
+  const syncServiceState = useCallback(async () => {
+    if (!adapter) return;
+    const version = serviceStateVersionRef.current;
+    try {
+      const [info, liveSessions] = await Promise.all([adapter.getNodeInfo(), adapter.getSessions()]);
+      // 探测期间若已收到新的连接事件，以事件为准，避免旧快照覆盖实时状态。
+      if (serviceStateVersionRef.current !== version) return;
+      if (info) setNodeInfo(info);
+      const nextSessions: Record<string, LanSessionInfo> = {};
+      for (const session of liveSessions) nextSessions[session.peerDeviceId] = session;
+      setSessions(nextSessions);
+      setPairingSession(liveSessions.find((session) => session.state === 'pairing_incoming' || session.state === 'pairing_outgoing') ?? null);
+    } catch {
+      // 状态探测失败时保留当前界面状态。
+    }
+  }, [adapter]);
 
   const buildTrustedMap = useCallback((peers: LanPeerRecord[]): Record<string, string> => {
     const map: Record<string, string> = {};
@@ -457,7 +477,7 @@ export function LanSyncProvider({ children }: PropsWithChildren) {
       for (const uri of createdPermanentUris) {
         deleteFileBestEffort(uri);
       }
-      const reason = cause instanceof Error ? cause.message : '合并同步数据失败';
+      const reason = reportLanError('lan.sync.apply.failed', cause, '请稍后重试。');
       await patchMessage(ctx.peerDeviceId, ctx.messageId, { status: 'failed', textContent: `同步失败：${reason}` });
       const session = sessionsRef.current[ctx.peerDeviceId];
       if (session && adapter) {
@@ -624,7 +644,7 @@ export function LanSyncProvider({ children }: PropsWithChildren) {
           await sendSyncSnapshotPhase(ctx);
           await patchMessage(peerDeviceId, ctx.messageId, { textContent: `已发送同步索引，等待对方校验媒体…` });
         } catch (cause) {
-          const reason = cause instanceof Error ? cause.message : '发送同步快照失败';
+          const reason = reportLanError('lan.sync.snapshot.send.failed', cause, '请稍后重试。');
           outgoingSyncRef.current.delete(msg.syncId);
           await patchMessage(peerDeviceId, ctx.messageId, { status: 'failed', textContent: `同步失败：${reason}` });
         }
@@ -711,7 +731,7 @@ export function LanSyncProvider({ children }: PropsWithChildren) {
               });
             }
           } catch (cause) {
-            const reason = cause instanceof Error ? cause.message : '发送媒体文件失败';
+            const reason = reportLanError('lan.sync.media.send.failed', cause, '请稍后重试。');
             outgoingSyncRef.current.delete(msg.syncId);
             await patchMessage(peerDeviceId, ctx.messageId, { status: 'failed', textContent: `同步失败：${reason}` });
           }
@@ -759,6 +779,7 @@ export function LanSyncProvider({ children }: PropsWithChildren) {
   const handleTransportEvent = useCallback(async (event: LanTransportEvent) => {
     switch (event.type) {
       case 'node_state':
+        serviceStateVersionRef.current += 1;
         setNodeInfo(event.node);
         break;
       case 'peer_discovered':
@@ -771,6 +792,7 @@ export function LanSyncProvider({ children }: PropsWithChildren) {
         setDiscoveredPeers((current) => current.filter((p) => p.deviceId !== event.deviceId));
         break;
       case 'session_state': {
+        serviceStateVersionRef.current += 1;
         const s = event.session;
         setSessions((current) => ({ ...current, [s.peerDeviceId]: s }));
         await ensurePeerRecord({
@@ -793,6 +815,7 @@ export function LanSyncProvider({ children }: PropsWithChildren) {
         break;
       }
       case 'session_closed': {
+        serviceStateVersionRef.current += 1;
         if (event.peerDeviceId) {
           setSessions((current) => {
             const existing = current[event.peerDeviceId!];
@@ -954,7 +977,7 @@ export function LanSyncProvider({ children }: PropsWithChildren) {
             }
           } catch (cause) {
             deleteFileBestEffort(event.localUri);
-            const reason = cause instanceof Error ? cause.message : '解析同步数据失败';
+            const reason = reportLanError('lan.sync.snapshot.parse.failed', cause, '请稍后重试。');
             await patchMessage(ctx.peerDeviceId, ctx.messageId, { status: 'failed', textContent: `同步失败：${reason}` });
             incomingSyncRef.current.delete(meta.syncId);
           }
@@ -978,7 +1001,7 @@ export function LanSyncProvider({ children }: PropsWithChildren) {
           if (pending.neededMediaIds.size === 0) {
             pendingShareImportRef.current.delete(meta.shareId);
             await performShareItemImport(pending.bundle, pending.receivedMediaUriById, pending.peerDeviceId, pending.messageId)
-              .catch((cause) => feedback.alert('导入失败', cause instanceof Error ? cause.message : '请稍后重试'));
+              .catch((cause) => feedback.alert('导入失败', reportLanError('lan.share.import.failed', cause, '导入失败，请稍后重试。')));
           }
           return;
         }
@@ -1001,7 +1024,7 @@ export function LanSyncProvider({ children }: PropsWithChildren) {
         break;
       }
       case 'error':
-        feedback.notice(event.message);
+        feedback.notice(reportLanError('lan.transport.error', event.message, '互联服务发生异常，请稍后重试。'));
         break;
     }
   }, [adapter, appState.media, appendMessage, ensurePeerRecord, finalizeIncomingSync, handleAppJson, patchMessage, performShareItemImport, setActivePeerId]);
@@ -1018,16 +1041,19 @@ export function LanSyncProvider({ children }: PropsWithChildren) {
   }, [adapter]);
 
   useEffect(() => {
+    void syncServiceState();
+  }, [syncServiceState]);
+
+  useEffect(() => {
     if (!adapter) return;
     const subscription = AppState.addEventListener('change', (nextState) => {
-      if (nextState !== 'active' || !nodeInfoRef.current?.running) return;
-      void adapter.getNodeInfo().then((info) => {
-        if (info) setNodeInfo(info);
-      }).catch(() => undefined);
-      void adapter.refreshDiscovery().catch(() => undefined);
+      if (nextState !== 'active') return;
+      void syncServiceState().then(() => {
+        if (nodeInfoRef.current?.running) void adapter.refreshDiscovery().catch(() => undefined);
+      });
     });
     return () => subscription.remove();
-  }, [adapter]);
+  }, [adapter, syncServiceState]);
 
   const startService = useCallback(async () => {
     if (!adapter) {
@@ -1049,7 +1075,7 @@ export function LanSyncProvider({ children }: PropsWithChildren) {
       });
       setNodeInfo(node);
     } catch (cause) {
-      feedback.alert('开启失败', cause instanceof Error ? cause.message : '无法启动局域网服务');
+      feedback.alert('开启失败', reportLanError('lan.service.start.failed', cause, '无法开启互联服务，请稍后重试。'));
     } finally {
       setBusy(false);
     }
@@ -1405,7 +1431,7 @@ export function LanSyncProvider({ children }: PropsWithChildren) {
         });
         await sendSyncSnapshotPhase(replyCtx);
       } catch (cause) {
-        const reason = cause instanceof Error ? cause.message : '发送数据失败';
+        const reason = reportLanError('lan.sync.reply.send.failed', cause, '请稍后重试。');
         await adapter.sendJson(offer.sessionId, serializeLanAppMessage({
           type: 'sync_error',
           syncId: offer.syncId,
@@ -1469,6 +1495,7 @@ export function LanSyncProvider({ children }: PropsWithChildren) {
     startService,
     stopService,
     refreshDiscovery,
+    refreshServiceState: syncServiceState,
     connectToPeer,
     disconnectPeer,
     toggleTrustPeer,
@@ -1484,7 +1511,7 @@ export function LanSyncProvider({ children }: PropsWithChildren) {
   }), [
     activePeerId, adapter, busy, cancelTransfer, connectToPeer, deletePeerHistory,
     deviceName, disconnectPeer, discoveredPeers, importReceivedFile, importSharedItem,
-    messagesByPeer, nodeInfo, refreshDiscovery, savedPeers, sendFiles, sendPickedFiles, sendSingleItem,
+    messagesByPeer, nodeInfo, refreshDiscovery, savedPeers, sendFiles, sendPickedFiles, sendSingleItem, syncServiceState,
     sendTextMessage, sessions, setActivePeerId, setDeviceName, startModuleSync, startService,
     stopService, toggleTrustPeer, transfers, unreadByPeer,
   ]);

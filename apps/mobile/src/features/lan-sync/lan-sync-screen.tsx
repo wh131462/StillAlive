@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
@@ -13,6 +13,7 @@ import { createThemedStyles } from '../../shared/theme/app-theme';
 import { LanPeerSidebar } from './lan-peer-sidebar';
 import { LanChatPane } from './lan-chat-pane';
 import { LanShareItemSheet, LanSyncScopeSheet, ManualConnectDialog } from './lan-sync-sheets';
+import { reportLanError } from './lan-errors';
 
 export default function LanSyncScreen() {
   const router = useRouter();
@@ -20,6 +21,7 @@ export default function LanSyncScreen() {
   const {
     activePeerId,
     connectToPeer,
+    refreshServiceState,
     sendSingleItem,
     setActivePeerId,
     startModuleSync,
@@ -29,11 +31,15 @@ export default function LanSyncScreen() {
   const [syncOpen, setSyncOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
 
+  useEffect(() => {
+    void refreshServiceState();
+  }, [refreshServiceState]);
+
   const handleManualConnect = async (host: string, port: number) => {
     try {
       await connectToPeer(host, port);
     } catch (cause) {
-      feedback.alert('连接失败', cause instanceof Error ? cause.message : '请检查 IP 和端口');
+      feedback.alert('连接失败', reportLanError('lan.connect.failed', cause, '无法连接到该设备，请确认对方已开启互联，且与本机处于同一局域网。', { host, port }));
       throw cause;
     }
   };
@@ -44,14 +50,14 @@ export default function LanSyncScreen() {
   ) => {
     if (!activePeerId) return;
     void startModuleSync(activePeerId, scopes, mode).catch((cause: unknown) => {
-      feedback.alert('同步失败', cause instanceof Error ? cause.message : '请稍后重试');
+      feedback.alert('同步失败', reportLanError('lan.sync.start.failed', cause, '无法开始同步，请确认对方设备仍处于连接状态后重试。'));
     });
   };
 
   const handleSendShare = (item: Parameters<typeof sendSingleItem>[1]) => {
     if (!activePeerId) return;
     void sendSingleItem(activePeerId, item).catch((cause: unknown) => {
-      feedback.alert('发送失败', cause instanceof Error ? cause.message : '请稍后重试');
+      feedback.alert('发送失败', reportLanError('lan.share.send.failed', cause, '发送失败，请确认对方设备仍处于连接状态后重试。'));
     });
   };
 

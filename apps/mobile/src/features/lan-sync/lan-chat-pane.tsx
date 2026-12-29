@@ -27,6 +27,7 @@ import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { AppKeyboardAvoidingView } from '../../shared/components/app-keyboard-avoiding-view';
 import { FileTypeIcon } from '../../shared/components/file-type-icon';
 import { classifyFileTypeVisual } from '../../shared/core/file-type-visual';
+import { reportLanError } from './lan-errors';
 import {
   cleanupStagedAttachment,
   clipboardEventHasAttachments,
@@ -347,7 +348,7 @@ export function LanChatPane({ onBack, onOpenSharePicker, onOpenSyncSheet, peerDe
           }
         })
         .catch((cause: unknown) => {
-          feedback.alert('粘贴失败', cause instanceof Error ? cause.message : '无法读取剪贴板内容');
+          feedback.alert('粘贴失败', reportLanError('lan.clipboard.read.failed', cause, '无法读取剪贴板内容。'));
         })
         .finally(() => {
           pastingRef.current = false;
@@ -383,7 +384,7 @@ export function LanChatPane({ onBack, onOpenSharePicker, onOpenSyncSheet, peerDe
       void materializeDomFiles(files)
         .then((staged) => appendStagedAttachments(staged))
         .catch((cause: unknown) => {
-          feedback.alert('添加文件失败', cause instanceof Error ? cause.message : '无法读取拖入文件');
+          feedback.alert('添加文件失败', reportLanError('lan.file.drop.failed', cause, '无法读取拖入的文件。'));
         });
     };
     node.addEventListener('dragover', onDragOver);
@@ -422,7 +423,7 @@ export function LanChatPane({ onBack, onOpenSharePicker, onOpenSyncSheet, peerDe
         stagedFilesRef.current = files;
         setStagedFiles(files);
       }
-      feedback.alert('发送失败', cause instanceof Error ? cause.message : '请稍后重试');
+      feedback.alert('发送失败', reportLanError('lan.message.send.failed', cause, '发送失败，请确认对方设备仍处于连接状态后重试。'));
     } finally {
       setSending(false);
       if (Platform.OS === 'web') {
@@ -445,7 +446,7 @@ export function LanChatPane({ onBack, onOpenSharePicker, onOpenSyncSheet, peerDe
       const picked = await pickLanAttachments();
       appendStagedAttachments(picked);
     } catch (cause) {
-      feedback.alert('选择文件失败', cause instanceof Error ? cause.message : '请稍后重试');
+      feedback.alert('选择文件失败', reportLanError('lan.file.pick.failed', cause, '无法选择文件，请稍后重试。'));
     }
   };
 
@@ -473,7 +474,7 @@ export function LanChatPane({ onBack, onOpenSharePicker, onOpenSyncSheet, peerDe
       const summary = await importReceivedFile(message, target);
       feedback.notice(summary);
     } catch (cause) {
-      feedback.alert('导入失败', cause instanceof Error ? cause.message : '请稍后重试');
+      feedback.alert('导入失败', reportLanError('lan.file.import.failed', cause, '导入失败，请稍后重试。'));
     }
   };
 
@@ -527,7 +528,7 @@ export function LanChatPane({ onBack, onOpenSharePicker, onOpenSyncSheet, peerDe
           ) : peer?.lastHost && peer?.lastPort ? (
             <Pressable
               accessibilityRole="button"
-              onPress={() => void connectToPeer(peer.lastHost!, peer.lastPort!).catch((cause: unknown) => feedback.alert('连接失败', cause instanceof Error ? cause.message : '请稍后重试'))}
+              onPress={() => void connectToPeer(peer.lastHost!, peer.lastPort!).catch((cause: unknown) => feedback.alert('连接失败', reportLanError('lan.connect.failed', cause, '无法连接到该设备，请确认对方已开启互联，且与本机处于同一局域网。', { host: peer.lastHost, port: peer.lastPort })))}
               style={[styles.headerTextBtn, styles.headerTextBtnPrimary]}
             >
               <Text style={styles.headerTextBtnPrimaryLabel}>连接</Text>
@@ -593,7 +594,7 @@ export function LanChatPane({ onBack, onOpenSharePicker, onOpenSyncSheet, peerDe
                   isGroupStart={item.isGroupStart}
                   message={message}
                   onImportFile={() => handleImportFile(message)}
-                  onImportShare={() => void importSharedItem(message).catch((cause: unknown) => feedback.alert('导入失败', cause instanceof Error ? cause.message : '请稍后重试'))}
+                  onImportShare={() => void importSharedItem(message).catch((cause: unknown) => feedback.alert('导入失败', reportLanError('lan.share.import.failed', cause, '导入失败，请确认对方设备仍处于连接状态后重试。')))}
                   onPreview={() => {
                     if (!message.fileUri || !message.fileName) return;
                     previewLanFile(router, {
@@ -608,7 +609,7 @@ export function LanChatPane({ onBack, onOpenSharePicker, onOpenSyncSheet, peerDe
                     if (!message.fileUri || !message.fileName) return;
                     void saveOrShareLanFile({ name: message.fileName, uri: message.fileUri, mimeType: message.fileMimeType })
                       .then((res) => { if (res === 'saved') feedback.notice('已保存文件'); })
-                      .catch((cause: unknown) => feedback.alert('保存失败', cause instanceof Error ? cause.message : '请稍后重试'));
+                      .catch((cause: unknown) => feedback.alert('保存失败', reportLanError('lan.file.save.failed', cause, '保存失败，请稍后重试。')));
                   }}
                   onTextAction={() => {
                     const text = message.textContent?.trim();
@@ -625,7 +626,7 @@ export function LanChatPane({ onBack, onOpenSharePicker, onOpenSyncSheet, peerDe
                         onPress: () => {
                           void savePost(text, [], today)
                             .then(() => feedback.notice('已保存为今日记录'))
-                            .catch((cause: unknown) => feedback.alert('保存失败', cause instanceof Error ? cause.message : '请稍后重试'));
+                            .catch((cause: unknown) => feedback.alert('保存失败', reportLanError('lan.file.save.failed', cause, '保存失败，请稍后重试。')));
                         },
                       },
                       { text: '取消', style: 'cancel' },

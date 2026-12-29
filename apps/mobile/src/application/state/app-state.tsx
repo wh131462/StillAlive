@@ -536,7 +536,7 @@ export function AppStateProvider({ children }: PropsWithChildren) {
       const hasValue = Boolean(contact.value.trim());
       return hasType !== hasValue;
     })) throw new Error('联系方式类型和内容不能为空');
-    const existing = people.find((person) => person.id === personId);
+    const existing = (await repository.listPeople()).find((person) => person.id === personId);
     if (!existing) throw new Error('要编辑的人物不存在');
     const customFields = changes.customFields ?? existing.customFields;
     const importantDates = changes.importantDates ?? existing.importantDates;
@@ -563,7 +563,7 @@ export function AppStateProvider({ children }: PropsWithChildren) {
     setPersonTagsState(await repository.listPersonTagAssignments());
     void syncBirthdayNotifications(storedPeople, await repository.getPreferences()).catch((cause) => writePersistentError('notifications.birthday.sync.background-failed', cause));
     if (previousAvatarId && previousAvatarId !== changes.avatarMediaId) await cleanupUnreferencedMedia([previousAvatarId]);
-  }, [cleanupUnreferencedMedia, people, repository, syncBirthdayNotifications]);
+  }, [cleanupUnreferencedMedia, repository, syncBirthdayNotifications]);
 
   const savePersonEvent = useCallback(async (event: PersonEvent) => {
     if (!event.title.trim()) throw new Error('事件标题不能为空');

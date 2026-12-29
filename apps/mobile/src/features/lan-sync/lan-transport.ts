@@ -8,6 +8,7 @@ import type {
   LanNodeInfo,
   LanPlatform,
   LanSendFileRequest,
+  LanSessionInfo,
   LanStartConfig,
   LanTransportEvent,
 } from '@still-alive/types';
@@ -18,6 +19,7 @@ interface NativeLanSyncModule {
   startAsync(config: LanStartConfig): Promise<LanNodeInfo>;
   stopAsync(): Promise<void>;
   getNodeInfoAsync(): Promise<LanNodeInfo | null>;
+  getSessionsAsync(): Promise<LanSessionInfo[]>;
   refreshDiscoveryAsync(): Promise<void>;
   connectAsync(host: string, port: number): Promise<void>;
   respondPairingAsync(sessionId: string, accept: boolean, trust: boolean): Promise<void>;
@@ -80,6 +82,7 @@ export function createLanTransportAdapter(): DesktopLanBridge | null {
     start: (config) => mod.startAsync(config),
     stop: () => mod.stopAsync(),
     getNodeInfo: () => mod.getNodeInfoAsync(),
+    getSessions: () => mod.getSessionsAsync(),
     refreshDiscovery: () => mod.refreshDiscoveryAsync(),
     connect: (host, port) => mod.connectAsync(host, port),
     respondPairing: (sessionId, accept, trust) => mod.respondPairingAsync(sessionId, accept, trust),

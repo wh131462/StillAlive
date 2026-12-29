@@ -7,6 +7,7 @@ import type { LanDiscoveredPeer, LanPeerRecord, LanPlatform, LanSessionInfo } fr
 import { useLanSync } from '../../application/lan-sync/lan-sync-provider';
 import { feedback } from '../../shared/feedback';
 import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { reportLanError } from './lan-errors';
 
 function platformLabel(platform: LanPlatform): string {
   switch (platform) {
@@ -76,7 +77,7 @@ export function LanPeerSidebar({ onOpenManualConnect, onSelectPeer, selectedPeer
   const renameDevice = () => {
     feedback.prompt('设备名称', '在局域网中向其他设备展示的名称', (value) => {
       void setDeviceName(value).catch((cause: unknown) => {
-        feedback.alert('修改失败', cause instanceof Error ? cause.message : '请稍后重试');
+        feedback.alert('修改失败', reportLanError('lan.device.rename.failed', cause, '修改设备名称失败，请稍后重试。'));
       });
     }, deviceName);
   };
@@ -84,7 +85,7 @@ export function LanPeerSidebar({ onOpenManualConnect, onSelectPeer, selectedPeer
   const connectPeer = (host: string, port: number, deviceId: string) => {
     onSelectPeer(deviceId);
     void connectToPeer(host, port).catch((cause: unknown) => {
-      feedback.alert('连接失败', cause instanceof Error ? cause.message : '请检查地址和网络');
+      feedback.alert('连接失败', reportLanError('lan.connect.failed', cause, '无法连接到该设备，请确认对方已开启互联，且与本机处于同一局域网。', { host, port }));
     });
   };
 
