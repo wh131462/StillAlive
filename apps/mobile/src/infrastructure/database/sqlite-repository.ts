@@ -713,7 +713,7 @@ export class SQLiteStillAliveRepository implements StillAliveRepository {
 
   async addAlbumMedia(item: AlbumMedia, media: Media): Promise<void> {
     await this.withTransaction(async (transaction) => {
-      await transaction.runAsync('INSERT INTO media (id, local_path, mime_type, width, height, checksum, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', media.id, media.localPath, media.mimeType, media.width, media.height, media.checksum, media.createdAt);
+      await transaction.runAsync('INSERT INTO media (id, local_path, mime_type, width, height, checksum, created_at, kind, original_name, size_bytes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', media.id, media.localPath, media.mimeType, media.width, media.height, media.checksum, media.createdAt, media.kind ?? mediaKindForMimeType(media.mimeType), media.originalName ?? null, media.sizeBytes ?? null);
       await transaction.runAsync('INSERT INTO album_media (album_id, media_id, sort_order, added_at) VALUES (?, ?, ?, ?)', item.albumId, item.mediaId, item.sortOrder, item.addedAt);
     });
   }
