@@ -1,6 +1,6 @@
 {
-  "versionCode": 44,
-  "versionName": "1.1.35",
-  "apkUrl": "https://github.com/wh131462/StillAlive/releases/download/android-v1.1.35/still-alive-pro-v1.1.35.apk",
-  "releaseNotes": "修复同一年出现两个农历生日时，时间线日历仅显示一个的问题，现可同时显示两个生日。"
+  "versionCode": 45,
+  "versionName": "1.1.36",
+  "apkUrl": "https://github.com/wh131462/StillAlive/releases/download/android-v1.1.36/still-alive-pro-v1.1.36.apk",
+  "releaseNotes": "相册支持保存视频，并新增“拍摄照片”“拍摄视频”两个独立入口，同时仍可从手机相册批量选择照片和视频。\n首页生日提醒、记录中选择人物等位置会显示相应人物的头像，头像也补充了无障碍描述。"
 }
