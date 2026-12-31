@@ -1,6 +1,6 @@
 {
-  "versionCode": 45,
-  "versionName": "1.1.36",
-  "apkUrl": "https://github.com/wh131462/StillAlive/releases/download/android-v1.1.36/still-alive-pro-v1.1.36.apk",
-  "releaseNotes": "相册支持保存视频，并新增“拍摄照片”“拍摄视频”两个独立入口，同时仍可从手机相册批量选择照片和视频。\n首页生日提醒、记录中选择人物等位置会显示相应人物的头像，头像也补充了无障碍描述。"
+  "versionCode": 46,
+  "versionName": "1.1.37",
+  "apkUrl": "https://github.com/wh131462/StillAlive/releases/download/android-v1.1.37/still-alive-pro-v1.1.37.apk",
+  "releaseNotes": "书架与书单启用全新精装封面，书摘页同步换新。\n阅读器界面升级，新增仿真翻页与进度拖动，书摘支持添加和编辑批注。\n音乐盒、歌单与播放详情页视觉焕新，默认封面改为黑胶唱片，当前曲目新增动态播放标识。"
 }
