@@ -1,6 +1,6 @@
 export type ColorThemeId = 'moss' | 'sand' | 'midnight';
 
-/** 桌面端书脊式侧栏的专属色彩：三套主题都保持深色底与纸色文字。 */
+/** 桌面端与纸面同色系的克制原生侧栏配色。 */
 export interface ChromeTokens {
   background: string;
   ink: string;
@@ -9,6 +9,7 @@ export interface ChromeTokens {
   line: string;
   active: string;
   activeInk: string;
+  hover: string;
 }
 
 export interface ColorTokens {
@@ -69,9 +70,10 @@ export const colorThemes: Record<ColorThemeId, ColorTokens> = {
       { background: '#847250', accent: '#F0E4CE', ink: '#FAF9F5' },
     ],
     chrome: {
-      background: '#173D30', ink: '#F4EFE0', inkMuted: 'rgba(244, 239, 224, 0.78)',
-      inkFaint: 'rgba(244, 239, 224, 0.64)', line: 'rgba(244, 239, 224, 0.16)',
-      active: '#F4EFE0', activeInk: '#173D30',
+      background: '#EAE9E1', ink: '#1D2420', inkMuted: '#4F5C54',
+      inkFaint: '#6B7870', line: '#DDDCD2',
+      active: '#DDE7E0', activeInk: '#174936',
+      hover: 'rgba(29, 36, 32, 0.055)',
     },
   },
   sand: {
@@ -92,9 +94,10 @@ export const colorThemes: Record<ColorThemeId, ColorTokens> = {
       { background: '#786776', accent: '#E7DEE6', ink: '#FBF7F0' },
     ],
     chrome: {
-      background: '#3A281D', ink: '#F7F0E0', inkMuted: 'rgba(247, 240, 224, 0.78)',
-      inkFaint: 'rgba(247, 240, 224, 0.64)', line: 'rgba(247, 240, 224, 0.16)',
-      active: '#F7F0E0', activeInk: '#3A281D',
+      background: '#EAE1D4', ink: '#2E261F', inkMuted: '#584B40',
+      inkFaint: '#766759', line: '#DCD1C2',
+      active: '#E8D8C8', activeInk: '#7D472E',
+      hover: 'rgba(46, 38, 31, 0.055)',
     },
   },
   midnight: {
@@ -115,9 +118,10 @@ export const colorThemes: Record<ColorThemeId, ColorTokens> = {
       { background: '#736E59', accent: '#9F9C8C', ink: '#102019' },
     ],
     chrome: {
-      background: '#0C1712', ink: '#E9F0E5', inkMuted: 'rgba(233, 240, 229, 0.78)',
-      inkFaint: 'rgba(233, 240, 229, 0.64)', line: 'rgba(233, 240, 229, 0.16)',
-      active: '#E9F0E5', activeInk: '#0C1712',
+      background: '#151C17', ink: '#F0F2EB', inkMuted: '#B2BEB4',
+      inkFaint: '#7F8D82', line: '#27322A',
+      active: '#22352A', activeInk: '#78C99A',
+      hover: 'rgba(240, 242, 235, 0.06)',
     },
   },
 };
@@ -133,10 +137,12 @@ export const colors = new Proxy({} as ColorTokens, {
 
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 20, xl: 28, xxl: 40 } as const;
 export const radius = { sm: 4, md: 12, lg: 14, xl: 24 } as const;
+const isBrowser = typeof globalThis !== 'undefined' && 'document' in globalThis;
+
 export const typography = {
-  display: 'serif',
-  body: 'sans-serif',
-  mono: 'monospace',
+  display: isBrowser ? 'ui-serif, "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", Georgia, serif' : 'serif',
+  body: isBrowser ? '-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif' : 'sans-serif',
+  mono: isBrowser ? 'ui-monospace, "SF Mono", Menlo, Consolas, monospace' : 'monospace',
   size: {
     meta: 11,
     caption: 12,

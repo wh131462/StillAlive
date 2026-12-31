@@ -31,6 +31,8 @@ export type BookLocationType = 'epub-cfi' | 'reflow-cfi' | 'pdf-page' | 'manual'
 export type ReaderTheme = 'paper' | 'warm' | 'green' | 'night';
 export type ReaderFontFamily = 'serif' | 'sans';
 export type ReaderFlow = 'paginated' | 'scrolled';
+export type ReaderSpread = 'single' | 'double';
+export type ReaderPageTurnMode = 'curl' | 'slide' | 'scroll';
 export type PersonRelationshipKind = 'parent' | 'child' | 'partner' | 'sibling' | 'other';
 export type PersonRelationshipNodeKind = 'self' | 'person' | 'placeholder';
 export type PersonPrivacyMode = 'normal' | 'private';
@@ -52,6 +54,8 @@ export interface ReadingPreferences {
   fontFamily: ReaderFontFamily;
   fontName: string | null;
   flow: ReaderFlow;
+  spread?: ReaderSpread;
+  pageTurnMode?: ReaderPageTurnMode;
   pdfScale: number;
   pdfHorizontal: boolean;
   pdfThemeEnabled: boolean;
