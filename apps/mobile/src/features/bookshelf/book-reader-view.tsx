@@ -7,13 +7,14 @@ import type { Annotation, Location, Section, Theme, Toc } from '@epubjs-react-na
 import type Pdf from 'react-native-pdf';
 import type { PdfRef, TableContent } from 'react-native-pdf';
 import type { Book, BookExcerpt, ReaderTheme, ReaderTocItem, ReadingPreferences } from '@still-alive/types';
-import type { BookLocator, ReaderLocationEvent, ReaderSelection, ReaderSurfaceHandle } from './book-reader';
-import { createEpubLocator, createPdfLocator, createReflowLocator } from './book-reader';
+import type { BookLocator, ReaderAnchor, ReaderLocationEvent, ReaderSelection, ReaderSurfaceHandle } from './book-reader';
+import { createEpubLocator, createPdfLocator, createReflowLocator, effectivePageTurnMode } from './book-reader';
 import { isReflowBookFormat, prepareReflowBook } from './book-reflow-cache';
 import { useEpubFileSystem } from './epub-file-system';
 import { readPdfBookMetadata } from '../../infrastructure/files/book-cover-thumbnail';
 import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
 import { DesktopBookReader } from './desktop-book-reader';
+import { MobilePageTurnOverlay, type PageTurnEvent } from './page-turn-stage';
 
 export interface BookReaderProps {
   book: Book;
@@ -22,7 +23,15 @@ export interface BookReaderProps {
   preferences: ReadingPreferences;
   contentPadding: { top: number; bottom: number };
   excerpts: BookExcerpt[];
-  palette: { background: string; text: string; muted: string; accent: string };
+  palette: {
+    background: string;
+    text: string;
+    muted: string;
+    accent: string;
+    highlightFill?: string;
+    highlightOpacity?: string;
+    highlightBlend?: string;
+  };
   onLocationChange(event: ReaderLocationEvent): void;
   onSelection(selection: ReaderSelection): void;
   onTocChange(toc: ReaderTocItem[]): void;
@@ -30,6 +39,9 @@ export interface BookReaderProps {
   onMetadata?(metadata: { title: string | null; author: string | null }): void;
   onError(message: string): void;
   onSingleTap(): void;
+  onExcerptPress?(excerpt: BookExcerpt, anchor: ReaderAnchor | null): void;
+  onSelectionDismiss?(): void;
+  onKeyCommand?(command: 'prev' | 'next' | 'toggle-chrome' | 'search' | 'toc'): void;
   sourceFormat?: 'epub' | 'reflow';
 }
 
@@ -72,13 +84,28 @@ const EpubBookReader = forwardRef<ReaderSurfaceHandle, BookReaderProps>(function
   const theme = useMemo(() => epubTheme(preferences, palette), [palette, preferences]);
   const fontFamily = useMemo(() => readerFontFamily(preferences), [preferences.fontFamily, preferences.fontName]);
   const initialThemeRef = useRef(theme);
-  const scrolled = preferences.flow === 'scrolled';
+  const pageTurnMode = effectivePageTurnMode(preferences);
+  const scrolled = pageTurnMode === 'scroll';
+  const turnSeqRef = useRef(0);
+  const [turnEvent, setTurnEvent] = useState<PageTurnEvent | null>(null);
   const initialAnnotations = useMemo(() => excerpts.flatMap<Annotation>((excerpt) => (excerpt.locationType === 'epub-cfi' || excerpt.locationType === 'reflow-cfi') && excerpt.location?.match(/^(?:epubcfi\(|reflow:)/) ? [{ type: 'highlight', cfiRange: excerpt.location.replace(/^reflow:/, ''), cfiRangeText: excerpt.text, sectionIndex: 0, data: { excerptId: excerpt.id }, styles: { color: palette.accent, opacity: 0.28 } }] : []), [excerpts, palette.accent]);
   const currentChapter = section ? { href: section.href, title: section.label } : { href: initialLocator?.type === 'epub-cfi' || initialLocator?.type === 'reflow-cfi' ? initialLocator.href : null, title: initialLocator?.type === 'epub-cfi' || initialLocator?.type === 'reflow-cfi' ? initialLocator.chapterTitle : null };
 
   useImperativeHandle(ref, () => ({
-    previous: goPrevious,
-    next: goNext,
+    previous: () => {
+      if (pageTurnMode !== 'scroll') {
+        turnSeqRef.current += 1;
+        setTurnEvent({ seq: turnSeqRef.current, direction: 'prev' });
+      }
+      goPrevious();
+    },
+    next: () => {
+      if (pageTurnMode !== 'scroll') {
+        turnSeqRef.current += 1;
+        setTurnEvent({ seq: turnSeqRef.current, direction: 'next' });
+      }
+      goNext();
+    },
     goTo: (locator) => {
       if (locator.type !== 'epub-cfi' && locator.type !== 'reflow-cfi') return;
       if (locator.cfi) {
@@ -97,7 +124,11 @@ const EpubBookReader = forwardRef<ReaderSurfaceHandle, BookReaderProps>(function
         goToLocation(href);
       }
     },
-  }), [goNext, goPrevious, goToLocation, injectJavascript, scrolled]);
+    goToProgress: (ratio: number) => {
+      const clamped = Math.max(0, Math.min(1, Number.isFinite(ratio) ? ratio : 0));
+      injectJavascript(`(function(){var r=${clamped};if(book&&book.locations&&book.locations.length&&book.locations.length()>0){var cfi=book.locations.cfiFromPercentage(r);if(cfi)rendition.display(cfi);}else if(book&&book.spine&&book.spine.spineItems&&book.spine.spineItems.length){var len=book.spine.spineItems.length;var idx=Math.min(len-1,Math.max(0,Math.floor(r*len)));var item=book.spine.get(idx);if(item)rendition.display(item.href);}})(); true`);
+    },
+  }), [goNext, goPrevious, goToLocation, injectJavascript, pageTurnMode, scrolled]);
 
   useEffect(() => {
     changeTheme(theme);
@@ -160,6 +191,17 @@ const EpubBookReader = forwardRef<ReaderSurfaceHandle, BookReaderProps>(function
           renderOpeningBookComponent={() => <LoadingReader label="正在排版" color={palette.muted} />}
           openingBookComponentContainerStyle={{ width: dimensions.width, height: dimensions.height, backgroundColor: palette.background }}
         />
+        <MobilePageTurnOverlay
+          mode={pageTurnMode}
+          palette={{
+            background: palette.background,
+            surface: palette.background,
+            line: `${palette.muted}33`,
+            accent: palette.accent,
+            isNight: palette.highlightBlend === 'screen',
+          }}
+          turnEvent={turnEvent}
+        />
       </View>
     </View>
   );
@@ -172,7 +214,11 @@ const PdfBookReader = forwardRef<ReaderSurfaceHandle, BookReaderProps>(function 
   const pagePropRef = useRef(initialPageRef.current);
   const pageCountRef = useRef(initialLocator?.type === 'pdf-page' ? initialLocator.pageCount : null);
   const tocRef = useRef<ReaderTocItem[]>([]);
-  const horizontalRef = useRef(preferences.pdfHorizontal);
+  const horizontalRef = useRef(effectivePageTurnMode(preferences) !== 'scroll');
+  const pageTurnMode = effectivePageTurnMode(preferences);
+  const horizontal = pageTurnMode !== 'scroll';
+  const turnSeqRef = useRef(0);
+  const [turnEvent, setTurnEvent] = useState<PageTurnEvent | null>(null);
   const pdfRef = useRef<PdfRef>(null);
   const selectionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [activeScale, setActiveScale] = useState(preferences.pdfScale);
@@ -183,8 +229,8 @@ const PdfBookReader = forwardRef<ReaderSurfaceHandle, BookReaderProps>(function 
     setActiveScale(preferences.pdfScale);
   }, [preferences.pdfScale]);
 
-  if (horizontalRef.current !== preferences.pdfHorizontal) {
-    horizontalRef.current = preferences.pdfHorizontal;
+  if (horizontalRef.current !== horizontal) {
+    horizontalRef.current = horizontal;
     pagePropRef.current = currentPageRef.current;
   }
 
@@ -208,8 +254,20 @@ const PdfBookReader = forwardRef<ReaderSurfaceHandle, BookReaderProps>(function 
   }, [onMetadata, uri]);
 
   useImperativeHandle(ref, () => ({
-    previous: () => pdfRef.current?.setPage(Math.max(1, currentPageRef.current - 1)),
-    next: () => pdfRef.current?.setPage(Math.min(pageCountRef.current ?? currentPageRef.current + 1, currentPageRef.current + 1)),
+    previous: () => {
+      if (pageTurnMode !== 'scroll') {
+        turnSeqRef.current += 1;
+        setTurnEvent({ seq: turnSeqRef.current, direction: 'prev' });
+      }
+      pdfRef.current?.setPage(Math.max(1, currentPageRef.current - 1));
+    },
+    next: () => {
+      if (pageTurnMode !== 'scroll') {
+        turnSeqRef.current += 1;
+        setTurnEvent({ seq: turnSeqRef.current, direction: 'next' });
+      }
+      pdfRef.current?.setPage(Math.min(pageCountRef.current ?? currentPageRef.current + 1, currentPageRef.current + 1));
+    },
     goTo: (locator) => {
       if (locator.type === 'pdf-page') pdfRef.current?.setPage(Math.min(locator.pageCount ?? pageCountRef.current ?? locator.page, Math.max(1, locator.page)));
     },
@@ -217,7 +275,14 @@ const PdfBookReader = forwardRef<ReaderSurfaceHandle, BookReaderProps>(function 
       const nextScale = clampScale(scale);
       setActiveScale(nextScale);
     },
-  }), []);
+    goToProgress: (ratio: number) => {
+      const count = pageCountRef.current;
+      if (!count || count < 1) return;
+      const clamped = Math.max(0, Math.min(1, Number.isFinite(ratio) ? ratio : 0));
+      const targetPage = Math.max(1, Math.min(count, Math.round(1 + clamped * (count - 1))));
+      pdfRef.current?.setPage(targetPage);
+    },
+  }), [pageTurnMode]);
 
   const emitLocation = (nextPage: number, nextPageCount: number | null) => {
     const count = nextPageCount && nextPageCount > 0 ? nextPageCount : null;
@@ -239,14 +304,14 @@ const PdfBookReader = forwardRef<ReaderSurfaceHandle, BookReaderProps>(function 
           scale={activeScale}
           minScale={1}
           maxScale={5}
-          horizontal={preferences.pdfHorizontal}
-          enablePaging={preferences.pdfHorizontal}
+          horizontal={horizontal}
+          enablePaging={horizontal}
           enableAntialiasing
           enableDoubleTapZoom
           enableAnnotationRendering
           enableTextSelection
           fitPolicy={0}
-          spacing={preferences.pdfHorizontal ? 0 : 8}
+          spacing={horizontal ? 0 : 8}
           scrollEnabled
           showsHorizontalScrollIndicator={false}
           showsVerticalScrollIndicator={false}
@@ -275,6 +340,17 @@ const PdfBookReader = forwardRef<ReaderSurfaceHandle, BookReaderProps>(function 
          style={[styles.readerFill, styles.pdfDocument]}
         />
         {loaded && pdfAppearance.overlay ? <View style={[[styles.pdfThemeOverlay, pdfAppearance.overlay], { pointerEvents: 'none' }]} /> : null}
+        <MobilePageTurnOverlay
+          mode={pageTurnMode}
+          palette={{
+            background: palette.background,
+            surface: palette.background,
+            line: `${palette.muted}33`,
+            accent: palette.accent,
+            isNight: preferences.theme === 'night',
+          }}
+          turnEvent={turnEvent}
+        />
       </View>
     </View>
   );

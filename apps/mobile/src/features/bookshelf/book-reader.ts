@@ -1,4 +1,4 @@
-import type { Book, BookExcerpt, BookFormat, BookParseStatus, ReaderTocItem, ReadingPreferences } from '@still-alive/types';
+import type { Book, BookExcerpt, BookFormat, BookParseStatus, ReaderPageTurnMode, ReaderTocItem, ReadingPreferences } from '@still-alive/types';
 
 export type BookLocator =
   | { type: 'epub-cfi'; cfi: string; href: string | null; chapterTitle: string | null; progression: number }
@@ -18,11 +18,25 @@ export interface ReaderCapabilities {
   zoom: boolean;
 }
 
+export interface ReaderAnchor {
+  x: number;
+  y: number;
+  bottom: number;
+}
+
+export interface ReaderSearchMatch {
+  id: string;
+  locator: BookLocator;
+  chapterTitle: string | null;
+  snippet: string;
+}
+
 export interface ReaderSelection {
   text: string;
   locator: BookLocator;
   contextBefore: string | null;
   contextAfter: string | null;
+  anchor?: ReaderAnchor | null;
 }
 
 export interface ReaderLocationEvent {
@@ -38,6 +52,9 @@ export interface ReaderSurfaceHandle {
   next(): void;
   goTo(locator: BookLocator): void;
   setZoom?(scale: number): void;
+  clearSelection?(): void;
+  goToProgress?(ratio: number): void;
+  search?(query: string): Promise<ReaderSearchMatch[]>;
 }
 
 export interface BookReaderAdapter {
@@ -117,10 +134,28 @@ export const DEFAULT_READING_PREFERENCES: ReadingPreferences = {
   fontFamily: 'serif',
   fontName: null,
   flow: 'paginated',
+  spread: 'single',
+  pageTurnMode: 'slide',
   pdfScale: 1,
   pdfHorizontal: false,
   pdfThemeEnabled: true,
 };
+
+export function effectivePageTurnMode(preferences: Pick<ReadingPreferences, 'flow' | 'pageTurnMode'>): ReaderPageTurnMode {
+  if (preferences.pageTurnMode === 'curl' || preferences.pageTurnMode === 'slide' || preferences.pageTurnMode === 'scroll') {
+    return preferences.pageTurnMode;
+  }
+  return preferences.flow === 'scrolled' ? 'scroll' : 'slide';
+}
+
+export function applyPageTurnMode(preferences: ReadingPreferences, mode: ReaderPageTurnMode): ReadingPreferences {
+  return {
+    ...preferences,
+    pageTurnMode: mode,
+    flow: mode === 'scroll' ? 'scrolled' : 'paginated',
+    pdfHorizontal: mode !== 'scroll',
+  };
+}
 
 export function readingPreferencesForBook(json: string, bookId: string): ReadingPreferences {
   try {
@@ -215,6 +250,10 @@ export function pageFromBookLocation(location: string | null): number {
 
 function sanitizePreferences(value: unknown): ReadingPreferences {
   const candidate = value && typeof value === 'object' && !Array.isArray(value) ? value as Partial<ReadingPreferences> : {};
+  const explicitMode = candidate.pageTurnMode === 'curl' || candidate.pageTurnMode === 'slide' || candidate.pageTurnMode === 'scroll'
+    ? candidate.pageTurnMode
+    : null;
+  const pageTurnMode: ReaderPageTurnMode = explicitMode ?? (candidate.flow === 'scrolled' ? 'scroll' : 'slide');
   return {
     theme: candidate.theme === 'warm' || candidate.theme === 'green' || candidate.theme === 'night' ? candidate.theme : 'paper',
     showStatusBar: candidate.showStatusBar === true,
@@ -225,9 +264,11 @@ function sanitizePreferences(value: unknown): ReadingPreferences {
     pageMargin: clampNumber(candidate.pageMargin, 12, 44, DEFAULT_READING_PREFERENCES.pageMargin),
     fontFamily: candidate.fontFamily === 'sans' ? 'sans' : 'serif',
     fontName: sanitizeFontName(candidate.fontName),
-    flow: candidate.flow === 'scrolled' ? 'scrolled' : DEFAULT_READING_PREFERENCES.flow,
+    flow: pageTurnMode === 'scroll' ? 'scrolled' : 'paginated',
+    spread: candidate.spread === 'double' ? 'double' : 'single',
+    pageTurnMode,
     pdfScale: clampNumber(candidate.pdfScale, 1, 5, DEFAULT_READING_PREFERENCES.pdfScale),
-    pdfHorizontal: candidate.pdfHorizontal === true,
+    pdfHorizontal: explicitMode ? explicitMode !== 'scroll' : candidate.pdfHorizontal === true,
     pdfThemeEnabled: candidate.pdfThemeEnabled !== false,
   };
 }
