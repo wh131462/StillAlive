@@ -6,7 +6,7 @@ import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import { useAppState } from '../state/app-state';
 import { personDisplayName } from '../../features/people/person-profile';
 import { withoutEmbeddedAttachments } from '../../features/journal/embedded-media';
-import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { createThemedStyles, floatingShadow, TABULAR_NUMS } from '../../shared/theme/app-theme';
 
 interface DesktopCommandMenuProps {
   onClose(): void;
@@ -34,6 +34,7 @@ const PAGE_ITEMS: Array<{ title: string; subtitle: string; href: string }> = [
   { title: '书架', subtitle: '电子书与阅读进度', href: '/bookshelf' },
   { title: '音乐', subtitle: '本地音乐与播放队列', href: '/music-box' },
   { title: '账本', subtitle: '收入与支出记录', href: '/ledger' },
+  { title: '互联', subtitle: '局域网文件互传与同步', href: '/lan-sync' },
   { title: '对话', subtitle: 'AI 对话与设置', href: '/ai' }
 ];
 
@@ -60,6 +61,7 @@ export function DesktopCommandMenu({ onClose, onNewPost, onToggleSidebar }: Desk
   const [activeIndex, setActiveIndex] = useState(0);
   const activeIndexRef = useRef(0);
   activeIndexRef.current = activeIndex;
+  const itemRefs = useRef<Map<number, View | null>>(new Map());
 
   const items = useMemo<CommandItem[]>(() => {
     const pages: CommandItem[] = PAGE_ITEMS.map((page) => ({
@@ -88,7 +90,9 @@ export function DesktopCommandMenu({ onClose, onNewPost, onToggleSidebar }: Desk
       id: `person:${person.id}`,
       kind: '人物',
       title: personDisplayName(person),
-      subtitle: person.birthday ? `生日 ${person.birthday}` : '人物档案',
+      subtitle: person.birthday
+        ? `生日 ${person.birthday.calendar === 'lunar' ? '农历 ' : ''}${person.birthday.isLeapMonth ? '闰' : ''}${person.birthday.month}月${person.birthday.day}日`
+        : '人物档案',
       run: () => router.push(`/person/${person.id}`)
     }));
     const all = [...pages, ...actions, ...postItems, ...personItems];
@@ -98,6 +102,11 @@ export function DesktopCommandMenu({ onClose, onNewPost, onToggleSidebar }: Desk
   }, [onNewPost, onToggleSidebar, people, posts, query, router]);
 
   useEffect(() => setActiveIndex(0), [query]);
+
+  useEffect(() => {
+    const node = itemRefs.current.get(activeIndex) as unknown as { scrollIntoView?: (options?: ScrollIntoViewOptions) => void } | null;
+    node?.scrollIntoView?.({ block: 'nearest' });
+  }, [activeIndex]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -157,15 +166,19 @@ export function DesktopCommandMenu({ onClose, onNewPost, onToggleSidebar }: Desk
               accessibilityLabel={`${item.kind}：${item.title}`}
               accessibilityRole="button"
               key={item.id}
+              onHoverIn={() => setActiveIndex(index)}
               onPress={() => activate(item)}
-             style={[styles.resultRow, index === activeIndex && styles.resultRowActive]}
+              ref={(node) => { itemRefs.current.set(index, node); }}
+              style={[styles.resultRow, index === activeIndex && styles.resultRowActive]}
             >
-              <Text style={[styles.resultKind, index === activeIndex && styles.resultKindActive]}>{item.kind}</Text>
+              <View style={[styles.resultKindPill, index === activeIndex && styles.resultKindPillActive]}>
+                <Text style={[styles.resultKind, index === activeIndex && styles.resultKindActive]}>{item.kind}</Text>
+              </View>
               <View style={styles.resultCopy}>
                 <Text numberOfLines={1} style={styles.resultTitle}>{item.title}</Text>
                 <Text numberOfLines={1} style={styles.resultSubtitle}>{item.subtitle}</Text>
               </View>
-              <Text style={styles.resultEnter}>↵</Text>
+              {index === activeIndex ? <Text style={styles.resultEnter}>↵</Text> : null}
             </Pressable>
           ))}
         </ScrollView>
@@ -193,12 +206,13 @@ const styles = createThemedStyles(() => StyleSheet.create({
   panel: {
     width: '100%',
     maxWidth: 620,
-    maxHeight: 540,
+    maxHeight: 520,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: radius.lg,
-    backgroundColor: colors.sheet
+    borderRadius: 12,
+    backgroundColor: colors.sheet,
+    ...floatingShadow(),
   },
   inputRow: {
     minHeight: 52,
@@ -228,27 +242,35 @@ const styles = createThemedStyles(() => StyleSheet.create({
   results: { maxHeight: 420 },
   empty: { padding: spacing.lg, color: colors.inkFaint, fontSize: typography.size.body },
   resultRow: {
-    minHeight: 52,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingVertical: 6,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.lineSoft
   },
   resultRowActive: { backgroundColor: colors.lifeLight },
+  resultKindPill: {
+    minWidth: 38,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    backgroundColor: colors.sheetSubtle,
+    alignItems: 'center',
+  },
+  resultKindPillActive: { backgroundColor: colors.paper },
   resultKind: {
-    width: 34,
     color: colors.inkFaint,
-    fontSize: typography.size.meta,
-    fontWeight: '700',
+    fontSize: 10.5,
+    fontWeight: '600',
     textAlign: 'center'
   },
   resultKindActive: { color: colors.life },
   resultCopy: { flex: 1, minWidth: 0 },
-  resultTitle: { color: colors.ink, fontSize: typography.size.body, fontWeight: '600' },
-  resultSubtitle: { marginTop: 2, color: colors.inkFaint, fontSize: typography.size.caption, ...TABULAR_NUMS },
+  resultTitle: { color: colors.ink, fontSize: 13.5, fontWeight: '600' },
+  resultSubtitle: { marginTop: 1, color: colors.inkFaint, fontSize: 11.5, ...TABULAR_NUMS },
   resultEnter: { color: colors.inkFaint, fontSize: 14 },
   footer: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderTopWidth: 1, borderTopColor: colors.lineSoft },
   footerText: { color: colors.inkFaint, fontSize: typography.size.meta }

@@ -104,6 +104,7 @@ function DesktopDialog({ accessibilityLabel, accessibilityRole, backdropStyle, c
   const flattenedSheetStyle = StyleSheet.flatten(sheetStyle) ?? {};
   const hasTopInset = flattenedSheetStyle.paddingTop !== undefined || flattenedSheetStyle.padding !== undefined || flattenedSheetStyle.paddingVertical !== undefined;
   const hasBottomInset = flattenedSheetStyle.paddingBottom !== undefined || flattenedSheetStyle.padding !== undefined || flattenedSheetStyle.paddingVertical !== undefined;
+  const normalizedLabel = accessibilityLabel?.replace('，向下拖动关闭', '，按 Escape 关闭');
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -120,7 +121,7 @@ function DesktopDialog({ accessibilityLabel, accessibilityRole, backdropStyle, c
     <Modal animationType="fade" onRequestClose={dismissDisabled ? () => undefined : (onRequestClose ?? onClose)} transparent visible={open}>
       <View style={[styles.dialogBackdrop, backdropStyle]}>
         <Pressable accessible={false} onPress={dismissDisabled ? undefined : onClose} style={styles.dialogDismiss} />
-        <View accessibilityLabel={accessibilityLabel} accessibilityRole={accessibilityRole} accessibilityViewIsModal style={[sheetStyle, styles.dialogSheet, !hasTopInset && styles.dialogTopInset, !hasBottomInset && styles.dialogBottomInset, desktopSheetStyle]}>
+        <View accessibilityLabel={normalizedLabel} accessibilityRole={accessibilityRole} accessibilityViewIsModal style={[sheetStyle, styles.dialogSheet, !hasTopInset && styles.dialogTopInset, !hasBottomInset && styles.dialogBottomInset, desktopSheetStyle]}>
           {children}
         </View>
       </View>
@@ -152,11 +153,11 @@ const styles = createThemedStyles(() => ({
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: radius.lg,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    borderBottomLeftRadius: radius.lg,
-    borderBottomRightRadius: radius.lg,
+    borderRadius: 12,
+    borderTopLeftRadius: 12,
+    borderTopRightRadius: 12,
+    borderBottomLeftRadius: 12,
+    borderBottomRightRadius: 12,
     backgroundColor: colors.sheet,
     ...floatingShadow()
   },

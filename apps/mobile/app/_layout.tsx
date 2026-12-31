@@ -134,10 +134,11 @@ async function initializeDatabase(database: Parameters<typeof migrateDatabase>[0
 
 function ThemedNavigator() {
   const { preferences, ready } = useAppState();
-  const [launchScreenVisible, setLaunchScreenVisible] = useState(true);
+  const desktop = isDesktopShell();
+  const [launchScreenVisible, setLaunchScreenVisible] = useState(!desktop);
   const finishLaunch = useCallback(() => setLaunchScreenVisible(false), []);
   applyColorTheme(preferences.appearanceTheme);
-  setHapticsEnabled(!isDesktopShell() && preferences.hapticsEnabled);
+  setHapticsEnabled(!desktop && preferences.hapticsEnabled);
   const navigator = (
     <Stack screenOptions={{ contentStyle: { backgroundColor: colors.paper }, headerShown: false }}>
       <Stack.Screen name="ai" options={{ animation: 'slide_from_bottom', animationDuration: 280, gestureEnabled: false }} />
@@ -152,9 +153,9 @@ function ThemedNavigator() {
       <StatusBar
        style={launchScreenVisible || preferences.appearanceTheme === 'midnight' ? 'light' : 'dark'}
       />
-      {isDesktopShell() ? <DesktopShell>{navigator}</DesktopShell> : navigator}
-      {!launchScreenVisible ? <AutomaticUpdateChecker /> : null}
-      {!launchScreenVisible ? <NotificationReminderPrompt /> : null}
+      {desktop ? <DesktopShell>{navigator}</DesktopShell> : navigator}
+      {ready && !launchScreenVisible ? <AutomaticUpdateChecker /> : null}
+      {ready && !launchScreenVisible ? <NotificationReminderPrompt /> : null}
       {launchScreenVisible ? <LaunchScreen onFinish={finishLaunch} ready={ready} /> : null}
     </>
   );

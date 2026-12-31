@@ -8,6 +8,7 @@ import { registerFeedbackPresenter } from '../shared/feedback';
 import type { FeedbackAlertRequest, FeedbackButton, FeedbackNoticeRequest, FeedbackPromptRequest, FeedbackRequest } from '../shared/feedback';
 import { createThemedStyles, floatingShadow } from '../shared/theme/app-theme';
 import { FeedbackDialog } from '../shared/components/feedback-dialog';
+import { isDesktopShell } from '../infrastructure/platform/desktop/desktop-bridge';
 
 export function FeedbackProvider({ children }: PropsWithChildren) {
   const [request, setRequest] = useState<FeedbackAlertRequest | FeedbackPromptRequest | null>(null);
@@ -69,6 +70,7 @@ export function FeedbackProvider({ children }: PropsWithChildren) {
 
 function FeedbackModal({ request, onClose, onPress }: { request: FeedbackAlertRequest | FeedbackPromptRequest | null; onClose(): void; onPress(button?: FeedbackButton, value?: string): void }) {
   const [value, setValue] = useState('');
+  const desktop = isDesktopShell();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const messageMaxHeight = Math.max(180, height - insets.top - insets.bottom - 360);
@@ -82,22 +84,25 @@ function FeedbackModal({ request, onClose, onPress }: { request: FeedbackAlertRe
   const visibleButtons = buttons.length ? buttons : [{ text: request.kind === 'prompt' ? '取消' : '知道了', style: 'default' as const }];
   const hasDestructive = visibleButtons.some((button) => button.style === 'destructive');
   const hasError = hasDestructive || /失败|错误|无法|不存在|无效|不足|不支持|未完成/.test(request.title);
+  const horizontalDesktopActions = desktop && (request.kind === 'prompt' || visibleButtons.length <= 3);
 
   return (
     <FeedbackDialog onRequestClose={onClose}>
-      <View style={[styles.badge, hasError && styles.badgeDanger]}>
-        <SymbolView name={{ android: hasError ? 'warning' : 'info', ios: hasError ? 'exclamationmark.triangle' : 'info.circle', web: hasError ? 'warning' : 'info' }} size={20} tintColor={hasError ? colors.danger : colors.life} type="hierarchical" />
+      <View style={desktop ? styles.desktopHeader : undefined}>
+        <View style={[styles.badge, desktop && styles.desktopBadge, hasError && styles.badgeDanger]}>
+          <SymbolView name={{ android: hasError ? 'warning' : 'info', ios: hasError ? 'exclamationmark.triangle' : 'info.circle', web: hasError ? 'warning' : 'info' }} size={desktop ? 17 : 20} tintColor={hasError ? colors.danger : colors.life} type="hierarchical" />
+        </View>
+        <Text style={[styles.title, desktop && styles.desktopTitle]}>{request.title}</Text>
       </View>
-      <Text style={styles.title}>{request.title}</Text>
       {request.message ? <ScrollView bounces={false} contentContainerStyle={styles.messageContent} nestedScrollEnabled persistentScrollbar showsVerticalScrollIndicator scrollIndicatorInsets={{ right: 1 }} style={[styles.messageScroll, { maxHeight: messageMaxHeight }]}><Text style={styles.message}>{request.message}</Text></ScrollView> : null}
-      {request.kind === 'prompt' ? <TextInput autoFocus onChangeText={setValue} onSubmitEditing={() => onPress(undefined, value)} placeholder="请输入" placeholderTextColor={colors.inkFaint} returnKeyType="done" selectTextOnFocus style={styles.input} value={value} /> : null}
-      <View style={styles.actions}>
+      {request.kind === 'prompt' ? <TextInput autoFocus onChangeText={setValue} onSubmitEditing={() => onPress(undefined, value)} placeholder="请输入" placeholderTextColor={colors.inkFaint} returnKeyType="done" selectTextOnFocus style={[styles.input, desktop && styles.desktopInput]} value={value} /> : null}
+      <View style={[styles.actions, desktop && styles.desktopActions, horizontalDesktopActions && styles.desktopActionsRow]}>
         {request.kind === 'prompt' ? (
           <>
-            <FeedbackButtonView button={{ text: '取消', style: 'cancel' }} onPress={() => onClose()} />
-            <FeedbackButtonView button={{ text: '保存', style: 'default' }} onPress={() => onPress(undefined, value)} />
+            <FeedbackButtonView button={{ text: '取消', style: 'cancel' }} desktop={desktop} onPress={() => onClose()} />
+            <FeedbackButtonView button={{ text: '保存', style: 'default' }} desktop={desktop} onPress={() => onPress(undefined, value)} />
           </>
-        ) : visibleButtons.map((button, index) => <FeedbackButtonView button={button} key={`${button.text}-${index}`} onPress={() => onPress(button)} />)}
+        ) : visibleButtons.map((button, index) => <FeedbackButtonView button={button} desktop={desktop} key={`${button.text}-${index}`} onPress={() => onPress(button)} />)}
       </View>
     </FeedbackDialog>
   );
@@ -132,8 +137,12 @@ function QuietNotice({ request, onHide }: { request: FeedbackNoticeRequest | nul
   }, [onHide, opacity, request, translateY]);
 
   if (!request) return null;
+  const desktop = isDesktopShell();
+  const hasBottomBar = desktop && typeof document !== 'undefined'
+    && Boolean(document.querySelector('[data-testid="desktop-music-bar"], [data-testid="desktop-reader-progress-dock"]'));
+  const noticeBottom = desktop ? (hasBottomBar ? 84 : 24) : insets.bottom + 88;
   return (
-    <View style={[[styles.noticeLayer, { bottom: insets.bottom + 88 }], { pointerEvents: 'none' }]}>
+    <View style={[[styles.noticeLayer, { bottom: noticeBottom }], { pointerEvents: 'none' }]}>
       <Animated.View accessibilityLabel={request.message} accessibilityLiveRegion="polite" accessible style={[styles.notice, { opacity, transform: [{ translateY }] }]}>
         <Text style={styles.noticeText}>{request.message}</Text>
       </Animated.View>
@@ -141,22 +150,29 @@ function QuietNotice({ request, onHide }: { request: FeedbackNoticeRequest | nul
   );
 }
 
-function FeedbackButtonView({ button, onPress }: { button: FeedbackButton; onPress(): void }) {
+function FeedbackButtonView({ button, desktop, onPress }: { button: FeedbackButton; desktop: boolean; onPress(): void }) {
   const destructive = button.style === 'destructive';
   const cancel = button.style === 'cancel';
-  return <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.button, destructive ? styles.buttonDanger : cancel ? styles.buttonCancel : styles.buttonPrimary, pressed && styles.buttonPressed]}><Text style={[styles.buttonText, destructive ? styles.buttonDangerText : cancel ? styles.buttonCancelText : styles.buttonPrimaryText]}>{button.text}</Text></Pressable>;
+  return <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.button, desktop && styles.desktopButton, destructive ? styles.buttonDanger : cancel ? styles.buttonCancel : styles.buttonPrimary, pressed && styles.buttonPressed]}><Text style={[styles.buttonText, destructive ? styles.buttonDangerText : cancel ? styles.buttonCancelText : styles.buttonPrimaryText]}>{button.text}</Text></Pressable>;
 }
 
 const styles = createThemedStyles(() => ({
   badge: { width: 40, height: 40, marginBottom: spacing.md, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: colors.lifeLight },
+  desktopHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  desktopBadge: { width: 32, height: 32, marginBottom: 0, borderRadius: 8 },
   badgeDanger: { backgroundColor: colors.dangerLight },
   title: { color: colors.ink, fontFamily: typography.display, fontSize: 21, lineHeight: 27 },
+  desktopTitle: { flex: 1, fontSize: 17, lineHeight: 23, fontWeight: '600' },
   messageScroll: { minHeight: 0, marginTop: spacing.sm, flexGrow: 0, flexShrink: 1 },
   messageContent: { paddingRight: spacing.xs },
   message: { color: colors.inkSoft, fontSize: typography.size.caption, lineHeight: 21 },
   input: { minHeight: 48, marginTop: spacing.md, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 12, color: colors.ink, backgroundColor: colors.paper, fontSize: typography.size.body },
+  desktopInput: { minHeight: 36, borderRadius: 8, paddingHorizontal: 10 },
   actions: { marginTop: spacing.lg, gap: spacing.sm, flexShrink: 0 },
+  desktopActions: { marginTop: 18, gap: 8 },
+  desktopActionsRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end' },
   button: { minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: 12 },
+  desktopButton: { minHeight: 34, paddingHorizontal: 14, borderRadius: 8 },
   buttonPrimary: { backgroundColor: colors.life },
   buttonCancel: { backgroundColor: colors.sheetSubtle },
   buttonDanger: { backgroundColor: colors.dangerLight, borderWidth: 1, borderColor: colors.dangerLine },
@@ -165,7 +181,7 @@ const styles = createThemedStyles(() => ({
   buttonCancelText: { color: colors.inkSoft },
   buttonDangerText: { color: colors.danger },
   buttonPressed: { opacity: 0.68 },
-  noticeLayer: { position: 'absolute', left: 0, right: 0, alignItems: 'center', zIndex: 30 },
+  noticeLayer: { position: 'absolute', left: 0, right: 0, alignItems: 'center', zIndex: 80 },
   notice: { maxWidth: '86%', minHeight: 40, paddingHorizontal: 16, paddingVertical: 10, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: colors.ink, ...floatingShadow(), elevation: 4 },
   noticeText: { color: colors.paper, fontSize: 12, lineHeight: 17, fontWeight: '600', textAlign: 'center' },
 }));

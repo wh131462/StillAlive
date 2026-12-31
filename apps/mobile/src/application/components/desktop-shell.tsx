@@ -1,17 +1,18 @@
 import { usePathname, useRouter, type RelativePathString } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type PropsWithChildren } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import { getDesktopBridge } from '../../infrastructure/platform/desktop/desktop-bridge';
 import { createThemedStyles } from '../../shared/theme/app-theme';
+import { DESKTOP_HEADER_HEIGHT, DESKTOP_SECONDARY_RAIL_WIDTH, DESKTOP_SIDEBAR_COLLAPSED_WIDTH, DESKTOP_SIDEBAR_WIDTH } from '../../shared/theme/desktop-layout';
 import { useAi } from '../ai/ai-provider';
 import { useAppState } from '../state/app-state';
 import { feedback } from '../../shared/feedback';
 import { InitialAvatar } from '../../shared/components/initial-avatar';
+import { DesktopContextMenu } from '../../shared/components/desktop-context-menu';
 import { DesktopCommandMenu } from './desktop-command-menu';
-import { DesktopContextMenu } from './desktop-context-menu';
-import { DesktopSplitPane } from './desktop-split-pane';
+import { DesktopResizeHandle, DesktopSplitPane, useResizablePaneWidth } from './desktop-split-pane';
 import { DesktopMusicBar } from './desktop-music-bar';
 import { DesktopPeoplePane } from '../../features/people/desktop-people-pane';
 import { personDisplayName } from '../../features/people/person-profile';
@@ -125,13 +126,18 @@ function collectDesktopPageCommands(): Array<{ id: string; label: string }> {
 // Web 导出并没有使用 app/+html.tsx，桌面交互样式在壳挂载时注入，
 // 这样鼠标指针、悬停/键盘焦点和输入框聚焦才能覆盖整个桌面窗口。
 const DESKTOP_INTERACTION_CSS = `
+html, body { background-color: var(--still-paper, #F3F2EC); color: var(--still-ink, #1D2420); }
 [role="button"], [role="link"], [role="switch"], [role="menuitem"], [role="tab"] { cursor: pointer; }
 [aria-disabled="true"] { cursor: default; }
 @media (hover: hover) {
-  [role="button"]:not([aria-disabled="true"]):hover,
-  [role="link"]:hover,
-  [role="switch"]:hover,
-  [role="menuitem"]:hover { filter: brightness(0.97); }
+  [data-testid="desktop-sidebar"] [role="link"]:not([aria-current="page"]):hover,
+  [data-testid="desktop-sidebar"] [role="button"]:not([data-testid="desktop-new-post"]):not([aria-disabled="true"]):hover,
+  [data-testid="desktop-page-header"] [role="button"]:not([aria-disabled="true"]):hover {
+    background-color: var(--still-hover, rgba(29, 36, 32, 0.055));
+  }
+  [data-testid="desktop-sidebar"] [role="button"][data-testid="desktop-new-post"]:not([aria-disabled="true"]):hover {
+    opacity: 0.9;
+  }
 }
 [role="button"]:focus-visible,
 [role="link"]:focus-visible,
@@ -142,78 +148,351 @@ const DESKTOP_INTERACTION_CSS = `
   outline-offset: 2px;
 }
 [role="button"], [role="link"], [role="switch"], [role="menuitem"] {
-  transition: filter 160ms cubic-bezier(0.22, 0.61, 0.36, 1), opacity 160ms cubic-bezier(0.22, 0.61, 0.36, 1), transform 120ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition: background-color 140ms ease, opacity 140ms ease, color 140ms ease;
 }
-[role="button"]:not([aria-disabled="true"]):active { transform: scale(0.985); }
-[data-testid="desktop-book-stage"] { transition: transform 180ms cubic-bezier(0.22, 0.61, 0.36, 1); transform-origin: 50% 90%; }
+[data-testid="desktop-book-stage"] {
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), filter 280ms ease;
+  transform-origin: 42% 92%;
+  transform-style: preserve-3d;
+}
+[data-testid="book-silk-ribbon"] {
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: top center;
+}
+[data-testid="book-shelf-shadow"] {
+  transition: transform 280ms ease, opacity 280ms ease;
+}
+[data-testid="vinyl-sleeve-card"] {
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-testid="vinyl-peek-slide"] {
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-testid="vinyl-peek-disc"] {
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-testid="vinyl-peek-disc-playing"] {
+  animation: still-vinyl-spin 14s linear infinite;
+}
+[data-testid="music-mini-spin-playing"] {
+  animation: still-vinyl-spin 11s linear infinite;
+}
+[data-testid="music-ambient-aura"] {
+  animation: still-aura-breathe 12s ease-in-out infinite;
+}
+[data-testid="music-eq-playing"] [data-testid="music-eq-bar-0"] {
+  transform-origin: bottom center;
+  animation: still-eq-a 680ms ease-in-out infinite;
+}
+[data-testid="music-eq-playing"] [data-testid="music-eq-bar-1"] {
+  transform-origin: bottom center;
+  animation: still-eq-b 540ms ease-in-out infinite;
+}
+[data-testid="music-eq-playing"] [data-testid="music-eq-bar-2"] {
+  transform-origin: bottom center;
+  animation: still-eq-c 760ms ease-in-out infinite;
+}
+[data-testid="music-eq-playing"] [data-testid="music-eq-bar-3"] {
+  transform-origin: bottom center;
+  animation: still-eq-d 610ms ease-in-out infinite;
+}
+[data-testid="book-list-fan-0"],
+[data-testid="book-list-fan-1"],
+[data-testid="book-list-fan-2"] {
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-testid="excerpt-slip-card"] {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, box-shadow 220ms ease;
+}
+[data-testid="desktop-reader-edge-prev"],
+[data-testid="desktop-reader-edge-next"] {
+  opacity: 0.24;
+  transition: opacity 180ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms ease;
+}
+[data-testid="reader-selection-popover"],
+[data-testid="reader-highlight-popover"] {
+  animation: still-popover-in 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-testid="reader-scrubber-rail"] {
+  transition: height 140ms ease;
+}
+[data-testid="reader-curl-corner-prev"],
+[data-testid="reader-curl-corner-next"] {
+  cursor: grab;
+  opacity: 0.34;
+  transition: opacity 180ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-testid="reader-curl-corner-prev"]:active,
+[data-testid="reader-curl-corner-next"]:active {
+  cursor: grabbing;
+}
+[data-testid="desktop-music-bubble"] {
+  cursor: grab;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease;
+}
+[data-testid="desktop-music-bubble"]:active {
+  cursor: grabbing;
+}
+[data-testid="desktop-music-bubble-expanded"] {
+  animation: still-popover-in 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-testid^="desktop-resize-handle"] {
+  -webkit-app-region: no-drag;
+  cursor: col-resize;
+  user-select: none;
+  -webkit-user-select: none;
+}
+[data-testid^="desktop-resize-handle"] > [data-testid="desktop-resize-line"] {
+  opacity: 0;
+  transition: opacity 140ms ease, transform 140ms ease;
+}
+[data-testid^="desktop-resize-handle"] > [data-testid="desktop-resize-line-active"] {
+  opacity: 1;
+  transform: scaleX(1.5);
+  transition: opacity 80ms ease, transform 80ms ease;
+}
 @media (hover: hover) {
-  [role="button"]:hover > [data-testid="desktop-book-stage"] { transform: translateY(-4px) rotate(-0.5deg); }
+  [data-testid^="desktop-resize-handle"]:hover > [data-testid="desktop-resize-line"] {
+    opacity: 0.72;
+  }
+  [role="button"]:hover > [data-testid="desktop-book-stage"],
+  [data-testid="desktop-book-card"]:hover [data-testid="desktop-book-stage"] {
+    transform: perspective(900px) translateY(-8px) rotateY(-8deg) rotateX(2deg) scale(1.02);
+  }
+  [data-testid="desktop-book-card"]:hover [data-testid="book-silk-ribbon"] {
+    transform: translateY(4px) rotate(-2.5deg);
+  }
+  [data-testid="desktop-book-card"]:hover [data-testid="book-shelf-shadow"] {
+    transform: scaleX(0.9);
+    opacity: 0.48;
+  }
+  [data-testid="vinyl-sleeve-card"]:hover {
+    transform: translateY(-4px);
+  }
+  [data-testid="vinyl-sleeve-card"]:hover [data-testid="vinyl-peek-slide"] {
+    transform: translateX(20%);
+  }
+  [data-testid="vinyl-sleeve-card"]:hover [data-testid="vinyl-peek-disc"] {
+    transform: rotate(26deg);
+  }
+  [data-testid="book-list-cover"]:hover [data-testid="book-list-fan-0"],
+  [role="button"]:hover [data-testid="book-list-cover"] [data-testid="book-list-fan-0"] {
+    transform: translateX(-4px) rotate(-13deg);
+  }
+  [data-testid="book-list-cover"]:hover [data-testid="book-list-fan-1"],
+  [role="button"]:hover [data-testid="book-list-cover"] [data-testid="book-list-fan-1"] {
+    transform: translateX(4px) rotate(13deg);
+  }
+  [data-testid="book-list-cover"]:hover [data-testid="book-list-fan-2"],
+  [role="button"]:hover [data-testid="book-list-cover"] [data-testid="book-list-fan-2"] {
+    transform: translateY(-4px) scale(1.05);
+  }
+  [data-testid="excerpt-slip-card"]:hover {
+    transform: translateY(-2px);
+  }
+  [data-testid="desktop-reader-edge-prev"]:hover,
+  [data-testid="desktop-reader-edge-next"]:hover {
+    opacity: 0.96;
+    transform: scale(1.06);
+  }
+  [data-testid="reader-progress-scrubber"]:hover [data-testid="reader-scrubber-rail"] {
+    height: 6px;
+  }
+  [data-testid="reader-curl-corner-prev"]:hover {
+    opacity: 0.96;
+    transform: translate(2px, -2px) scale(1.12);
+  }
+  [data-testid="reader-curl-corner-next"]:hover {
+    opacity: 0.96;
+    transform: translate(-2px, -2px) scale(1.12);
+  }
+  [data-testid="desktop-music-bubble"]:hover {
+    transform: scale(1.06);
+  }
 }
-[data-testid="desktop-sidebar"] [role="button"]:focus-visible,
-[data-testid="desktop-sidebar"] [role="link"]:focus-visible { outline-color: var(--still-gold, #D4A84F); }
 input:focus,
 input:focus-visible,
 textarea:focus,
 textarea:focus-visible {
   outline: none;
 }
-[data-testid="desktop-topbar"], [data-testid="desktop-sidebar-brand"] {
+[data-testid="desktop-page-header"],
+[data-testid="desktop-sidebar-brand"],
+[data-testid="desktop-reader-topbar"],
+[data-testid="file-preview-header"],
+[data-testid="desktop-reader-drag"] {
   -webkit-app-region: drag;
   -webkit-user-select: none;
 }
-[data-testid="desktop-topbar"] [role="button"],
-[data-testid="desktop-topbar"] [role="link"],
-[data-testid="desktop-topbar"] input {
-  -webkit-app-region: no-drag;
-}
-[data-testid="desktop-reader-topbar"], [data-testid="file-preview-header"], [data-testid="desktop-reader-drag"] { -webkit-app-region: drag; }
-[data-testid="desktop-reader-topbar"] [role="button"], [data-testid="file-preview-header"] [role="button"] { -webkit-app-region: no-drag; }
+[data-testid="desktop-page-header"] [role="button"],
+[data-testid="desktop-page-header"] [role="link"],
+[data-testid="desktop-page-header"] [role="switch"],
+[data-testid="desktop-page-header"] [role="tab"],
+[data-testid="desktop-page-header"] input,
+[data-testid="desktop-page-header"] textarea,
+[data-testid="desktop-page-header"] select,
 [data-testid="desktop-sidebar-brand"] [role="button"],
 [data-testid="desktop-sidebar-brand"] [role="link"],
-[data-testid="desktop-sidebar-brand"] [role="link"] * { -webkit-app-region: no-drag; }
-[data-testid="desktop-sidebar"] {
-  background-image:
-    radial-gradient(260px 300px at 0% 0%, rgba(212, 168, 79, 0.14), transparent 70%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent 35%, rgba(0, 0, 0, 0.14));
+[data-testid="desktop-sidebar-brand"] [role="link"] *,
+[data-testid="desktop-reader-topbar"] [role="button"],
+[data-testid="desktop-reader-topbar"] [role="link"],
+[data-testid="desktop-reader-topbar"] input,
+[data-testid="file-preview-header"] [role="button"],
+[data-testid="file-preview-header"] [role="link"] {
+  -webkit-app-region: no-drag;
 }
-[data-testid="home-check-card"] {
-  background-image: radial-gradient(420px 240px at 100% 0%, rgba(212, 168, 79, 0.14), transparent 70%);
-}
+html[data-desktop-fullscreen="true"] [data-testid="desktop-sidebar"] { padding-top: 14px !important; }
+html[data-desktop-fullscreen="true"] [data-testid="desktop-reader-topbar"],
+html[data-desktop-fullscreen="true"] [data-testid="file-preview-header"] { padding-left: 16px !important; }
 @keyframes still-page-enter {
-  from { opacity: 0; transform: translateY(5px); }
+  from { opacity: 0; transform: translateY(3px); }
   to { opacity: 1; transform: translateY(0); }
 }
-[data-testid='still-page'] { animation: still-page-enter 280ms cubic-bezier(0.22, 0.61, 0.36, 1); }
+@keyframes still-eq-a {
+  0%, 100% { transform: scaleY(0.28); }
+  45% { transform: scaleY(0.95); }
+  72% { transform: scaleY(0.45); }
+}
+@keyframes still-eq-b {
+  0%, 100% { transform: scaleY(0.88); }
+  38% { transform: scaleY(0.3); }
+  68% { transform: scaleY(1); }
+}
+@keyframes still-eq-c {
+  0%, 100% { transform: scaleY(0.42); }
+  32% { transform: scaleY(1); }
+  64% { transform: scaleY(0.34); }
+}
+@keyframes still-eq-d {
+  0%, 100% { transform: scaleY(0.68); }
+  50% { transform: scaleY(0.26); }
+  80% { transform: scaleY(0.9); }
+}
+@keyframes still-vinyl-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes still-aura-breathe {
+  0%, 100% { transform: scale(1.04); opacity: 0.78; }
+  50% { transform: scale(1.1); opacity: 0.96; }
+}
+@keyframes still-popover-in {
+  from { opacity: 0; transform: translateY(4px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes still-curl-double-next {
+  0% { transform: rotateY(0deg); opacity: 0.98; }
+  75% { opacity: 0.96; }
+  100% { transform: rotateY(-180deg); opacity: 0; }
+}
+@keyframes still-curl-double-prev {
+  0% { transform: rotateY(0deg); opacity: 0.98; }
+  75% { opacity: 0.96; }
+  100% { transform: rotateY(180deg); opacity: 0; }
+}
+@keyframes still-curl-single-next {
+  0% { transform: rotateY(0deg); opacity: 0.96; }
+  72% { opacity: 0.88; }
+  100% { transform: rotateY(-108deg); opacity: 0; }
+}
+@keyframes still-curl-single-prev {
+  0% { transform: rotateY(-108deg); opacity: 0.88; }
+  72% { opacity: 0.92; }
+  100% { transform: rotateY(0deg); opacity: 0; }
+}
+@keyframes still-curl-shadow-next {
+  0% { opacity: 0; transform: translateX(48%); }
+  45% { opacity: 0.72; }
+  100% { opacity: 0; transform: translateX(-56%); }
+}
+@keyframes still-curl-shadow-prev {
+  0% { opacity: 0; transform: translateX(-48%); }
+  45% { opacity: 0.72; }
+  100% { opacity: 0; transform: translateX(56%); }
+}
+@keyframes still-slide-veil-next {
+  0% { opacity: 0; transform: translateX(52%); }
+  42% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(-52%); }
+}
+@keyframes still-slide-veil-prev {
+  0% { opacity: 0; transform: translateX(-52%); }
+  42% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(52%); }
+}
+[data-testid='still-page'] { animation: still-page-enter 200ms cubic-bezier(0.22, 0.61, 0.36, 1); }
 @media (prefers-reduced-motion: reduce) {
   [data-testid='still-page'] { animation: none; }
   [role="button"], [role="link"], [role="switch"], [role="menuitem"] { transition: none; }
-  [data-testid="desktop-book-stage"] { transition: none; }
-  [role="button"]:hover > [data-testid="desktop-book-stage"] { transform: none; }
+  [data-testid="desktop-book-stage"],
+  [data-testid="book-silk-ribbon"],
+  [data-testid="book-shelf-shadow"],
+  [data-testid="vinyl-sleeve-card"],
+  [data-testid="vinyl-peek-slide"],
+  [data-testid="vinyl-peek-disc"],
+  [data-testid="vinyl-peek-disc-playing"],
+  [data-testid="book-list-fan-0"],
+  [data-testid="book-list-fan-1"],
+  [data-testid="book-list-fan-2"],
+  [data-testid="excerpt-slip-card"] { transition: none; }
+  [data-testid="desktop-reader-edge-prev"],
+  [data-testid="desktop-reader-edge-next"],
+  [data-testid="reader-scrubber-rail"] { transition: none; }
+  [data-testid="reader-selection-popover"],
+  [data-testid="reader-highlight-popover"] { animation: none; }
+  [data-testid="reader-curl-corner-prev"],
+  [data-testid="reader-curl-corner-next"] { transition: none; }
+  [data-testid="desktop-music-bubble"] { transition: none; }
+  [data-testid="desktop-music-bubble-expanded"] { animation: none; }
+  [data-testid^="desktop-resize-handle"] > [data-testid="desktop-resize-line"],
+  [data-testid^="desktop-resize-handle"] > [data-testid="desktop-resize-line-active"] { transition: none; }
+  [data-testid="music-mini-spin-playing"],
+  [data-testid="vinyl-peek-disc-playing"],
+  [data-testid="music-ambient-aura"],
+  [data-testid="music-eq-playing"] [data-testid="music-eq-bar-0"],
+  [data-testid="music-eq-playing"] [data-testid="music-eq-bar-1"],
+  [data-testid="music-eq-playing"] [data-testid="music-eq-bar-2"],
+  [data-testid="music-eq-playing"] [data-testid="music-eq-bar-3"] { animation: none; }
+  [role="button"]:hover > [data-testid="desktop-book-stage"],
+  [data-testid="desktop-book-card"]:hover [data-testid="desktop-book-stage"],
+  [data-testid="desktop-book-card"]:hover [data-testid="book-silk-ribbon"],
+  [data-testid="desktop-book-card"]:hover [data-testid="book-shelf-shadow"],
+  [data-testid="vinyl-sleeve-card"]:hover,
+  [data-testid="vinyl-sleeve-card"]:hover [data-testid="vinyl-peek-slide"],
+  [data-testid="vinyl-sleeve-card"]:hover [data-testid="vinyl-peek-disc"],
+  [data-testid="book-list-cover"]:hover [data-testid="book-list-fan-0"],
+  [role="button"]:hover [data-testid="book-list-cover"] [data-testid="book-list-fan-0"],
+  [data-testid="book-list-cover"]:hover [data-testid="book-list-fan-1"],
+  [role="button"]:hover [data-testid="book-list-cover"] [data-testid="book-list-fan-1"],
+  [data-testid="book-list-cover"]:hover [data-testid="book-list-fan-2"],
+  [role="button"]:hover [data-testid="book-list-cover"] [data-testid="book-list-fan-2"],
+  [data-testid="excerpt-slip-card"]:hover { transform: none; }
 }
 body::after {
   position: fixed;
   inset: 0;
   z-index: 9999;
   pointer-events: none;
-  opacity: 0.03;
+  opacity: 0.022;
   content: '';
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
   background-size: 160px 160px;
   mix-blend-mode: multiply;
 }
+html[data-desktop-theme="midnight"] body::after { display: none; }
 @media (prefers-reduced-motion: reduce) {
   body::after { display: none; }
 }
 body { overflow: hidden !important; }
-* { scrollbar-width: thin; }
-::-webkit-scrollbar { width: 10px; height: 10px; }
+* { scrollbar-width: thin; scrollbar-color: var(--still-scrollbar, rgba(29, 36, 32, 0.2)) transparent; }
+::-webkit-scrollbar { width: 9px; height: 9px; }
 ::-webkit-scrollbar-thumb {
   border: 2px solid transparent;
   border-radius: 6px;
-  background: rgba(128, 128, 128, 0.28);
+  background: var(--still-scrollbar, rgba(29, 36, 32, 0.2));
   background-clip: content-box;
 }
-::-webkit-scrollbar-thumb:hover { background: rgba(128, 128, 128, 0.48); background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background: var(--still-scrollbar-hover, rgba(29, 36, 32, 0.36)); background-clip: content-box; }
 `;
 
 function sectionTitleFor(pathname: string): string {
@@ -249,8 +528,8 @@ function isAccountPath(pathname: string): boolean {
 }
 
 /**
- * 桌面端信息架构的外壳。它只替换导航与页面组合，不改变页面内部共享的业务状态。
- * 目前承载固定侧栏与顶部上下文栏；各页面的桌面布局在后续任务里逐页替换。
+ * 桌面端信息架构的外壳。采用与纸面同色系的克制侧栏，
+ * 取消静态全局顶栏，搜索与新建合入侧栏，所有页面共享单层页头。
  */
 export function DesktopShell({ children }: PropsWithChildren) {
   const router = useRouter();
@@ -258,7 +537,16 @@ export function DesktopShell({ children }: PropsWithChildren) {
   const title = sectionTitleFor(pathname);
   const { configLoaded, enabled: aiEnabled } = useAi();
   const { media, people, todayCheckIn, preferences } = useAppState();
+  const { width: windowWidth } = useWindowDimensions();
   const [collapsed, setCollapsed] = useState(false);
+  const sidebarPane = useResizablePaneWidth({
+    storageKey: 'shell-sidebar',
+    defaultWidth: DESKTOP_SIDEBAR_WIDTH,
+    minWidth: 176,
+    maxWidth: 340,
+    containerWidth: windowWidth,
+    minMainWidth: 520,
+  });
   const [navigationEpoch, setNavigationEpoch] = useState(0);
   const [windowMaximized, setWindowMaximized] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
@@ -311,8 +599,15 @@ export function DesktopShell({ children }: PropsWithChildren) {
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    document.documentElement.style.setProperty('--still-focus', colors.life);
-    document.documentElement.style.setProperty('--still-gold', colors.sun);
+    const isDark = preferences.appearanceTheme === 'midnight';
+    const root = document.documentElement;
+    root.dataset.desktopTheme = preferences.appearanceTheme;
+    root.style.setProperty('--still-paper', colors.paper);
+    root.style.setProperty('--still-ink', colors.ink);
+    root.style.setProperty('--still-focus', colors.life);
+    root.style.setProperty('--still-hover', colors.chrome.hover);
+    root.style.setProperty('--still-scrollbar', isDark ? 'rgba(240, 242, 235, 0.18)' : 'rgba(29, 36, 32, 0.18)');
+    root.style.setProperty('--still-scrollbar-hover', isDark ? 'rgba(240, 242, 235, 0.34)' : 'rgba(29, 36, 32, 0.34)');
   }, [preferences.appearanceTheme]);
 
   useEffect(() => {
@@ -402,6 +697,7 @@ export function DesktopShell({ children }: PropsWithChildren) {
   const currentNavKey = activeNavKey(pathname);
   const accountActive = isAccountPath(pathname);
   const accountName = preferences.nickname.trim() || preferences.profileName.trim() || '我';
+  const accountSignature = preferences.profileSignature.trim();
   const accountAvatar = preferences.profileAvatarMediaId ? media.find((item) => item.id === preferences.profileAvatarMediaId) : null;
   const standaloneRoute = pathname === '/reader' || pathname === '/file-preview';
   // 密码本在子路由之间共享解锁状态，不能在切换记录表单时重置页面容器。
@@ -413,7 +709,7 @@ export function DesktopShell({ children }: PropsWithChildren) {
     return people.some((person) => person.id === candidate) ? candidate : null;
   }, [pathname, people]);
   const items = NAV_ITEMS.filter((item) => item.key !== 'ai' || (configLoaded && aiEnabled));
-  const searchShortcut = getDesktopBridge()?.app.platform === 'darwin' ? '⌘ K' : 'Ctrl K';
+  const searchShortcut = getDesktopBridge()?.app.platform === 'darwin' ? '⌘K' : 'Ctrl K';
   const desktopPlatform = getDesktopBridge()?.app.platform ?? '';
   const isMacWindow = desktopPlatform === 'darwin';
   const usesCustomWindowControls = desktopPlatform === 'win32' || desktopPlatform === 'linux';
@@ -455,9 +751,9 @@ export function DesktopShell({ children }: PropsWithChildren) {
        style={({ pressed }) => [styles.navItem, active && styles.navItemActive, collapsed && styles.navItemCollapsed, pressed && styles.pressed]}
       >
         <View style={styles.navIconSlot}>
-          <SymbolView name={item.icon} style={{ pointerEvents: 'none' }} size={18} tintColor={active ? colors.chrome.activeInk : colors.chrome.inkFaint} type="hierarchical" />
+          <SymbolView name={item.icon} style={{ pointerEvents: 'none' }} size={17} tintColor={active ? colors.chrome.activeInk : colors.chrome.inkFaint} type="hierarchical" />
         </View>
-        {collapsed ? null : <Text style={[styles.navLabel, active && styles.navLabelActive]}>{item.label}</Text>}
+        {collapsed ? null : <Text numberOfLines={1} style={[styles.navLabel, active && styles.navLabelActive]}>{item.label}</Text>}
       </Pressable>
     );
   };
@@ -487,47 +783,96 @@ export function DesktopShell({ children }: PropsWithChildren) {
 
   return (
     <View style={styles.root}>
-      <View testID="desktop-sidebar" style={[styles.sidebar, isMacWindow && styles.sidebarMac, collapsed && styles.sidebarCollapsed]}>
+      <View testID="desktop-sidebar" style={[styles.sidebar, isMacWindow && styles.sidebarMac, !collapsed && { width: sidebarPane.width }, collapsed && styles.sidebarCollapsed]}>
         <View style={[styles.brandRow, collapsed && styles.brandRowCollapsed]} testID="desktop-sidebar-brand">
-          <Pressable
-            accessibilityHint={collapsed ? '展开左侧导航' : '打开我的页面'}
-            accessibilityLabel={collapsed ? '展开侧栏' : `我的：${accountName}`}
-            accessibilityRole={collapsed ? 'button' : 'link'}
-            accessibilityState={collapsed ? { expanded: false } : { selected: accountActive }}
-            {...(!collapsed && accountActive ? { 'aria-current': 'page' as const } : {})}
-            onPress={() => {
-              if (collapsed) {
-                setCollapsed(false);
-                return;
-              }
-              if (pathname === '/data') setNavigationEpoch((value) => value + 1);
-              else router.replace('/(tabs)/data' as RelativePathString, { withAnchor: true });
-            }}
-            style={({ pressed }) => [styles.accountButton, collapsed && styles.accountButtonCollapsed, pressed && styles.pressed]}
-          >
-            <InitialAvatar imageLabel={`${accountName}的头像`} label={accountName} seed="self" size={30} style={styles.accountAvatar} uri={accountAvatar?.localPath} />
-            {collapsed ? null : <Text numberOfLines={1} style={styles.accountName}>{accountName}</Text>}
-          </Pressable>
-          {collapsed ? null : <Pressable
-            accessibilityLabel="收起侧栏"
-            accessibilityRole="button"
-            accessibilityState={{ expanded: true }}
-            onPress={() => setCollapsed(true)}
-           style={({ pressed }) => [styles.collapseButton, pressed && styles.pressed]}
-          >
-            <SymbolView name={{ android: 'keyboard_double_arrow_left', ios: 'chevron.left.2', web: 'keyboard_double_arrow_left' }} style={{ pointerEvents: 'none' }} size={16} tintColor={colors.chrome.inkMuted} type="hierarchical" />
-          </Pressable>}
+          {collapsed ? (
+            <>
+              <Pressable
+                accessibilityHint="展开左侧导航"
+                accessibilityLabel="展开侧栏"
+                accessibilityRole="button"
+                accessibilityState={{ expanded: false }}
+                onPress={() => setCollapsed(false)}
+                style={({ pressed }) => [styles.collapseButton, styles.collapseButtonCentered, pressed && styles.pressed]}
+              >
+                <SymbolView name={{ android: 'keyboard_double_arrow_right', ios: 'chevron.right.2', web: 'keyboard_double_arrow_right' }} style={{ pointerEvents: 'none' }} size={15} tintColor={colors.chrome.inkMuted} type="hierarchical" />
+              </Pressable>
+              <Pressable
+                accessibilityHint="打开我的页面"
+                accessibilityLabel={`我的：${accountName}`}
+                accessibilityRole="link"
+                accessibilityState={{ selected: accountActive }}
+                {...(accountActive ? { 'aria-current': 'page' as const } : {})}
+                onPress={() => {
+                  if (pathname === '/data') setNavigationEpoch((value) => value + 1);
+                  else router.replace('/(tabs)/data' as RelativePathString, { withAnchor: true });
+                }}
+                style={({ pressed }) => [styles.accountButtonCollapsed, accountActive && styles.accountButtonActive, pressed && styles.pressed]}
+              >
+                <InitialAvatar imageLabel={`${accountName}的头像`} label={accountName} seed="self" size={26} style={[styles.accountAvatar, accountActive && styles.accountAvatarActive]} uri={accountAvatar?.localPath} />
+              </Pressable>
+            </>
+          ) : (
+            <>
+              <Pressable
+                accessibilityHint="打开我的页面"
+                accessibilityLabel={`我的：${accountName}`}
+                accessibilityRole="link"
+                accessibilityState={{ selected: accountActive }}
+                {...(accountActive ? { 'aria-current': 'page' as const } : {})}
+                onPress={() => {
+                  if (pathname === '/data') setNavigationEpoch((value) => value + 1);
+                  else router.replace('/(tabs)/data' as RelativePathString, { withAnchor: true });
+                }}
+                style={({ pressed }) => [styles.accountButton, accountActive && styles.accountButtonActive, pressed && styles.pressed]}
+              >
+                <InitialAvatar imageLabel={`${accountName}的头像`} label={accountName} seed="self" size={accountSignature ? 30 : 26} style={[styles.accountAvatar, accountActive && styles.accountAvatarActive]} uri={accountAvatar?.localPath} />
+                <View style={styles.accountCopy}>
+                  <Text numberOfLines={1} style={[styles.accountName, accountActive && styles.accountNameActive]}>{accountName}</Text>
+                  {accountSignature ? <Text numberOfLines={1} style={styles.accountSignature} testID="desktop-sidebar-signature">{accountSignature}</Text> : null}
+                </View>
+              </Pressable>
+              <Pressable
+                accessibilityLabel="收起侧栏"
+                accessibilityRole="button"
+                accessibilityState={{ expanded: true }}
+                onPress={() => setCollapsed(true)}
+                style={({ pressed }) => [styles.collapseButton, pressed && styles.pressed]}
+              >
+                <SymbolView name={{ android: 'keyboard_double_arrow_left', ios: 'chevron.left.2', web: 'keyboard_double_arrow_left' }} style={{ pointerEvents: 'none' }} size={15} tintColor={colors.chrome.inkMuted} type="hierarchical" />
+              </Pressable>
+            </>
+          )}
         </View>
 
-        <Pressable
-          accessibilityLabel="新建记录"
-          accessibilityRole="button"
-          onPress={openNewRecord}
-         style={({ pressed }) => [styles.newButton, collapsed && styles.newButtonCollapsed, pressed && styles.pressed]}
-        >
-          <SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} style={{ pointerEvents: 'none' }} size={16} tintColor={colors.chrome.activeInk} type="hierarchical" />
-          {collapsed ? null : <Text style={styles.newButtonLabel}>新建记录</Text>}
-        </Pressable>
+        <View style={[styles.sidebarActions, collapsed && styles.sidebarActionsCollapsed]}>
+          <Pressable
+            accessibilityHint={`打开命令面板（${searchShortcut}）`}
+            accessibilityLabel="搜索"
+            accessibilityRole="button"
+            onPress={openCommand}
+            style={({ pressed }) => [styles.searchTrigger, collapsed && styles.searchTriggerCollapsed, pressed && styles.pressed]}
+          >
+            <SymbolView name={{ android: 'search', ios: 'magnifyingglass', web: 'search' }} style={{ pointerEvents: 'none' }} size={15} tintColor={colors.chrome.inkFaint} type="hierarchical" />
+            {collapsed ? null : (
+              <>
+                <Text numberOfLines={1} style={styles.searchPlaceholder}>搜索</Text>
+                <View style={styles.searchShortcut}><Text style={styles.searchShortcutText}>{searchShortcut}</Text></View>
+              </>
+            )}
+          </Pressable>
+
+          <Pressable
+            accessibilityLabel="新建记录"
+            accessibilityRole="button"
+            testID="desktop-new-post"
+            onPress={openNewRecord}
+            style={({ pressed }) => [styles.newButton, collapsed && styles.newButtonCollapsed, pressed && styles.pressed]}
+          >
+            <SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} style={{ pointerEvents: 'none' }} size={16} tintColor={colors.onLife} type="hierarchical" />
+            {collapsed ? null : <Text style={styles.newButtonLabel}>新建记录</Text>}
+          </Pressable>
+        </View>
 
         <ScrollView contentContainerStyle={styles.navScrollContent} showsVerticalScrollIndicator={false} style={styles.navScroll}>
           {collapsed ? null : <Text style={[styles.navGroupLabel, styles.navGroupLabelFirst]}>总览</Text>}
@@ -547,37 +892,36 @@ export function DesktopShell({ children }: PropsWithChildren) {
               if (pathname.startsWith('/settings')) setNavigationEpoch((value) => value + 1);
               else router.replace('/settings' as RelativePathString);
             }}
-           style={({ pressed }) => [styles.navItem, pathname.startsWith('/settings') && styles.navItemActive, collapsed && styles.navItemCollapsed, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.navItem, pathname.startsWith('/settings') && styles.navItemActive, collapsed && styles.navItemCollapsed, pressed && styles.pressed]}
           >
             <View style={styles.navIconSlot}>
-              <SymbolView name={{ android: 'settings', ios: 'gearshape', web: 'settings' }} style={{ pointerEvents: 'none' }} size={18} tintColor={pathname.startsWith('/settings') ? colors.chrome.activeInk : colors.chrome.inkFaint} type="hierarchical" />
+              <SymbolView name={{ android: 'settings', ios: 'gearshape', web: 'settings' }} style={{ pointerEvents: 'none' }} size={17} tintColor={pathname.startsWith('/settings') ? colors.chrome.activeInk : colors.chrome.inkFaint} type="hierarchical" />
             </View>
             {collapsed ? null : <Text style={[styles.navLabel, pathname.startsWith('/settings') && styles.navLabelActive]}>设置</Text>}
           </Pressable>
         </View>
       </View>
 
+      {!collapsed ? (
+        <DesktopResizeHandle
+          accessibilityLabel="调整侧栏宽度（双击重置）"
+          edge="right"
+          maxWidth={sidebarPane.maxWidth}
+          minWidth={176}
+          onReset={sidebarPane.reset}
+          onResize={sidebarPane.setWidth}
+          testID="desktop-resize-handle:shell-sidebar"
+          width={sidebarPane.width}
+        />
+      ) : null}
+
       <View style={styles.main}>
-        <View style={[styles.topbar, usesCustomWindowControls && styles.topbarWithWindowControls]} testID="desktop-topbar">
-          <View style={styles.topbarLead}><View style={[styles.breadcrumbMark, { pointerEvents: 'none' }]} /><Text numberOfLines={1} style={styles.breadcrumb}>STILL ALIVE</Text></View>
-          <Pressable
-            accessibilityHint={`打开命令面板（${searchShortcut}）`}
-            accessibilityLabel="搜索"
-            accessibilityRole="button"
-            onPress={openCommand}
-           style={({ pressed }) => [styles.searchTrigger, pressed && styles.searchTriggerPressed]}
-          >
-            <SymbolView name={{ android: 'search', ios: 'magnifyingglass', web: 'search' }} style={{ pointerEvents: 'none' }} size={16} tintColor={colors.inkFaint} type="hierarchical" />
-            <Text numberOfLines={1} style={styles.searchPlaceholder}>搜索记录、人物或功能</Text>
-            <View style={styles.searchShortcut}><Text style={styles.searchShortcutText}>{searchShortcut}</Text></View>
-          </Pressable>
-          {usesCustomWindowControls ? <DesktopWindowControls maximized={windowMaximized} /> : null}
-        </View>
+        {usesCustomWindowControls ? <DesktopWindowControls maximized={windowMaximized} /> : null}
         <View style={styles.content}>
           <DesktopUpdateProvider>
             <View key={`${pageKey}:${navigationEpoch}`} testID="still-page" style={styles.page}>
               {activePersonId ? (
-                <DesktopSplitPane sidebar={<DesktopPeoplePane activePersonId={activePersonId} />}>{children}</DesktopSplitPane>
+                <DesktopSplitPane defaultWidth={DESKTOP_SECONDARY_RAIL_WIDTH} maxWidth={420} minWidth={188} sidebar={<DesktopPeoplePane activePersonId={activePersonId} />} storageKey="people">{children}</DesktopSplitPane>
               ) : children}
             </View>
           </DesktopUpdateProvider>
@@ -595,9 +939,11 @@ export function DesktopShell({ children }: PropsWithChildren) {
         <DesktopContextMenu
           items={[
             { id: 'open', label: '打开人物详情', onPress: () => router.push(`/person/${contextMenu.personId}` as RelativePathString) },
+            { id: 'edit', label: '编辑人物', onPress: () => router.push(`/person/edit/${contextMenu.personId}` as RelativePathString) },
             {
               id: 'copy-name',
               label: '复制姓名',
+              separatorBefore: true,
               onPress: () => {
                 const person = people.find((candidate) => candidate.id === contextMenu.personId);
                 if (!person) return;
@@ -662,81 +1008,82 @@ const styles = createThemedStyles(() => StyleSheet.create({
   root: { flex: 1, flexDirection: 'row', backgroundColor: colors.paper },
   standaloneRoot: { flex: 1, backgroundColor: colors.paper },
   sidebar: {
-    width: 224,
+    width: DESKTOP_SIDEBAR_WIDTH,
     flexShrink: 0,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.lg,
+    paddingHorizontal: 10,
+    paddingVertical: 12,
     backgroundColor: colors.chrome.background,
     borderRightWidth: 1,
     borderRightColor: colors.chrome.line
   },
-  sidebarCollapsed: { width: 88, paddingHorizontal: spacing.sm, alignItems: 'center' },
-  sidebarMac: { paddingTop: 44 },
-  brandRow: { minHeight: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs, alignSelf: 'stretch' },
-  brandRowCollapsed: { justifyContent: 'center' },
-  accountButton: { flex: 1, minWidth: 0, minHeight: 36, paddingHorizontal: 4, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: 10 },
-  accountButtonCollapsed: { flexGrow: 0, flexShrink: 0, flexBasis: 36, width: 36, paddingHorizontal: 0, justifyContent: 'center' },
+  sidebarCollapsed: { width: DESKTOP_SIDEBAR_COLLAPSED_WIDTH, paddingHorizontal: 8, alignItems: 'center' },
+  sidebarMac: { paddingTop: 42 },
+  brandRow: { minHeight: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4, alignSelf: 'stretch' },
+  brandRowCollapsed: { flexDirection: 'column', alignItems: 'center', gap: 6 },
+  accountButton: { flex: 1, minWidth: 0, minHeight: 36, paddingHorizontal: 6, paddingVertical: 4, flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 8 },
+  accountButtonCollapsed: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
+  accountButtonActive: { backgroundColor: colors.chrome.active },
   accountAvatar: { borderWidth: 1, borderColor: colors.chrome.line, flexShrink: 0 },
-  accountName: { flex: 1, minWidth: 0, color: colors.chrome.ink, fontFamily: typography.body, fontSize: 14, lineHeight: 18, fontWeight: '600' },
-  collapseButton: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.chrome.line, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.04)' },
+  accountAvatarActive: { borderColor: colors.life },
+  accountCopy: { flex: 1, minWidth: 0, justifyContent: 'center' },
+  accountName: { color: colors.chrome.ink, fontFamily: typography.body, fontSize: 13.5, lineHeight: 17, fontWeight: '600' },
+  accountNameActive: { color: colors.chrome.activeInk },
+  accountSignature: { marginTop: 1, color: colors.chrome.inkFaint, fontFamily: typography.body, fontSize: 11, lineHeight: 14 },
+  collapseButton: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 7 },
+  collapseButtonCentered: { width: 34, height: 34, borderRadius: 8 },
+  sidebarActions: { marginTop: 10, marginBottom: 12, gap: 6, alignSelf: 'stretch' },
+  sidebarActionsCollapsed: { alignItems: 'center' },
+  searchTrigger: {
+    height: 32,
+    paddingHorizontal: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    borderWidth: 1,
+    borderColor: colors.chrome.line,
+    borderRadius: 8,
+    backgroundColor: colors.paper
+  },
+  searchTriggerCollapsed: { width: 34, height: 34, paddingHorizontal: 0, justifyContent: 'center', borderWidth: 0, backgroundColor: 'transparent' },
+  searchPlaceholder: { flex: 1, color: colors.chrome.inkFaint, fontSize: 12.5 },
+  searchShortcut: { minWidth: 22, height: 18, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.chrome.line, borderRadius: 4, backgroundColor: colors.chrome.background },
+  searchShortcutText: { color: colors.chrome.inkFaint, fontFamily: typography.mono, fontSize: 10 },
   newButton: {
-    height: 40,
-    borderRadius: 999,
-    backgroundColor: colors.sun,
+    height: 34,
+    borderRadius: 8,
+    backgroundColor: colors.life,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.xs,
-    marginTop: spacing.lg,
-    marginBottom: spacing.lg,
-    boxShadow: '0 8px 22px rgba(0, 0, 0, 0.18)'
+    gap: 6
   },
-  newButtonCollapsed: { width: 38, paddingHorizontal: 0 },
-  newButtonLabel: { color: colors.chrome.activeInk, fontSize: typography.size.label, fontWeight: '700', letterSpacing: 0.6 },
-  nav: { gap: 3 },
+  newButtonCollapsed: { width: 34, height: 34, paddingHorizontal: 0 },
+  newButtonLabel: { color: colors.onLife, fontSize: 13, fontWeight: '600' },
+  nav: { gap: 2 },
   navItem: {
-    height: 38,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
+    height: 34,
+    borderRadius: 8,
+    paddingHorizontal: 10,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm
+    gap: 9
   },
-  navItemCollapsed: { width: 40, paddingHorizontal: 0, justifyContent: 'center' },
-  navItemActive: { backgroundColor: colors.chrome.active, boxShadow: `inset 3px 0 0 ${colors.sun}` },
-  navIconSlot: { width: 22, alignItems: 'center', justifyContent: 'center' },
-  navLabel: { color: colors.chrome.inkMuted, fontSize: typography.size.body, fontWeight: '600' },
-  navLabelActive: { color: colors.chrome.activeInk },
-  navScroll: { flex: 1, minHeight: 0 },
+  navItemCollapsed: { width: 36, height: 34, paddingHorizontal: 0, justifyContent: 'center' },
+  navItemActive: { backgroundColor: colors.chrome.active },
+  navIconSlot: { width: 18, alignItems: 'center', justifyContent: 'center' },
+  navLabel: { flexShrink: 1, color: colors.chrome.inkMuted, fontSize: 13.5, fontWeight: '500' },
+  navLabelActive: { color: colors.chrome.activeInk, fontWeight: '600' },
+  navScroll: { flex: 1, minHeight: 0, alignSelf: 'stretch' },
   navScrollContent: { paddingBottom: spacing.sm },
-  navGroup: { marginTop: spacing.lg, paddingTop: spacing.sm, gap: spacing.xs, borderTopWidth: 1, borderTopColor: colors.chrome.line },
-  navGroupCollapsed: { marginTop: spacing.sm, paddingTop: spacing.sm },
-  navGroupLabel: { paddingHorizontal: spacing.md, color: colors.chrome.inkFaint, fontFamily: typography.mono, fontSize: 10, letterSpacing: 1.2, fontWeight: '600' },
-  navGroupLabelFirst: { marginBottom: spacing.xs },
-  sidebarFooter: { marginTop: 'auto', paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.chrome.line },
-  main: { flex: 1, minWidth: 0 },
-  topbar: {
-    height: 54,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.lg,
-    paddingHorizontal: 24,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.line,
-    backgroundColor: colors.sheet
-  },
-  topbarLead: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  topbarWithWindowControls: { paddingRight: spacing.lg + 138 },
-  breadcrumb: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 10, letterSpacing: 1.4, fontWeight: '600' },
-  breadcrumbMark: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.sun },
-  searchTrigger: { width: 360, maxWidth: '46%', height: 34, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderColor: colors.line, borderRadius: 10, backgroundColor: colors.paper },
-  searchTriggerPressed: { opacity: 0.72 },
-  searchPlaceholder: { flex: 1, color: colors.inkFaint, fontSize: typography.size.caption },
-  searchShortcut: { minWidth: 28, height: 20, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 4, backgroundColor: colors.sheet },
-  searchShortcutText: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 10 },
-  windowControls: { position: 'absolute', top: 0, right: 0, height: 54, flexDirection: 'row', zIndex: 10000 },
-  windowControl: { width: 46, height: 54, alignItems: 'center', justifyContent: 'center' },
-  windowControlHover: { backgroundColor: colors.sheetSubtle },
+  navGroup: { marginTop: 14, paddingTop: 10, gap: 3, borderTopWidth: 1, borderTopColor: colors.chrome.line },
+  navGroupCollapsed: { marginTop: 8, paddingTop: 8, alignItems: 'center' },
+  navGroupLabel: { paddingHorizontal: 10, marginBottom: 3, color: colors.chrome.inkFaint, fontSize: 11, fontWeight: '500' },
+  navGroupLabelFirst: { marginBottom: 4 },
+  sidebarFooter: { marginTop: 'auto', paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.chrome.line, alignSelf: 'stretch', alignItems: 'stretch' },
+  main: { flex: 1, minWidth: 0, position: 'relative' },
+  windowControls: { position: 'absolute', top: 0, right: 0, height: DESKTOP_HEADER_HEIGHT, flexDirection: 'row', zIndex: 10000 },
+  windowControl: { width: 46, height: DESKTOP_HEADER_HEIGHT, alignItems: 'center', justifyContent: 'center' },
+  windowControlHover: { backgroundColor: colors.chrome.hover },
   windowControlCloseHover: { backgroundColor: colors.danger },
   content: { flex: 1, minHeight: 0 },
   page: { flex: 1, minHeight: 0 },
