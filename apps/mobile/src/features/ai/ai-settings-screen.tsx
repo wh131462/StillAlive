@@ -21,6 +21,7 @@ import { aiErrorMessage, formatBalance, formatTokens, providerMetaParts, provide
 
 export default function AiSettingsScreen() {
   const router = useRouter();
+  const desktop = isDesktopShell();
   const { enabled, providers, loading, usage, setEnabled, deleteProvider, setDefaultProvider, detectProvider, getBalance, listModels, createProvider, updateProvider, refresh } = useAi();
   const knowledge = useKnowledge();
   const refreshKnowledgeStats = knowledge.stats;
@@ -156,13 +157,60 @@ export default function AiSettingsScreen() {
           />
         </View>
       </View>
-      <Text style={styles.footer}>{enabled ? '底部 AI 入口可见，请求只在你发送时发出。' : '关闭后底部 AI 入口隐藏，不会发出任何请求。'}</Text>
+      <Text style={styles.footer}>{desktop ? (enabled ? '侧栏对话入口可见，请求只在你发送时发出。' : '关闭后侧栏对话入口隐藏，不会发出任何请求。') : (enabled ? '底部 AI 入口可见，请求只在你发送时发出。' : '关闭后底部 AI 入口隐藏，不会发出任何请求。')}</Text>
 
       <Text style={styles.sectionHeader}>服务商</Text>
       <View style={styles.card}>
         {providers.map((profile) => {
           const status = providerStatusText(profile);
           const meta = providerMetaParts(profile);
+          if (desktop) {
+            return (
+              <View key={profile.id} style={styles.row}>
+                <View style={styles.rowCopy}>
+                  <View style={styles.rowTitleRow}>
+                    <Text numberOfLines={1} style={styles.rowTitle}>{profile.label}</Text>
+                    <View style={styles.kindBadge}><Text style={styles.kindBadgeText}>{meta.kindLabel}</Text></View>
+                    {profile.isDefault ? <Text style={styles.defaultBadge}>默认</Text> : null}
+                  </View>
+                  <View style={styles.rowMetaRow}>
+                    <Text numberOfLines={1} style={[styles.rowDetail, styles.rowMetaItem]}>{meta.modelLabel}</Text>
+                    {meta.effortLabel ? <Text style={[styles.rowDetail, styles.rowMetaItem]}>{meta.effortLabel}</Text> : null}
+                    {meta.keyHint ? <Text style={[styles.rowDetail, styles.rowMetaItem]}>{meta.keyHint}</Text> : null}
+                    <Text numberOfLines={1} style={[styles.rowStatus, styles.rowMetaItem, status.tone === 'warn' && styles.rowStatusWarn]}>{status.text}</Text>
+                  </View>
+                </View>
+                <View style={styles.desktopInlineActions}>
+                  {enabled && !profile.isDefault ? (
+                    <Pressable accessibilityRole="button" onPress={() => makeDefault(profile)} style={({ pressed }) => [styles.inlineBtn, pressed && styles.pressed]}>
+                      <Text style={styles.inlineBtnText}>设为默认</Text>
+                    </Pressable>
+                  ) : null}
+                  {enabled ? (
+                    <Pressable accessibilityRole="button" disabled={busy !== null} onPress={() => void runDetect(profile)} style={({ pressed }) => [styles.inlineBtn, busy !== null && styles.disabled, pressed && styles.pressed]}>
+                      <Text style={styles.inlineBtnText}>{busy === `detect:${profile.id}` ? '检测中' : '测试'}</Text>
+                    </Pressable>
+                  ) : null}
+                  <Pressable accessibilityRole="button" onPress={() => openEdit(profile)} style={({ pressed }) => [styles.inlineBtn, pressed && styles.pressed]}>
+                    <Text style={styles.inlineBtnText}>编辑</Text>
+                  </Pressable>
+                  {enabled && profile.supportsBalance ? (
+                    <Pressable accessibilityRole="button" disabled={busy !== null} onPress={() => void runBalance(profile)} style={({ pressed }) => [styles.inlineBtn, busy !== null && styles.disabled, pressed && styles.pressed]}>
+                      <Text style={styles.inlineBtnText}>余额</Text>
+                    </Pressable>
+                  ) : null}
+                  {enabled ? (
+                    <Pressable accessibilityRole="button" disabled={busy !== null} onPress={() => void chooseModel(profile)} style={({ pressed }) => [styles.inlineBtn, busy !== null && styles.disabled, pressed && styles.pressed]}>
+                      <Text style={styles.inlineBtnText}>模型</Text>
+                    </Pressable>
+                  ) : null}
+                  <Pressable accessibilityRole="button" onPress={() => confirmDelete(profile)} style={({ pressed }) => [styles.inlineBtn, styles.inlineBtnDanger, pressed && styles.pressed]}>
+                    <Text style={[styles.inlineBtnText, styles.inlineBtnDangerText]}>删除</Text>
+                  </Pressable>
+                </View>
+              </View>
+            );
+          }
           return <Pressable
             accessibilityRole="button"
             key={profile.id}
@@ -279,6 +327,11 @@ const styles = createThemedStyles(() => ({
   rowStatus: { marginTop: 2, color: colors.inkSoft, fontSize: typography.size.caption, ...TABULAR_NUMS },
   rowStatusWarn: { color: colors.danger },
   rowAction: { color: colors.life, fontSize: typography.size.body },
+  desktopInlineActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: 6 },
+  inlineBtn: { height: 28, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 7, backgroundColor: colors.paper },
+  inlineBtnText: { color: colors.inkSoft, fontSize: 12, fontWeight: '500' },
+  inlineBtnDanger: { borderColor: colors.dangerLine, backgroundColor: colors.dangerLight },
+  inlineBtnDangerText: { color: colors.danger },
   defaultBadge: { color: colors.inkFaint, fontSize: typography.size.caption },
   switchRow: { minHeight: 52, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   /* RN 的 iOS Switch 自带 alignSelf: 'flex-start'，必须显式覆盖才能垂直居中 */

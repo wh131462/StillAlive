@@ -31,6 +31,9 @@ import { AppKeyboardAvoidingView } from '../../shared/components/app-keyboard-av
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
 import { feedback } from '../../shared/feedback';
 import { createThemedStyles, editorTheme, floatingShadow, PRESS_BUTTON, PRESS_ROW, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { DESKTOP_SECONDARY_RAIL_WIDTH } from '../../shared/theme/desktop-layout';
+import { DesktopSplitPane } from '../../application/components/desktop-split-pane';
+import { DesktopContextMenu } from '../../shared/components/desktop-context-menu';
 import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
 import { useVoiceDictation } from '../../application/voice-input/use-voice-dictation';
 import { useVoiceModel } from '../../application/voice-input/voice-model-provider';
@@ -214,6 +217,7 @@ export default function AiChatScreen() {
   const [failure, setFailure] = useState<FailureState | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyCollapsed, setHistoryCollapsed] = useState(false);
+  const [historyMenu, setHistoryMenu] = useState<{ conversationId: string; title: string; x: number; y: number } | null>(null);
   const [effortOpen, setEffortOpen] = useState(false);
   const [effortOverride, setEffortOverride] = useState<AiReasoningEffort | null>(null);
   const [pendingMemoryBatch, setPendingMemoryBatch] = useState<number | null>(null);
@@ -819,49 +823,24 @@ export default function AiChatScreen() {
     </Pressable>
   ) : null;
 
-  return <View style={styles.safeArea}>
-    <SafeAreaView style={styles.flex}>
-    <ToolPageHeader
-      leading={desktop && historyCollapsed ? (
-        <ToolPageHeaderAction accessibilityLabel="显示历史对话" onPress={() => setHistoryCollapsed(false)}>
-          <SymbolView name={{ android: 'view_sidebar', ios: 'sidebar.left', web: 'view_sidebar' }} size={20} tintColor={colors.inkSoft} type="hierarchical" />
-        </ToolPageHeaderAction>
-      ) : undefined}
-      onBack={() => router.back()}
-      right={desktop ? <View style={styles.headerActions}>
-        <ToolPageHeaderAction accessibilityLabel="新对话" onPress={startNewConversation}>
-          <SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={20} tintColor={colors.life} type="hierarchical" />
-        </ToolPageHeaderAction>
-      </View> : <View style={styles.headerActions}>
-        <ToolPageHeaderAction accessibilityLabel="历史对话" onPress={() => setHistoryOpen(true)}><SymbolView name={{ android: 'history', ios: 'clock', web: 'history' }} size={20} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction>
-        <ToolPageHeaderAction accessibilityLabel="新对话" onPress={startNewConversation}><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={20} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction>
-      </View>}
-      title={chat.activeConversation?.title ?? '对话'}
-    />
-    <View style={[styles.flex, desktop && styles.desktopChatBody]}>
-      {desktop && !historyCollapsed ? (
-        <DesktopAiHistorySidebar
-          activeConversationId={chat.activeConversation?.id ?? null}
-          conversations={chat.conversations}
-          groups={groups}
-          onActions={showConversationActions}
-          onClear={clearHistory}
-          onCollapse={() => setHistoryCollapsed(true)}
-          onSelect={(conversationId) => {
-            autoFollowRef.current = true;
-            setShowScrollToBottom(false);
-            setFailure(null);
-            void chat.open(conversationId).catch(() => undefined);
-          }}
-        />
-      ) : null}
-      <AppKeyboardAvoidingView style={styles.flex}>
-      {!ai.enabled ? <View style={styles.noticeCard}><Text style={styles.noticeText}>AI 功能未启用，启用后可以就本机记录提问。</Text><Pressable accessibilityRole="button" onPress={() => router.push('/ai-settings' as RelativePathString)} style={styles.noticeButton}><Text style={styles.noticeButtonText}>去设置</Text></Pressable></View> : null}
-      {knowledge.indexing ? <View style={styles.indexBanner}><ActivityIndicator color={colors.inkFaint} size="small" /><Text style={styles.indexBannerText}>正在整理本机记录…</Text></View> : null}
+  const handleDesktopInputKeyPress = (event: { nativeEvent: { key?: string; shiftKey?: boolean; isComposing?: boolean; keyCode?: number }; preventDefault?(): void }) => {
+    if (!desktop) return;
+    const native = event.nativeEvent as KeyboardEvent & { isComposing?: boolean; keyCode?: number };
+    if (native.isComposing || native.keyCode === 229) return;
+    if (native.key !== 'Enter' || native.shiftKey) return;
+    if (thinking || voiceDictation.busy || !ai.enabled || !input.trim()) return;
+    event.preventDefault?.();
+    void send(input);
+  };
+
+  const chatArea = (
+    <AppKeyboardAvoidingView style={styles.flex}>
+      {!ai.enabled ? <View style={[styles.noticeCard, desktop && styles.desktopChatColumn]}><Text style={styles.noticeText}>AI 功能未启用，启用后可以就本机记录提问。</Text><Pressable accessibilityRole="button" onPress={() => router.push('/ai-settings' as RelativePathString)} style={styles.noticeButton}><Text style={styles.noticeButtonText}>去设置</Text></Pressable></View> : null}
+      {knowledge.indexing ? <View style={[styles.indexBanner, desktop && styles.desktopChatColumn]}><ActivityIndicator color={colors.inkFaint} size="small" /><Text style={styles.indexBannerText}>正在整理本机记录…</Text></View> : null}
 
       <View style={styles.scrollWrap}>
         <ScrollView
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, desktop && styles.desktopContent]}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
           onContentSizeChange={(_w, contentHeight) => {
@@ -1016,7 +995,7 @@ export default function AiChatScreen() {
         ) : null}
       </View>
 
-      <View style={[styles.composer, showVoiceHoldOverlay && styles.composerHidden]}>
+      <View style={[styles.composer, desktop && styles.desktopComposer, showVoiceHoldOverlay && styles.composerHidden]}>
         <View accessibilityElementsHidden={showDesktopVoiceOverlay} importantForAccessibility={showDesktopVoiceOverlay ? 'no-hide-descendants' : 'auto'} style={[styles.composerCard, voiceActive && styles.composerCardDictating, showDesktopVoiceOverlay && styles.composerUnderlayHidden]} testID="ai-chat-composer-card">
           {showHoldToTalkComposer ? (
             <>
@@ -1048,6 +1027,7 @@ export default function AiChatScreen() {
                 editable={!thinking && !voiceDictation.busy}
                 multiline
                 onChangeText={(text) => { setInput(text); inputSelectionKnownRef.current = false; }}
+                onKeyPress={desktop ? (handleDesktopInputKeyPress as never) : undefined}
                 onSelectionChange={(event) => {
                   inputSelectionRef.current = event.nativeEvent.selection;
                   inputSelectionKnownRef.current = true;
@@ -1085,7 +1065,85 @@ export default function AiChatScreen() {
         ) : null}
       </View>
     </AppKeyboardAvoidingView>
-    </View>
+  );
+
+  return <View style={styles.safeArea}>
+    <SafeAreaView style={styles.flex}>
+    <ToolPageHeader
+      leading={desktop && historyCollapsed ? (
+        <ToolPageHeaderAction accessibilityLabel="显示历史对话" onPress={() => setHistoryCollapsed(false)}>
+          <SymbolView name={{ android: 'view_sidebar', ios: 'sidebar.left', web: 'view_sidebar' }} size={20} tintColor={colors.inkSoft} type="hierarchical" />
+        </ToolPageHeaderAction>
+      ) : undefined}
+      onBack={() => router.back()}
+      right={desktop ? (historyCollapsed ? (
+        <View style={styles.headerActions}>
+          <ToolPageHeaderAction accessibilityLabel="新对话" onPress={startNewConversation}>
+            <SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={19} tintColor={colors.life} type="hierarchical" />
+          </ToolPageHeaderAction>
+        </View>
+      ) : undefined) : <View style={styles.headerActions}>
+        <ToolPageHeaderAction accessibilityLabel="历史对话" onPress={() => setHistoryOpen(true)}><SymbolView name={{ android: 'history', ios: 'clock', web: 'history' }} size={20} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction>
+        <ToolPageHeaderAction accessibilityLabel="新对话" onPress={startNewConversation}><SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={20} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction>
+      </View>}
+      title={chat.activeConversation?.title ?? '对话'}
+    />
+    {desktop ? (
+      <DesktopSplitPane
+        defaultWidth={DESKTOP_SECONDARY_RAIL_WIDTH}
+        maxWidth={420}
+        minMainWidth={380}
+        minWidth={188}
+        sidebar={(
+          <DesktopAiHistorySidebar
+            activeConversationId={chat.activeConversation?.id ?? null}
+            conversations={chat.conversations}
+            groups={groups}
+            onActions={showConversationActions}
+            onClear={clearHistory}
+            onCollapse={() => setHistoryCollapsed(true)}
+            onContextMenu={(conversationId, title, x, y) => setHistoryMenu({ conversationId, title, x, y })}
+            onNew={startNewConversation}
+            onSelect={(conversationId) => {
+              autoFollowRef.current = true;
+              setShowScrollToBottom(false);
+              setFailure(null);
+              void chat.open(conversationId).catch(() => undefined);
+            }}
+          />
+        )}
+        sidebarHidden={historyCollapsed}
+        storageKey="ai-history"
+      >
+        {chatArea}
+      </DesktopSplitPane>
+    ) : chatArea}
+    {historyMenu ? (
+      <DesktopContextMenu
+        items={[
+          {
+            id: 'open',
+            label: '打开对话',
+            onPress: () => {
+              autoFollowRef.current = true;
+              setShowScrollToBottom(false);
+              setFailure(null);
+              void chat.open(historyMenu.conversationId).catch(() => undefined);
+            },
+          },
+          {
+            id: 'delete',
+            label: '删除对话',
+            destructive: true,
+            separatorBefore: true,
+            onPress: () => deleteConversation(historyMenu.conversationId, historyMenu.title),
+          },
+        ]}
+        onClose={() => setHistoryMenu(null)}
+        x={historyMenu.x}
+        y={historyMenu.y}
+      />
+    ) : null}
 
     <DraggableBottomSheet accessibilityLabel="推理强度" onClose={() => setEffortOpen(false)} open={effortOpen} sheetStyle={styles.sheet}>
       <Text style={styles.sheetTitle}>深度思考</Text>
@@ -1186,6 +1244,8 @@ function DesktopAiHistorySidebar({
   onActions,
   onClear,
   onCollapse,
+  onContextMenu,
+  onNew,
   onSelect
 }: {
   activeConversationId: string | null;
@@ -1194,28 +1254,44 @@ function DesktopAiHistorySidebar({
   onActions(conversationId: string, title: string): void;
   onClear(): void;
   onCollapse(): void;
+  onContextMenu(conversationId: string, title: string, x: number, y: number): void;
+  onNew(): void;
   onSelect(conversationId: string): void;
 }) {
   return (
     <View testID="desktop-ai-history" style={styles.desktopHistorySidebar}>
       <View style={styles.desktopHistoryHeader}>
         <Text style={styles.desktopHistoryTitle}>历史对话</Text>
-        <ToolPageHeaderAction accessibilityLabel="收起历史对话" onPress={onCollapse}>
-          <SymbolView name={{ android: 'view_sidebar', ios: 'sidebar.left', web: 'view_sidebar' }} size={20} tintColor={colors.inkSoft} type="hierarchical" />
-        </ToolPageHeaderAction>
+        <View style={styles.desktopHistoryHeaderActions}>
+          <ToolPageHeaderAction accessibilityLabel="新对话" onPress={onNew}>
+            <SymbolView name={{ android: 'add', ios: 'plus', web: 'add' }} size={18} tintColor={colors.life} type="hierarchical" />
+          </ToolPageHeaderAction>
+          <ToolPageHeaderAction accessibilityLabel="收起历史对话" onPress={onCollapse}>
+            <SymbolView name={{ android: 'view_sidebar', ios: 'sidebar.left', web: 'view_sidebar' }} size={18} tintColor={colors.inkSoft} type="hierarchical" />
+          </ToolPageHeaderAction>
+        </View>
       </View>
       <ScrollView style={styles.desktopHistoryScroll} showsVerticalScrollIndicator={false}>
         {groups.map(([label, items]) => (
           <View key={label}>
             <Text style={styles.desktopHistorySection}>{label}</Text>
             {items.map((conversation) => (
-              <View key={conversation.id} style={[styles.desktopHistoryRow, activeConversationId === conversation.id && styles.desktopHistoryRowActive]}>
+              <View
+                key={conversation.id}
+                style={[styles.desktopHistoryRow, activeConversationId === conversation.id && styles.desktopHistoryRowActive]}
+                {...({
+                  onContextMenu: (event: { preventDefault(): void; clientX: number; clientY: number }) => {
+                    event.preventDefault();
+                    onContextMenu(conversation.id, conversation.title, event.clientX, event.clientY);
+                  },
+                } as object)}
+              >
                 <Pressable accessibilityRole="button" onPress={() => onSelect(conversation.id)} style={({ pressed }) => [styles.desktopHistoryMain, pressed && styles.rowPressed]}>
-                  <Text numberOfLines={1} style={styles.desktopHistoryConversationTitle}>{conversation.title}</Text>
+                  <Text numberOfLines={1} style={[styles.desktopHistoryConversationTitle, activeConversationId === conversation.id && styles.desktopHistoryConversationTitleActive]}>{conversation.title}</Text>
                   <Text style={styles.desktopHistoryTime}>{formatRelativeTime(conversation.updatedAt)}</Text>
                 </Pressable>
                 <Pressable accessibilityLabel="对话操作" accessibilityRole="button" hitSlop={8} onPress={() => onActions(conversation.id, conversation.title)} style={styles.desktopHistoryMore}>
-                  <SymbolView name={{ android: 'more_horiz', ios: 'ellipsis', web: 'more_horiz' }} size={18} tintColor={colors.inkFaint} type="hierarchical" />
+                  <SymbolView name={{ android: 'more_horiz', ios: 'ellipsis', web: 'more_horiz' }} size={16} tintColor={colors.inkFaint} type="hierarchical" />
                 </Pressable>
               </View>
             ))}
@@ -1571,6 +1647,8 @@ const styles = createThemedStyles(() => ({
   scrollToBottomButton: { position: 'absolute', right: 20, bottom: 14, width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.sheet, alignItems: 'center', justifyContent: 'center', ...floatingShadow() },
   headerActions: { flexDirection: 'row', alignItems: 'center' },
   content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
+  desktopContent: { width: '100%', maxWidth: 800, alignSelf: 'center', paddingHorizontal: 28, paddingTop: 12, paddingBottom: spacing.xl },
+  desktopChatColumn: { width: '100%', maxWidth: 760, alignSelf: 'center' },
   noticeCard: { marginHorizontal: spacing.lg, marginTop: spacing.sm, padding: spacing.md, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet },
   noticeText: { color: colors.inkSoft, fontSize: typography.size.body, lineHeight: 20 },
   noticeButton: { marginTop: spacing.sm, alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center' },
@@ -1680,6 +1758,7 @@ const styles = createThemedStyles(() => ({
   memoryToastText: { flex: 1, color: colors.inkFaint, fontSize: typography.size.caption },
   memoryToastAction: { color: colors.ink, fontSize: typography.size.caption, fontWeight: '600' },
   composer: { position: 'relative', paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10 },
+  desktopComposer: { width: '100%', maxWidth: 800, alignSelf: 'center', paddingHorizontal: 28, paddingBottom: 16 },
   composerHidden: { opacity: 0 },
   composerUnderlayHidden: { opacity: 0 },
   composerCard: { paddingTop: 12, paddingHorizontal: 14, paddingBottom: 10, borderRadius: 20, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.sheet, ...floatingShadow() },
@@ -1753,20 +1832,21 @@ const styles = createThemedStyles(() => ({
   historyTitle: { flex: 1, color: colors.ink, fontSize: typography.size.bodyLarge },
   historyTime: { color: colors.inkFaint, fontSize: typography.size.meta, ...TABULAR_NUMS },
   historyMore: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  desktopChatBody: { flexDirection: 'row', minHeight: 0 },
-  desktopHistorySidebar: { width: 260, minHeight: 0, paddingHorizontal: spacing.md, paddingTop: spacing.md, borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: colors.lineSoft, backgroundColor: colors.paper },
-  desktopHistoryHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.sm },
-  desktopHistoryTitle: { color: colors.ink, fontFamily: typography.display, fontSize: typography.size.bodyLarge },
+  desktopHistorySidebar: { width: '100%', flex: 1, minHeight: 0, paddingHorizontal: 10, paddingTop: 12, borderRightWidth: 1, borderRightColor: colors.line, backgroundColor: colors.sheet },
+  desktopHistoryHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, paddingHorizontal: 4 },
+  desktopHistoryHeaderActions: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  desktopHistoryTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 15, fontWeight: '600' },
   desktopHistoryScroll: { flex: 1 },
-  desktopHistorySection: { marginTop: spacing.md, marginBottom: spacing.xs, color: colors.inkFaint, fontSize: typography.size.meta, fontWeight: '700' },
-  desktopHistoryRow: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
+  desktopHistorySection: { marginTop: 12, marginBottom: 4, paddingHorizontal: 8, color: colors.inkFaint, fontSize: 11, fontWeight: '500' },
+  desktopHistoryRow: { flexDirection: 'row', alignItems: 'center', borderRadius: 8, paddingLeft: 8, marginBottom: 2 },
   desktopHistoryRowActive: { backgroundColor: colors.lifeLight },
-  desktopHistoryMain: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center', paddingVertical: spacing.sm },
-  desktopHistoryConversationTitle: { color: colors.ink, fontSize: typography.size.caption },
-  desktopHistoryTime: { marginTop: 2, color: colors.inkFaint, fontSize: typography.size.meta },
-  desktopHistoryMore: { width: 28, height: 32, alignItems: 'center', justifyContent: 'center' },
-  desktopHistoryEmpty: { marginTop: spacing.lg, color: colors.inkFaint, fontSize: typography.size.meta },
-  desktopHistoryClear: { minHeight: 40, alignItems: 'center', justifyContent: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.lineSoft },
+  desktopHistoryMain: { flex: 1, minWidth: 0, minHeight: 40, justifyContent: 'center', paddingVertical: 6 },
+  desktopHistoryConversationTitle: { color: colors.inkSoft, fontSize: 13, fontWeight: '500' },
+  desktopHistoryConversationTitleActive: { color: colors.lifeDeep, fontWeight: '600' },
+  desktopHistoryTime: { marginTop: 1, color: colors.inkFaint, fontSize: 10.5 },
+  desktopHistoryMore: { width: 26, height: 28, alignItems: 'center', justifyContent: 'center' },
+  desktopHistoryEmpty: { marginTop: spacing.lg, paddingHorizontal: 8, color: colors.inkFaint, fontSize: typography.size.meta },
+  desktopHistoryClear: { minHeight: 36, alignItems: 'center', justifyContent: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   desktopHistoryClearText: { color: colors.inkFaint, fontSize: typography.size.meta },
   sheetEmpty: { paddingVertical: spacing.xl, color: colors.inkFaint, fontSize: typography.size.body },
   sheetFoot: { paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.lineSoft },
