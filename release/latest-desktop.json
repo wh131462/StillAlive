@@ -1,12 +1,12 @@
 {
-  "versionName": "1.1.39",
-  "releaseUrl": "https://github.com/wh131462/StillAlive/releases/tag/desktop-v1.1.39",
+  "versionName": "1.1.40",
+  "releaseUrl": "https://github.com/wh131462/StillAlive/releases/tag/desktop-v1.1.40",
   "downloads": {
-    "darwin-arm64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.39/StillAlive-1.1.39-mac-arm64.dmg",
-    "darwin-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.39/StillAlive-1.1.39-mac-x64.dmg",
-    "win32-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.39/StillAlive-1.1.39-win-x64.exe",
-    "linux-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.39/StillAlive-1.1.39-linux-x64.AppImage",
-    "linux-x64-deb": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.39/StillAlive-1.1.39-linux-x64.deb"
+    "darwin-arm64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.40/StillAlive-1.1.40-mac-arm64.dmg",
+    "darwin-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.40/StillAlive-1.1.40-mac-x64.dmg",
+    "win32-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.40/StillAlive-1.1.40-win-x64.exe",
+    "linux-x64": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.40/StillAlive-1.1.40-linux-x64.AppImage",
+    "linux-x64-deb": "https://github.com/wh131462/StillAlive/releases/download/desktop-v1.1.40/StillAlive-1.1.40-linux-x64.deb"
   },
-  "releaseNotes": "修复同一年出现两个农历生日时，时间线日历仅显示一个的问题，现可同时显示两个生日。"
+  "releaseNotes": "多个页面接入可拖拽分栏与右键菜单，侧栏支持调宽并改用纸面色系，音乐盒新增唱片墙视图与拖入导入，悬浮播放器焕新。\n书架换用全新精装封面，阅读器新增单双页、仿真翻页、文内搜索与进度拖动。\n首页生日提醒、记录人物选择与关系树显示真实头像，修复相册媒体信息保存不完整，优化菜单快捷键与窗口全屏适配。"
 }
