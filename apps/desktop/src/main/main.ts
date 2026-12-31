@@ -115,9 +115,9 @@ function createMainWindow(): BrowserWindow {
     autoHideMenuBar: !isMac,
     backgroundColor: '#F3F2EC',
     // macOS 保留原生红绿灯并把内容延伸到标题栏下；Windows/Linux 使用
-    // 无边框窗口，窗口中部的顶栏承载拖拽区域与自绘窗口控制。
+    // 无边框窗口，页面单层顶栏承载拖拽区域与自绘窗口控制。
     ...(isMac
-      ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 16, y: 18 } }
+      ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 16, y: 16 } }
       : { frame: false }),
     webPreferences: {
       preload: path.join(__dirname, '../preload/preload.js'),
@@ -141,6 +141,12 @@ function createMainWindow(): BrowserWindow {
   window.on('unmaximize', () => {
     if (!window.isDestroyed()) window.webContents.send(CHANNELS.windowMaximized, false);
   });
+  const syncFullscreenDataset = (fullscreen: boolean): void => {
+    if (window.isDestroyed()) return;
+    void window.webContents.executeJavaScript(`document.documentElement.dataset.desktopFullscreen = ${JSON.stringify(String(fullscreen))}`).catch(() => undefined);
+  };
+  window.on('enter-full-screen', () => syncFullscreenDataset(true));
+  window.on('leave-full-screen', () => syncFullscreenDataset(false));
   window.once('ready-to-show', () => {
     if (state.maximized) window.maximize();
     window.show();
@@ -210,6 +216,7 @@ function createMainWindow(): BrowserWindow {
   });
   window.webContents.on('did-finish-load', () => {
     console.log('[desktop] renderer 已加载');
+    syncFullscreenDataset(window.isFullScreen());
     flushPendingDeepLink(window);
     const smokePath = process.env.STILL_ALIVE_DESKTOP_SMOKE;
     if (!smokePath) return;

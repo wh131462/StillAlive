@@ -88,15 +88,16 @@ export function installApplicationMenu(window: BrowserWindow, pageCommands: read
         { label: '空间', accelerator: 'CmdOrCtrl+1', click: () => send('go-space') },
         { label: '日历', accelerator: 'CmdOrCtrl+2', click: () => send('go-time') },
         { label: '人物', accelerator: 'CmdOrCtrl+3', click: () => send('go-people') },
-        { label: '我的', accelerator: 'CmdOrCtrl+4', click: () => send('go-data') },
-        { label: '对话', accelerator: 'CmdOrCtrl+5', click: () => send('go-ai') },
+        { label: '对话', accelerator: 'CmdOrCtrl+4', click: () => send('go-ai') },
         { type: 'separator' },
-        { label: '相册', accelerator: 'CmdOrCtrl+6', click: () => send('go-albums') },
-        { label: '音乐', accelerator: 'CmdOrCtrl+7', click: () => send('go-music') },
-        { label: '书架', accelerator: 'CmdOrCtrl+8', click: () => send('go-bookshelf') },
-        { label: '账本', accelerator: 'CmdOrCtrl+9', click: () => send('go-ledger') },
-        { label: '密码', accelerator: 'CmdOrCtrl+0', click: () => send('go-vault') },
-        { label: '互联', click: () => send('go-lan-sync') }
+        { label: '相册', accelerator: 'CmdOrCtrl+5', click: () => send('go-albums') },
+        { label: '音乐', accelerator: 'CmdOrCtrl+6', click: () => send('go-music') },
+        { label: '书架', accelerator: 'CmdOrCtrl+7', click: () => send('go-bookshelf') },
+        { label: '账本', accelerator: 'CmdOrCtrl+8', click: () => send('go-ledger') },
+        { label: '密码', accelerator: 'CmdOrCtrl+9', click: () => send('go-vault') },
+        { label: '互联', click: () => send('go-lan-sync') },
+        { type: 'separator' },
+        { label: '我的', accelerator: 'CmdOrCtrl+0', click: () => send('go-data') }
       ]
     },
     {
