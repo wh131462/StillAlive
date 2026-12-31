@@ -34,7 +34,6 @@ export function DesktopEditorSidebar({
   return (
     <View style={styles.sidebar}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <Text style={styles.eyebrow}>RECORD</Text>
         <Text style={styles.date}>{targetDay.replaceAll('-', '.')}</Text>
         <Text style={styles.subtitle}>{headerSubtitle}</Text>
 
@@ -65,10 +64,10 @@ export function DesktopEditorSidebar({
         <View style={styles.rule} />
         <Text style={styles.sectionLabel}>位置</Text>
         <Pressable
-          accessibilityLabel="从侧栏设置地点"
+          accessibilityLabel={locationName ? '修改地点' : '添加地点'}
           accessibilityRole="button"
           onPress={onOpenLocationPicker}
-         style={({ pressed }) => [styles.locationButton, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.locationButton, pressed && styles.pressed]}
         >
           <Text numberOfLines={1} style={[styles.locationText, locationName && styles.locationTextActive]}>{locationName ?? '未记录位置'}</Text>
           <Text style={styles.linkText}>{locationName ? '修改' : '添加'}</Text>
@@ -92,10 +91,9 @@ export function DesktopEditorSidebar({
 }
 
 const styles = createThemedStyles(() => StyleSheet.create({
-  sidebar: { width: 286, flexShrink: 0, borderLeftWidth: 1, borderLeftColor: colors.line, backgroundColor: colors.paper },
-  content: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.sm },
-  eyebrow: { color: colors.inkFaint, fontSize: typography.size.meta, letterSpacing: 1.2, fontWeight: '600' },
-  date: { color: colors.ink, fontFamily: typography.mono, fontSize: 30, letterSpacing: 0.5, ...TABULAR_NUMS },
+  sidebar: { width: '100%', flex: 1, minHeight: 0, borderLeftWidth: 1, borderLeftColor: colors.line, backgroundColor: colors.sheet },
+  content: { padding: spacing.md + 2, paddingBottom: spacing.xl, gap: spacing.sm },
+  date: { color: colors.ink, fontFamily: typography.mono, fontSize: 24, letterSpacing: 0.4, ...TABULAR_NUMS },
   subtitle: { color: colors.inkSoft, fontSize: typography.size.caption, lineHeight: 18 },
   metricRow: { marginTop: spacing.md, flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   sectionLabel: { color: colors.inkFaint, fontSize: typography.size.meta, letterSpacing: 0.7, fontWeight: '600' },
@@ -112,7 +110,7 @@ const styles = createThemedStyles(() => StyleSheet.create({
   locationButton: { minHeight: 38, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   locationText: { flex: 1, color: colors.inkFaint, fontSize: typography.size.body },
   locationTextActive: { color: colors.inkSoft },
-  saveButton: { minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, backgroundColor: colors.life },
+  saveButton: { minHeight: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: colors.life },
   saveButtonText: { color: colors.onLife, fontSize: typography.size.label, fontWeight: '700' },
   disabled: { opacity: 0.45 },
   shortcut: { color: colors.inkFaint, fontSize: typography.size.meta, textAlign: 'center' },

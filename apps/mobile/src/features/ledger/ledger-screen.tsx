@@ -15,6 +15,7 @@ import { aiErrorMessage } from '../ai/ai-copy';
 import { isAiRequestError } from '../../infrastructure/ai/ai-types';
 import { feedback } from '../../shared/feedback';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
+import { DesktopContextMenu } from '../../shared/components/desktop-context-menu';
 import { ToolPageHeader, ToolPageHeaderTextAction } from '../../shared/components/tool-page-header';
 import { createThemedStyles, floatingShadow, TABULAR_NUMS, withAlpha } from '../../shared/theme/app-theme';
 import { LEDGER_CATEGORIES } from './domain/ledger-categories';
@@ -46,6 +47,7 @@ export default function LedgerScreen() {
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<LedgerTransaction | null>(null);
   const [actionTransaction, setActionTransaction] = useState<LedgerTransaction | null>(null);
+  const [contextMenu, setContextMenu] = useState<{ transaction: LedgerTransaction; x: number; y: number } | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const ai = useAi();
   const [aiEntryOpen, setAiEntryOpen] = useState(false);
@@ -166,14 +168,17 @@ export default function LedgerScreen() {
     setActionTransaction(null);
     if (transaction) openEdit(transaction);
   };
-  const deleteActionTransaction = () => {
-    const transaction = actionTransaction;
-    setActionTransaction(null);
-    if (!transaction) return;
+  const confirmDeleteTransaction = (transaction: LedgerTransaction) => {
     feedback.alert('删除这笔账单？', '删除后无法恢复。', [
       { text: '取消', style: 'cancel' },
       { text: '删除', style: 'destructive', onPress: () => void deleteLedgerTransaction(transaction.id).catch((cause) => feedback.alert('删除失败', cause instanceof Error ? cause.message : '请稍后重试。')) },
     ]);
+  };
+  const deleteActionTransaction = () => {
+    const transaction = actionTransaction;
+    setActionTransaction(null);
+    if (!transaction) return;
+    confirmDeleteTransaction(transaction);
   };
   const closeAiEntry = () => {
     aiParseAbortRef.current?.abort();
@@ -322,7 +327,7 @@ export default function LedgerScreen() {
           <View style={styles.desktopFilters}>{(['all', 'expense', 'income'] as const).map((item) => <Pressable accessibilityRole="button" accessibilityState={{ selected: filter === item }} key={item} onPress={() => setFilter(item)} style={[styles.desktopFilter, filter === item && styles.desktopFilterActive]}><Text style={[styles.desktopFilterText, filter === item && styles.desktopFilterTextActive]}>{item === 'all' ? '全部' : item === 'expense' ? '支出' : '收入'}</Text></Pressable>)}</View>
         </View>
         <View style={styles.desktopGrid}>
-          <DesktopLedgerTable items={visibleTransactions} hasMonthTransactions={monthTransactions.length > 0} onMore={setActionTransaction} onPress={openEdit} />
+          <DesktopLedgerTable items={visibleTransactions} hasMonthTransactions={monthTransactions.length > 0} onContextMenu={(transaction, x, y) => setContextMenu({ transaction, x, y })} onMore={setActionTransaction} onPress={openEdit} />
           <View style={styles.desktopAside}>
             <View style={styles.desktopAsideHead}>
               <Text style={styles.desktopAsideTitle}>支出构成</Text>
@@ -483,6 +488,17 @@ export default function LedgerScreen() {
       </ScrollView>
     </DraggableBottomSheet>
     <TransactionSheet draft={aiDraft} editing={editing} open={formOpen} onClose={closeForm} onEditSource={editAiEntrySource} onCreate={createLedgerTransaction} onUpdate={updateLedgerTransaction} today={today} />
+    {contextMenu ? (
+      <DesktopContextMenu
+        items={[
+          { id: 'edit', label: '编辑', onPress: () => openEdit(contextMenu.transaction) },
+          { id: 'delete', label: '删除', destructive: true, separatorBefore: true, onPress: () => confirmDeleteTransaction(contextMenu.transaction) },
+        ]}
+        onClose={() => setContextMenu(null)}
+        x={contextMenu.x}
+        y={contextMenu.y}
+      />
+    ) : null}
   </SafeAreaView>;
 }
 
@@ -496,7 +512,7 @@ function LedgerStat({ label, note, tone = 'default', value }: { label: string; n
   </View>;
 }
 
-function DesktopLedgerTable({ items, hasMonthTransactions, onMore, onPress }: { items: LedgerTransaction[]; hasMonthTransactions: boolean; onMore(item: LedgerTransaction): void; onPress(item: LedgerTransaction): void }) {
+function DesktopLedgerTable({ items, hasMonthTransactions, onContextMenu, onMore, onPress }: { items: LedgerTransaction[]; hasMonthTransactions: boolean; onContextMenu(item: LedgerTransaction, x: number, y: number): void; onMore(item: LedgerTransaction): void; onPress(item: LedgerTransaction): void }) {
   return (
     <View style={styles.ledgerTable}>
       <View style={styles.ledgerTableTitleRow}>
@@ -517,16 +533,22 @@ function DesktopLedgerTable({ items, hasMonthTransactions, onMore, onPress }: { 
           <Text style={[styles.ledgerTableCell, styles.ledgerTableAmount]}>金额</Text>
           <View style={styles.ledgerTableMore} />
         </View>
-        {items.map((item) => <DesktopLedgerRow item={item} key={item.id} onMore={() => onMore(item)} onPress={() => onPress(item)} />)}
+        {items.map((item) => <DesktopLedgerRow item={item} key={item.id} onContextMenu={(x, y) => onContextMenu(item, x, y)} onMore={() => onMore(item)} onPress={() => onPress(item)} />)}
       </>}
     </View>
   );
 }
 
-function DesktopLedgerRow({ item, onMore, onPress }: { item: LedgerTransaction; onMore(): void; onPress(): void }) {
+function DesktopLedgerRow({ item, onContextMenu, onMore, onPress }: { item: LedgerTransaction; onContextMenu(x: number, y: number): void; onMore(): void; onPress(): void }) {
   const [hovered, setHovered] = useState(false);
+  const contextMenuProps = {
+    onContextMenu: (event: { preventDefault(): void; clientX: number; clientY: number }) => {
+      event.preventDefault();
+      onContextMenu(event.clientX, event.clientY);
+    },
+  };
   return (
-    <View style={[styles.ledgerTableRow, hovered && styles.ledgerTableRowHover]}>
+    <View style={[styles.ledgerTableRow, hovered && styles.ledgerTableRowHover]} {...(contextMenuProps as object)}>
       <Pressable accessibilityLabel={`${item.type === 'expense' ? '支出' : '收入'} ${formatMoney(item.amountCents)}，${item.category}`} accessibilityRole="button" onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)} onPress={onPress} style={({ pressed }) => [styles.ledgerTableMain, pressed && styles.pressed]}>
         <Text style={[styles.ledgerTableCell, styles.ledgerTableDate]}>{item.dayKey.slice(5).replace('-', '/')}</Text>
         <Text style={[styles.ledgerTableCell, styles.ledgerTableType, item.type === 'income' && styles.ledgerTableIncome]}>{item.type === 'expense' ? '支出' : '收入'}</Text>

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import type { Birthday, BirthdayCalendar } from '@still-alive/types';
 import { birthdayForCalendar, birthdaySolarDate, lunarLeapMonth, lunarMonthDayCount } from './person-profile';
 import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
+import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
 
 export interface DateParts { year: number; month: number; day: number }
 
@@ -59,13 +60,35 @@ function CalendarDatePickerField({ calendar = 'solar', isLeapMonth = false, labe
   };
 
   const solarCounterpart = calendar === 'lunar' ? birthdaySolarDate(toBirthday(draft, calendar, draftIsLeapMonth)) : null;
+  const desktop = isDesktopShell();
 
   return <>
-    <Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={[styles.field, fieldStyle]}>
+    <Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={[styles.field, desktop && styles.desktopField, fieldStyle]}>
       <Text style={styles.label}>{label}</Text>
       <View style={styles.fieldValueRow}><Text style={[styles.value, !value && styles.placeholder]}>{value ? formatValue?.(value, calendar, isLeapMonth) ?? formatDate(value, calendar, isLeapMonth) : '请选择日期'}</Text><Text style={styles.fieldAction}>选择</Text></View>
     </Pressable>
-    <DraggableBottomSheet onClose={() => setOpen(false)} open={open} sheetStyle={styles.sheet}>
+    <DraggableBottomSheet desktopSheetStyle={styles.desktopDateSheet} onClose={() => setOpen(false)} open={open} sheetStyle={styles.sheet}>
+      {desktop ? (
+        <DesktopDatePickerBody
+          calendar={calendar}
+          draft={draft}
+          draftIsLeapMonth={draftIsLeapMonth}
+          label={label}
+          maxDay={maxDay}
+          months={months}
+          onCancel={() => setOpen(false)}
+          onClear={value && onClear ? () => { onClear(); setOpen(false); } : undefined}
+          onConfirm={() => { onChange(draft, calendar === 'lunar' && draftIsLeapMonth); setOpen(false); }}
+          onSelectDay={(day) => setDraft((current) => ({ ...current, day }))}
+          onSelectMonth={updateMonth}
+          onSelectYear={updateYear}
+          onToday={() => { setDraft(maximumParts); setDraftIsLeapMonth(maximum.isLeapMonth); }}
+          selectedMonth={selectedMonth}
+          solarCounterpart={solarCounterpart}
+          years={years}
+        />
+      ) : (
+        <>
           <View style={styles.header}><Pressable onPress={() => setOpen(false)} style={styles.headerAction}><Text style={styles.cancel}>取消</Text></Pressable><Text style={styles.title}>{label}</Text><Pressable onPress={() => { onChange(draft, calendar === 'lunar' && draftIsLeapMonth); setOpen(false); }} style={styles.headerAction}><Text style={styles.confirm}>完成</Text></Pressable></View>
           <View style={styles.picker}>
             <View style={[styles.selection, { pointerEvents: 'none' }]} />
@@ -78,25 +101,203 @@ function CalendarDatePickerField({ calendar = 'solar', isLeapMonth = false, labe
             <Pressable onPress={() => { setDraft(maximumParts); setDraftIsLeapMonth(maximum.isLeapMonth); }} style={styles.shortcut}><Text style={styles.shortcutText}>今天</Text></Pressable>
             {value && onClear ? <Pressable onPress={() => { onClear(); setOpen(false); }} style={styles.shortcut}><Text style={styles.clearText}>清除日期</Text></Pressable> : null}
           </View>
+        </>
+      )}
     </DraggableBottomSheet>
   </>;
+}
+
+const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
+
+function DesktopDatePickerBody({
+  calendar,
+  draft,
+  draftIsLeapMonth,
+  label,
+  maxDay,
+  months,
+  onCancel,
+  onClear,
+  onConfirm,
+  onSelectDay,
+  onSelectMonth,
+  onSelectYear,
+  onToday,
+  selectedMonth,
+  solarCounterpart,
+  years,
+}: {
+  calendar: BirthdayCalendar;
+  draft: DateParts;
+  draftIsLeapMonth: boolean;
+  label: string;
+  maxDay: number;
+  months: number[];
+  onCancel(): void;
+  onClear?: () => void;
+  onConfirm(): void;
+  onSelectDay(day: number): void;
+  onSelectMonth(month: number): void;
+  onSelectYear(year: number): void;
+  onToday(): void;
+  selectedMonth: number;
+  solarCounterpart: Date | null;
+  years: number[];
+}) {
+  const [yearOpen, setYearOpen] = useState(false);
+  const yearIndex = years.indexOf(draft.year);
+  const days = range(1, maxDay);
+  const leadingBlanks = calendar === 'solar' ? new Date(draft.year, draft.month - 1, 1).getDay() : 0;
+  const solarCells: Array<number | null> = calendar === 'solar' ? [...Array.from({ length: leadingBlanks }, () => null), ...days] : [];
+
+  return (
+    <View style={styles.desktopPickerBody}>
+      <Text style={styles.desktopPickerTitle}>{label}</Text>
+      <View style={styles.desktopNavRow}>
+        <View style={styles.desktopStepper}>
+          <Pressable accessibilityLabel="上一年" accessibilityRole="button" disabled={yearIndex <= 0} onPress={() => onSelectYear(years[Math.max(0, yearIndex - 1)])} style={[styles.desktopStepButton, yearIndex <= 0 && styles.desktopDisabled]}><Text style={styles.desktopStepText}>‹</Text></Pressable>
+          <Pressable accessibilityLabel="选择年份" accessibilityRole="button" onPress={() => setYearOpen((open) => !open)} style={styles.desktopYearTrigger}>
+            <Text style={styles.desktopYearText}>{draft.year} 年</Text>
+          </Pressable>
+          <Pressable accessibilityLabel="下一年" accessibilityRole="button" disabled={yearIndex < 0 || yearIndex >= years.length - 1} onPress={() => onSelectYear(years[Math.min(years.length - 1, yearIndex + 1)])} style={[styles.desktopStepButton, yearIndex >= years.length - 1 && styles.desktopDisabled]}><Text style={styles.desktopStepText}>›</Text></Pressable>
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.desktopMonthList}>
+          {months.map((month) => {
+            const active = month === selectedMonth;
+            return (
+              <Pressable key={month} accessibilityRole="button" accessibilityState={{ selected: active }} onPress={() => onSelectMonth(month)} style={[styles.desktopMonthChip, active && styles.desktopMonthChipActive]}>
+                <Text style={[styles.desktopMonthChipText, active && styles.desktopMonthChipTextActive]}>{calendar === 'lunar' ? formatLunarMonth(month) : `${month}月`}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
+
+      {yearOpen ? (
+        <ScrollView style={styles.desktopYearGridScroll} contentContainerStyle={styles.desktopYearGrid}>
+          {years.slice().reverse().map((year) => {
+            const active = year === draft.year;
+            return (
+              <Pressable key={year} accessibilityRole="button" onPress={() => { onSelectYear(year); setYearOpen(false); }} style={[styles.desktopYearOption, active && styles.desktopYearOptionActive]}>
+                <Text style={[styles.desktopYearOptionText, active && styles.desktopYearOptionTextActive]}>{year}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : calendar === 'solar' ? (
+        <View>
+          <View style={styles.desktopWeekRow}>
+            {WEEKDAYS.map((day) => <Text key={day} style={styles.desktopWeekday}>{day}</Text>)}
+          </View>
+          <View style={styles.desktopSolarGrid}>
+            {solarCells.map((day, idx) => day === null ? (
+              <View key={`blank-${idx}`} style={styles.desktopSolarCell} />
+            ) : (
+              <Pressable key={day} accessibilityRole="button" accessibilityState={{ selected: day === draft.day }} onPress={() => onSelectDay(day)} style={[styles.desktopSolarCell, day === draft.day && styles.desktopDaySelected]}>
+                <Text style={[styles.desktopDayText, day === draft.day && styles.desktopDayTextSelected]}>{day}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      ) : (
+        <View style={styles.desktopLunarGrid}>
+          {days.map((day) => (
+            <Pressable key={day} accessibilityRole="button" accessibilityState={{ selected: day === draft.day }} onPress={() => onSelectDay(day)} style={[styles.desktopLunarCell, day === draft.day && styles.desktopDaySelected]}>
+              <Text style={[styles.desktopDayText, day === draft.day && styles.desktopDayTextSelected]}>{formatLunarDay(day)}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+
+      {solarCounterpart ? <Text style={styles.desktopCounterpart}>公历 {solarCounterpart.getFullYear()} 年 {solarCounterpart.getMonth() + 1} 月 {solarCounterpart.getDate()} 日{draftIsLeapMonth ? '（闰月）' : ''}</Text> : null}
+
+      <View style={styles.desktopFooter}>
+        <View style={styles.desktopFooterLeft}>
+          <Pressable accessibilityRole="button" onPress={onToday} style={styles.desktopTextAction}><Text style={styles.desktopTextActionLabel}>今天</Text></Pressable>
+          {onClear ? <Pressable accessibilityRole="button" onPress={onClear} style={styles.desktopTextAction}><Text style={styles.clearText}>清除日期</Text></Pressable> : null}
+        </View>
+        <View style={styles.desktopFooterRight}>
+          <Pressable accessibilityRole="button" onPress={onCancel} style={styles.desktopSecondaryBtn}><Text style={styles.desktopSecondaryBtnText}>取消</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={onConfirm} style={styles.desktopPrimaryBtn}><Text style={styles.desktopPrimaryBtnText}>完成</Text></Pressable>
+        </View>
+      </View>
+    </View>
+  );
 }
 
 export function TimePickerField({ label, hour, minute, onChange }: { label: string; hour: number; minute: number; onChange(hour: number, minute: number): void }) {
   const [open, setOpen] = useState(false);
   const [draftHour, setDraftHour] = useState(hour);
   const [draftMinute, setDraftMinute] = useState(minute);
-  useEffect(() => { if (open) { setDraftHour(hour); setDraftMinute(minute); } }, [hour, minute, open]);
+  const [hourText, setHourText] = useState(pad(hour));
+  const [minuteText, setMinuteText] = useState(pad(minute));
+  const desktop = isDesktopShell();
+  useEffect(() => {
+    if (open) {
+      setDraftHour(hour);
+      setDraftMinute(minute);
+      setHourText(pad(hour));
+      setMinuteText(pad(minute));
+    }
+  }, [hour, minute, open]);
+
+  const applyHourInput = (text: string) => {
+    const cleaned = text.replace(/\D/g, '').slice(0, 2);
+    setHourText(cleaned);
+    const parsed = Number.parseInt(cleaned, 10);
+    if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 23) setDraftHour(parsed);
+  };
+
+  const applyMinuteInput = (text: string) => {
+    const cleaned = text.replace(/\D/g, '').slice(0, 2);
+    setMinuteText(cleaned);
+    const parsed = Number.parseInt(cleaned, 10);
+    if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 59) setDraftMinute(parsed);
+  };
 
   return <>
-    <Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={styles.field}><Text style={styles.label}>{label}</Text><View style={styles.fieldValueRow}><Text style={styles.value}>{pad(hour)}:{pad(minute)}</Text><Text style={styles.fieldAction}>修改</Text></View></Pressable>
-    <DraggableBottomSheet onClose={() => setOpen(false)} open={open} sheetStyle={styles.sheet}>
-        <View style={styles.header}><Pressable onPress={() => setOpen(false)} style={styles.headerAction}><Text style={styles.cancel}>取消</Text></Pressable><Text style={styles.title}>{label}</Text><Pressable onPress={() => { onChange(draftHour, draftMinute); setOpen(false); }} style={styles.headerAction}><Text style={styles.confirm}>完成</Text></Pressable></View>
-        <View style={[styles.picker, styles.timePicker]}>
-          <View style={[styles.selection, { pointerEvents: 'none' }]} />
-          <WheelColumn accessibilityLabel="小时" items={range(0, 23)} padValue selected={draftHour} suffix="时" onSelect={setDraftHour} />
-          <WheelColumn accessibilityLabel="分钟" items={range(0, 59)} padValue selected={draftMinute} suffix="分" onSelect={setDraftMinute} />
+    <Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={[styles.field, desktop && styles.desktopField]}><Text style={styles.label}>{label}</Text><View style={styles.fieldValueRow}><Text style={styles.value}>{pad(hour)}:{pad(minute)}</Text><Text style={styles.fieldAction}>修改</Text></View></Pressable>
+    <DraggableBottomSheet desktopSheetStyle={styles.desktopTimeSheet} onClose={() => setOpen(false)} open={open} sheetStyle={styles.sheet}>
+      {desktop ? (
+        <View style={styles.desktopPickerBody}>
+          <Text style={styles.desktopPickerTitle}>{label}</Text>
+          <View style={styles.desktopTimeInputs}>
+            <TextInput accessibilityLabel="小时" keyboardType="number-pad" maxLength={2} onChangeText={applyHourInput} selectTextOnFocus style={styles.desktopTimeInput} value={hourText} />
+            <Text style={styles.desktopTimeColon}>:</Text>
+            <TextInput accessibilityLabel="分钟" keyboardType="number-pad" maxLength={2} onChangeText={applyMinuteInput} selectTextOnFocus style={styles.desktopTimeInput} value={minuteText} />
+          </View>
+          <View style={styles.desktopQuickMinutes}>
+            {[0, 15, 30, 45].map((value) => (
+              <Pressable key={value} accessibilityRole="button" onPress={() => { setDraftMinute(value); setMinuteText(pad(value)); }} style={[styles.desktopMonthChip, draftMinute === value && styles.desktopMonthChipActive]}>
+                <Text style={[styles.desktopMonthChipText, draftMinute === value && styles.desktopMonthChipTextActive]}>:{pad(value)}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <View style={styles.desktopHourGrid}>
+            {range(0, 23).map((value) => (
+              <Pressable key={value} accessibilityRole="button" onPress={() => { setDraftHour(value); setHourText(pad(value)); }} style={[styles.desktopHourCell, draftHour === value && styles.desktopDaySelected]}>
+                <Text style={[styles.desktopDayText, draftHour === value && styles.desktopDayTextSelected]}>{pad(value)}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <View style={styles.desktopFooter}>
+            <View style={styles.desktopFooterLeft} />
+            <View style={styles.desktopFooterRight}>
+              <Pressable accessibilityRole="button" onPress={() => setOpen(false)} style={styles.desktopSecondaryBtn}><Text style={styles.desktopSecondaryBtnText}>取消</Text></Pressable>
+              <Pressable accessibilityRole="button" onPress={() => { onChange(draftHour, draftMinute); setOpen(false); }} style={styles.desktopPrimaryBtn}><Text style={styles.desktopPrimaryBtnText}>完成</Text></Pressable>
+            </View>
+          </View>
         </View>
+      ) : (
+        <>
+          <View style={styles.header}><Pressable onPress={() => setOpen(false)} style={styles.headerAction}><Text style={styles.cancel}>取消</Text></Pressable><Text style={styles.title}>{label}</Text><Pressable onPress={() => { onChange(draftHour, draftMinute); setOpen(false); }} style={styles.headerAction}><Text style={styles.confirm}>完成</Text></Pressable></View>
+          <View style={[styles.picker, styles.timePicker]}>
+            <View style={[styles.selection, { pointerEvents: 'none' }]} />
+            <WheelColumn accessibilityLabel="小时" items={range(0, 23)} padValue selected={draftHour} suffix="时" onSelect={setDraftHour} />
+            <WheelColumn accessibilityLabel="分钟" items={range(0, 59)} padValue selected={draftMinute} suffix="分" onSelect={setDraftMinute} />
+          </View>
+        </>
+      )}
     </DraggableBottomSheet>
   </>;
 }
@@ -179,5 +380,53 @@ const styles = createThemedStyles(() => ({
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.backdrop }, sheet: { padding: spacing.lg, paddingBottom: spacing.xxl, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, backgroundColor: colors.paper }, handle: { width: 36, height: 4, marginBottom: spacing.sm, alignSelf: 'center', borderRadius: 2, backgroundColor: colors.line }, header: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, headerAction: { width: 56, minHeight: 44, justifyContent: 'center' }, title: { color: colors.ink, fontFamily: typography.display, fontSize: 18 }, cancel: { color: colors.inkSoft, fontSize: 12 }, confirm: { color: colors.life, fontSize: 12, fontWeight: '700', textAlign: 'right' },
   picker: { height: ITEM_HEIGHT * VISIBLE_ITEMS, marginTop: spacing.md, flexDirection: 'row', overflow: 'hidden' }, timePicker: { paddingHorizontal: 44 }, selection: { position: 'absolute', top: ITEM_HEIGHT * 2, right: 0, left: 0, height: ITEM_HEIGHT, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line, borderRadius: 10, backgroundColor: colors.sheet }, wheel: { flex: 1 }, wheelContent: { paddingVertical: ITEM_HEIGHT * 2 }, wheelItem: { height: ITEM_HEIGHT, alignItems: 'center', justifyContent: 'center' }, wheelText: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 15, ...TABULAR_NUMS }, wheelTextSelected: { color: colors.ink, fontSize: 17, fontWeight: '700', ...TABULAR_NUMS }, wheelSuffix: { color: colors.inkFaint, fontSize: 11, fontWeight: '400' },
   counterpart: { minHeight: 30, marginTop: spacing.xs, alignItems: 'center', justifyContent: 'center' }, counterpartValue: { color: colors.inkSoft, fontFamily: typography.mono, fontSize: 11, ...TABULAR_NUMS },
-  shortcuts: { marginTop: spacing.md, flexDirection: 'row', justifyContent: 'center', gap: spacing.md }, shortcut: { minHeight: 42, paddingHorizontal: spacing.lg, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 21, backgroundColor: colors.sheet }, shortcutText: { color: colors.life, fontSize: 11, fontWeight: '700' }, clearText: { color: colors.danger, fontSize: 11 },
+  shortcuts: { marginTop: spacing.md, flexDirection: 'row', justifyContent: 'center', gap: spacing.md }, shortcut: { minHeight: 42, paddingHorizontal: spacing.lg, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 21, backgroundColor: colors.sheet }, shortcutText: { color: colors.life, fontSize: 11, fontWeight: '700' }, clearText: { color: colors.danger, fontSize: 12, fontWeight: '600' },
+  desktopField: { minHeight: 58, marginTop: spacing.md, borderRadius: 10 },
+  desktopDateSheet: { maxWidth: 420, padding: 20 },
+  desktopTimeSheet: { maxWidth: 360, padding: 20 },
+  desktopPickerBody: { gap: 14 },
+  desktopPickerTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 17, fontWeight: '600' },
+  desktopNavRow: { gap: 10 },
+  desktopStepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  desktopStepButton: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 7, backgroundColor: colors.paper },
+  desktopDisabled: { opacity: 0.35 },
+  desktopStepText: { color: colors.ink, fontSize: 16, lineHeight: 18 },
+  desktopYearTrigger: { minWidth: 88, height: 28, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 7, backgroundColor: colors.paper },
+  desktopYearText: { color: colors.ink, fontSize: 13, fontWeight: '600', ...TABULAR_NUMS },
+  desktopMonthList: { gap: 4, paddingVertical: 2 },
+  desktopMonthChip: { height: 26, paddingHorizontal: 9, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line },
+  desktopMonthChipActive: { borderColor: colors.life, backgroundColor: colors.lifeLight },
+  desktopMonthChipText: { color: colors.inkSoft, fontSize: 12, fontWeight: '500' },
+  desktopMonthChipTextActive: { color: colors.life, fontWeight: '600' },
+  desktopYearGridScroll: { maxHeight: 220 },
+  desktopYearGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  desktopYearOption: { width: '18.5%', height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line },
+  desktopYearOptionActive: { borderColor: colors.life, backgroundColor: colors.lifeLight },
+  desktopYearOptionText: { color: colors.inkSoft, fontSize: 12, ...TABULAR_NUMS },
+  desktopYearOptionTextActive: { color: colors.life, fontWeight: '600' },
+  desktopWeekRow: { flexDirection: 'row', marginBottom: 4 },
+  desktopWeekday: { width: `${100 / 7}%`, color: colors.inkFaint, fontSize: 11, textAlign: 'center', fontWeight: '500' },
+  desktopSolarGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  desktopSolarCell: { width: `${100 / 7}%`, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 7 },
+  desktopLunarGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  desktopLunarCell: { width: '15.6%', height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 7 },
+  desktopDaySelected: { backgroundColor: colors.life },
+  desktopDayText: { color: colors.ink, fontSize: 12.5, ...TABULAR_NUMS },
+  desktopDayTextSelected: { color: colors.onLife, fontWeight: '600' },
+  desktopCounterpart: { color: colors.inkFaint, fontSize: 12, textAlign: 'center', ...TABULAR_NUMS },
+  desktopTimeInputs: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  desktopTimeInput: { width: 64, height: 42, borderWidth: 1, borderColor: colors.line, borderRadius: 8, backgroundColor: colors.paper, color: colors.ink, fontSize: 20, fontWeight: '600', textAlign: 'center', ...TABULAR_NUMS },
+  desktopTimeColon: { color: colors.inkFaint, fontSize: 20, fontWeight: '600' },
+  desktopQuickMinutes: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
+  desktopHourGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  desktopHourCell: { width: '15.6%', height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 6, backgroundColor: colors.paper },
+  desktopFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+  desktopFooterLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  desktopFooterRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  desktopTextAction: { paddingHorizontal: 4, paddingVertical: 6 },
+  desktopTextActionLabel: { color: colors.life, fontSize: 12, fontWeight: '600' },
+  desktopSecondaryBtn: { height: 32, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: colors.sheetSubtle },
+  desktopSecondaryBtnText: { color: colors.inkSoft, fontSize: 12, fontWeight: '600' },
+  desktopPrimaryBtn: { height: 32, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: colors.life },
+  desktopPrimaryBtnText: { color: colors.onLife, fontSize: 12, fontWeight: '600' },
 }));

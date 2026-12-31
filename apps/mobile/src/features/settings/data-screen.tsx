@@ -29,11 +29,61 @@ export default function DataScreen() {
   const selfPhotos = albumMedia.filter((item) => selfAlbumIds.has(item.albumId));
   const selfMusicCount = musicCollectionEntries.filter((entry) => entry.targetType === 'self').length;
   const recordedDays = new Set([...posts.map((post) => post.dayKey), ...checkIns.map((item) => item.dayKey)]).size;
+  const desktopTwoColumn = desktop && width >= 980;
   const contentWidth = Math.min(width, DESKTOP_CONTENT_MAX_WIDTH);
-  const heatmapWidthForCalendar = heatmapWidth || contentWidth - spacing.lg * 2;
+  const heatmapWidthForCalendar = heatmapWidth || Math.max(240, desktopTwoColumn ? contentWidth - 360 : contentWidth - spacing.lg * 2);
   const visibleHeatmapWeeks = Math.max(1, Math.floor((heatmapWidthForCalendar - spacing.md * 2 - HEATMAP_WEEKDAY_WIDTH) / HEATMAP_WEEK_STEP));
   const activityHeatmap = useMemo(() => buildActivityHeatmap(today, posts, checkIns, visibleHeatmapWeeks), [checkIns, posts, today, visibleHeatmapWeeks]);
 
+  const profileCard = (
+    <Pressable accessibilityRole="button" onPress={() => router.push('/profile')} style={({ pressed }) => [styles.profileCard, pressed && styles.pressed]}>
+      <View style={[styles.profileCardAccent, { pointerEvents: 'none' }]} />
+      <InitialAvatar imageLabel="我的头像" label={preferences.nickname.trim() || preferences.profileName.trim() || '我'} seed="self" size={72} style={styles.avatar} uri={avatar?.localPath} />
+      <View style={styles.profileCopy}><StyledName numberOfLines={1} style={styles.name} value={preferences.nickname.trim() || '未设置昵称'} variant={preferences.selfNameStyle} />{preferences.profileSignature ? <Text numberOfLines={2} style={styles.profileSignature}>{preferences.profileSignature}</Text> : null}</View>
+      <View style={styles.editIcon}><SymbolView name={{ android: 'edit', ios: 'pencil', web: 'edit' }} size={16} tintColor={colors.life} type="hierarchical" /></View>
+    </Pressable>
+  );
+
+  const statsPanel = (
+    <View onLayout={(event) => setHeatmapWidth(event.nativeEvent.layout.width)} style={styles.recordPanel}>
+      <View style={styles.stats}>
+        <Stat label="记录" value={posts.length} />
+        <View style={styles.statDivider} />
+        <Stat label="打卡" value={checkIns.length} />
+        <View style={styles.statDivider} />
+        <Stat label="记录天数" value={recordedDays} />
+        <View style={styles.statDivider} />
+        <Stat label="评论" value={posts.reduce((total, post) => total + post.comments.length, 0)} />
+      </View>
+
+      <ActivityHeatmap activeDays={activityHeatmap.activeDays} monthLabels={activityHeatmap.monthLabels} weeks={activityHeatmap.weeks} />
+    </View>
+  );
+
+  if (desktop) {
+    return <SafeAreaView edges={['top']} style={styles.safeArea}>
+      <TabPageHeader title="我的" />
+      <ScrollView contentContainerStyle={[styles.desktopContent, desktopContentStyle]} showsVerticalScrollIndicator={false}>
+        {profileCard}
+        <View style={[styles.desktopGrid, !desktopTwoColumn && styles.desktopGridStacked]}>
+          <View style={styles.desktopMainCol}>
+            <Text style={styles.desktopSectionLabel}>统计</Text>
+            {statsPanel}
+          </View>
+          <View style={[styles.desktopSideCol, !desktopTwoColumn && styles.desktopSideColStacked]}>
+            <Text style={styles.desktopSectionLabel}>快捷入口</Text>
+            <View style={styles.spacePanel}>
+              <QuickLinkEntry icon={{ android: 'person', ios: 'person', web: 'person' }} label="个人资料" onPress={() => router.push('/profile')} />
+              <QuickLinkEntry icon={{ android: 'photo_library', ios: 'photo.on.rectangle', web: 'photo_library' }} label="相册" meta={selfAlbums.length ? `${selfAlbums.length} 个` : undefined} onPress={() => router.push('/person/albums')} />
+              <QuickLinkEntry icon={{ android: 'label', ios: 'tag', web: 'label' }} label="标签管理" onPress={() => router.push('/tag-management')} />
+              <QuickLinkEntry icon={{ android: 'inventory_2', ios: 'archivebox', web: 'inventory_2' }} label="数据管理" onPress={() => router.push('/backup')} />
+              <QuickLinkEntry icon={{ android: 'info', ios: 'info.circle', web: 'info' }} label="关于仍在" last onPress={() => router.push('/about' as RelativePathString)} />
+            </View>
+          </View>
+        </View>
+      </ScrollView>
+    </SafeAreaView>;
+  }
 
   return <SafeAreaView edges={['top']} style={styles.safeArea}>
     <ScrollView contentContainerStyle={[styles.content, desktop && desktopContentStyle]} showsVerticalScrollIndicator={false}>
@@ -43,27 +93,10 @@ export default function DataScreen() {
         title="我的"
       />
 
-      <Pressable accessibilityRole="button" onPress={() => router.push('/profile')} style={({ pressed }) => [styles.profileCard, pressed && styles.pressed]}>
-        <View style={[styles.profileCardAccent, { pointerEvents: 'none' }]} />
-        <InitialAvatar imageLabel="我的头像" label={preferences.nickname.trim() || preferences.profileName.trim() || '我'} seed="self" size={72} style={styles.avatar} uri={avatar?.localPath} />
-        <View style={styles.profileCopy}><StyledName numberOfLines={1} style={styles.name} value={preferences.nickname.trim() || '未设置昵称'} variant={preferences.selfNameStyle} />{preferences.profileSignature ? <Text numberOfLines={2} style={styles.profileSignature}>{preferences.profileSignature}</Text> : null}</View>
-        <View style={styles.editIcon}><SymbolView name={{ android: 'edit', ios: 'pencil', web: 'edit' }} size={16} tintColor={colors.life} type="hierarchical" /></View>
-      </Pressable>
+      {profileCard}
 
       <Text style={styles.sectionLabel}>统计</Text>
-      <View onLayout={(event) => setHeatmapWidth(event.nativeEvent.layout.width)} style={styles.recordPanel}>
-        <View style={styles.stats}>
-          <Stat label="记录" value={posts.length} />
-          <View style={styles.statDivider} />
-          <Stat label="打卡" value={checkIns.length} />
-          <View style={styles.statDivider} />
-          <Stat label="记录天数" value={recordedDays} />
-          <View style={styles.statDivider} />
-          <Stat label="评论" value={posts.reduce((total, post) => total + post.comments.length, 0)} />
-        </View>
-
-        <ActivityHeatmap activeDays={activityHeatmap.activeDays} monthLabels={activityHeatmap.monthLabels} weeks={activityHeatmap.weeks} />
-      </View>
+      {statsPanel}
 
       {!desktop ? <>
       <Text style={styles.sectionLabel}>我的空间</Text>
@@ -210,8 +243,26 @@ function SpaceEntry({ accessibilityLabel, icon, index, last = false, meta, onPre
   return <Pressable accessibilityLabel={accessibilityLabel} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.spaceEntry, last && styles.spaceEntryLast, pressed && styles.pressed]}><Text style={[styles.spaceIndex, warm && styles.spaceIndexWarm]}>{index}</Text><View style={[styles.spaceIcon, warm && styles.spaceIconWarm]}><SymbolView name={icon} style={{ pointerEvents: 'none' }} size={21} tintColor={warm ? colors.sunInk : colors.life} type="hierarchical" /></View><Text style={styles.spaceTitle}>{title}</Text>{meta ? <Text numberOfLines={1} style={styles.spaceMeta}>{meta}</Text> : null}<SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} style={{ pointerEvents: 'none' }} size={18} tintColor={colors.inkFaint} type="hierarchical" /></Pressable>;
 }
 
+function QuickLinkEntry({ icon, last = false, label, meta, onPress }: { icon: ComponentProps<typeof SymbolView>['name']; last?: boolean; label: string; meta?: string; onPress(): void }) {
+  return <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.quickEntry, last && styles.spaceEntryLast, pressed && styles.pressed]}>
+    <View style={styles.quickIcon}><SymbolView name={icon} style={{ pointerEvents: 'none' }} size={16} tintColor={colors.life} type="hierarchical" /></View>
+    <Text style={styles.quickLabel}>{label}</Text>
+    {meta ? <Text numberOfLines={1} style={styles.spaceMeta}>{meta}</Text> : null}
+    <SymbolView name={{ android: 'chevron_right', ios: 'chevron.right', web: 'chevron_right' }} style={{ pointerEvents: 'none' }} size={16} tintColor={colors.inkFaint} type="hierarchical" />
+  </Pressable>;
+}
+
 const styles = createThemedStyles(() => ({
-  safeArea: { flex: 1, backgroundColor: colors.paper }, content: { padding: spacing.lg, paddingBottom: spacing.xxl + 96 }, settingsButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 21, backgroundColor: colors.sheet },
+  safeArea: { flex: 1, backgroundColor: colors.paper }, content: { padding: spacing.lg, paddingBottom: spacing.xxl + 96 }, desktopContent: { padding: 24, paddingBottom: spacing.xxl }, settingsButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 21, backgroundColor: colors.sheet },
+  desktopGrid: { marginTop: spacing.xl, flexDirection: 'row', alignItems: 'flex-start', gap: 20 },
+  desktopGridStacked: { flexDirection: 'column', alignItems: 'stretch' },
+  desktopMainCol: { flex: 1, minWidth: 0 },
+  desktopSideCol: { width: 280, flexShrink: 0 },
+  desktopSideColStacked: { width: '100%' },
+  desktopSectionLabel: { marginBottom: spacing.sm, color: colors.inkSoft, fontSize: 13, fontWeight: '700' },
+  quickEntry: { minHeight: 46, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  quickIcon: { width: 28, height: 28, marginRight: spacing.sm, alignItems: 'center', justifyContent: 'center', borderRadius: 7, backgroundColor: colors.lifeLight },
+  quickLabel: { flex: 1, color: colors.ink, fontSize: 13.5, fontWeight: '500' },
   profileCard: { marginTop: 0, padding: 20, flexDirection: 'row', alignItems: 'center', overflow: 'hidden', borderWidth: 1, borderColor: colors.line, ...HERO_BOOK_RADIUS, backgroundColor: colors.sheet }, profileCardAccent: { position: 'absolute', top: 0, right: 24, width: 58, height: 4, borderBottomLeftRadius: 2, borderBottomRightRadius: 2, backgroundColor: colors.life }, avatar: { width: 72, height: 72, borderWidth: 1.5, borderColor: colors.lifeLine, borderRadius: 36 }, profileCopy: { flex: 1, marginLeft: spacing.md, paddingRight: spacing.xl }, name: { fontFamily: typography.display, fontSize: 21 }, profileSignature: { marginTop: 5, color: colors.inkSoft, fontFamily: typography.display, fontSize: 12, lineHeight: 18 }, editIcon: { position: 'absolute', top: 14, right: 14, width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: colors.lifeLight },
   sectionLabel: { marginTop: 26, marginBottom: spacing.sm, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1.2 },
   recordPanel: { overflow: 'hidden', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet }, stats: { minHeight: 82, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', backgroundColor: 'transparent' }, stat: { flex: 1, alignItems: 'center' }, statValue: { color: colors.ink, fontFamily: typography.display, fontSize: 24, ...TABULAR_NUMS }, statLabel: { marginTop: 3, color: colors.inkFaint, fontSize: 11 }, statDivider: { width: StyleSheet.hairlineWidth, height: 28, backgroundColor: colors.line }, activityCard: { paddingHorizontal: spacing.md, paddingBottom: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }, heatmapContent: { paddingTop: spacing.md }, monthLabels: { height: 16, paddingLeft: 22, flexDirection: 'row' }, monthLabelCell: { width: 11, marginRight: 3 }, monthLabel: { width: 28, color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9, ...TABULAR_NUMS }, heatmapRow: { flexDirection: 'row', alignItems: 'center' }, weekdaySpacer: { width: 22 }, weekdayLabels: { width: 18, height: 95, marginRight: spacing.xs, justifyContent: 'space-between' }, weekdayLabel: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 9, lineHeight: 9, textAlign: 'right' }, heatmapGrid: { height: 95, flexDirection: 'row' }, heatmapWeek: { width: 11, marginRight: 3, rowGap: 3 }, heatmapCell: { width: 11, height: 11, borderRadius: 2 }, heatmapCellFuture: { backgroundColor: 'transparent', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.lineSoft }, heatmapLegend: { marginTop: spacing.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 }, heatmapLegendText: { color: colors.inkFaint, fontSize: 11 }, legendCell: { width: 9, height: 9, borderRadius: 2 },

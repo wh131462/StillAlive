@@ -8,6 +8,8 @@ import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import { AppKeyboardAvoidingView } from '../../shared/components/app-keyboard-avoiding-view';
 import { usePasswordVaultState } from './password-vault-state';
 import { createThemedStyles } from '../../shared/theme/app-theme';
+import { desktopFormStyle } from '../../shared/theme/desktop-layout';
+import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
 import { ToolPageHeader } from '../../shared/components/tool-page-header';
 
 export default function PasswordVaultSettingsScreen() {
@@ -58,7 +60,7 @@ export default function PasswordVaultSettingsScreen() {
   return <SafeAreaView style={styles.safeArea}>
     <ToolPageHeader backAccessibilityLabel="返回密码本" backDisabled={busy !== null} onBack={() => router.back()} showBackOnDesktop title="密码本安全" />
     <AppKeyboardAvoidingView style={styles.flex}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.content, isDesktopShell() && desktopFormStyle]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       <View style={styles.securitySummary}><View style={styles.summaryIcon}><SymbolView name={{ android: 'verified_user', ios: 'checkmark.shield', web: 'verified_user' }} size={27} tintColor={colors.sun} type="hierarchical" /></View><Text style={styles.summaryTitle}>密码本始终由主密码保护</Text><Text style={styles.summaryText}>生物识别只是快捷解锁。修改主密码或恢复备份时，仍必须提供正确主密码。</Text></View>
 
       <Text style={styles.eyebrow}>QUICK UNLOCK</Text>

@@ -16,8 +16,18 @@ import { TimePickerField } from '../people/date-time-picker';
 import { StyledName } from '../people/styled-name';
 import { NAME_STYLE_OPTIONS, THEME_OPTIONS, applyColorTheme, createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { desktopFormStyle } from '../../shared/theme/desktop-layout';
+import { DesktopSplitPane } from '../../application/components/desktop-split-pane';
 import { ToolPageHeader } from '../../shared/components/tool-page-header';
 import { isDesktopShell, requireDesktopBridge } from '../../infrastructure/platform/desktop/desktop-bridge';
+
+type DesktopSettingsCategory = 'general' | 'notifications' | 'ai' | 'data';
+
+const DESKTOP_SETTINGS_CATEGORIES: Array<{ id: DesktopSettingsCategory; label: string; icon: SFSymbol; androidIcon: AndroidSymbol }> = [
+  { id: 'general', label: '通用与外观', icon: 'slider.horizontal.3', androidIcon: 'tune' },
+  { id: 'notifications', label: '通知与提醒', icon: 'bell', androidIcon: 'notifications' },
+  { id: 'ai', label: 'AI 与语音', icon: 'sparkles', androidIcon: 'smart_toy' },
+  { id: 'data', label: '数据与关于', icon: 'archivebox', androidIcon: 'inventory_2' },
+];
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -41,6 +51,7 @@ export default function SettingsScreen() {
           : voiceModel.phase === 'loading' ? '正在检查本地模型' : '仅支持移动端与桌面端';
   const [retryingNotification, setRetryingNotification] = useState<'birthday' | 'memory' | null>(null);
   const [nameStyleTarget, setNameStyleTarget] = useState<'self' | 'friend' | null>(null);
+  const [desktopCategory, setDesktopCategory] = useState<DesktopSettingsCategory>('general');
   const [themePreview, setThemePreview] = useState<string | null>(null);
   const themeWash = useRef(new Animated.Value(0)).current;
   const activeTheme = themePreview ?? preferences.appearanceTheme;
@@ -80,67 +91,67 @@ export default function SettingsScreen() {
     }
   };
 
-  return <SafeAreaView style={styles.safeArea}>
-    <ToolPageHeader onBack={() => router.back()} title="设置" />
-    <ScrollView contentContainerStyle={[styles.content, desktop && desktopFormStyle]} showsVerticalScrollIndicator={false}>
-      <Text style={styles.eyebrow}>APPEARANCE</Text>
-      <View style={styles.appearanceGroup}>
-        <View style={styles.appearanceSection}>
-          <Text style={styles.appearanceTitle}>主题</Text>
-          <View style={styles.themeOptions}>
-            {THEME_OPTIONS.map((option) => {
-              const selected = activeTheme === option.id;
-              return <Pressable key={option.id} accessibilityRole="button" accessibilityState={{ selected }} onPress={() => selectTheme(option.id)} style={({ pressed }) => [styles.themeOption, selected && styles.themeOptionSelected, pressed && styles.pressed]}>
-                <View style={[styles.themePreview, { backgroundColor: option.colors.paper }]}><View style={[styles.themePreviewSheet, { backgroundColor: option.colors.sheet }]}><View style={[styles.themePreviewAccent, { backgroundColor: option.colors.life }]} /></View></View>
-                <View style={styles.themeOptionMeta}><Text style={[styles.themeLabel, selected && styles.themeLabelSelected]}>{option.label}</Text>{selected ? <View style={styles.selectionMark}><SymbolView name={{ android: 'check', ios: 'checkmark', web: 'check' }} size={11} tintColor={colors.onLife} type="hierarchical" /></View> : null}</View>
-              </Pressable>;
-            })}
-          </View>
+  const appearanceGroup = (
+    <View style={styles.appearanceGroup}>
+      <View style={styles.appearanceSection}>
+        <Text style={styles.appearanceTitle}>主题</Text>
+        <View style={styles.themeOptions}>
+          {THEME_OPTIONS.map((option) => {
+            const selected = activeTheme === option.id;
+            return <Pressable key={option.id} accessibilityRole="button" accessibilityState={{ selected }} onPress={() => selectTheme(option.id)} style={({ pressed }) => [styles.themeOption, selected && styles.themeOptionSelected, pressed && styles.pressed]}>
+              <View style={[styles.themePreview, { backgroundColor: option.colors.paper }]}><View style={[styles.themePreviewSheet, { backgroundColor: option.colors.sheet }]}><View style={[styles.themePreviewAccent, { backgroundColor: option.colors.life }]} /></View></View>
+              <View style={styles.themeOptionMeta}><Text style={[styles.themeLabel, selected && styles.themeLabelSelected]}>{option.label}</Text>{selected ? <View style={styles.selectionMark}><SymbolView name={{ android: 'check', ios: 'checkmark', web: 'check' }} size={11} tintColor={colors.onLife} type="hierarchical" /></View> : null}</View>
+            </Pressable>;
+          })}
         </View>
-        <View style={styles.separator} />
-        <NameStylePreview label="个人名字" onPress={() => setNameStyleTarget('self')} sample={preferences.nickname || preferences.profileName || '我的名字'} value={preferences.selfNameStyle} />
-        <View style={styles.separator} />
-        <NameStylePreview label="朋友名字" onPress={() => setNameStyleTarget('friend')} sample="朋友名字" value={preferences.friendNameStyle} />
-        {desktop ? null : <>
-          <View style={styles.separator} />
-          <SwitchRow checked={preferences.hapticsEnabled} label="轻触觉" onPress={() => savePreference({ hapticsEnabled: !preferences.hapticsEnabled })} />
-        </>}
       </View>
-
-      <Text style={styles.eyebrow}>CONTENT</Text>
-      <View style={styles.group}>
-        <SwitchRow checked={preferences.globalMemoryEnabled} hint="那年今日与人物回忆" label="空间回忆" onPress={() => savePreference({ globalMemoryEnabled: !preferences.globalMemoryEnabled })} />
+      <View style={styles.separator} />
+      <NameStylePreview label="个人名字" onPress={() => setNameStyleTarget('self')} sample={preferences.nickname || preferences.profileName || '我的名字'} value={preferences.selfNameStyle} />
+      <View style={styles.separator} />
+      <NameStylePreview label="朋友名字" onPress={() => setNameStyleTarget('friend')} sample="朋友名字" value={preferences.friendNameStyle} />
+      {desktop ? null : <>
         <View style={styles.separator} />
-        <Entry icon="tag" androidIcon="label" label="标签管理" onPress={() => router.push('/tag-management')} />
-      </View>
+        <SwitchRow checked={preferences.hapticsEnabled} label="轻触觉" onPress={() => savePreference({ hapticsEnabled: !preferences.hapticsEnabled })} />
+      </>}
+    </View>
+  );
 
-      <Text style={styles.eyebrow}>AI</Text>
-      <View style={styles.group}>
-        <Entry
-          icon="sparkles"
-          androidIcon="smart_toy"
-          badge={{ label: aiEnabled ? '已启用' : '未启用', active: aiEnabled }}
-          hint={aiEnabled ? (defaultProvider ? defaultProvider.label : '尚未配置服务商') : '可接入自定义 Key'}
-          label="AI 设置"
-          onPress={() => router.push('/ai-settings' as RelativePathString)}
-        />
-      </View>
+  const contentGroup = (
+    <View style={styles.group}>
+      <SwitchRow checked={preferences.globalMemoryEnabled} hint="那年今日与人物回忆" label="空间回忆" onPress={() => savePreference({ globalMemoryEnabled: !preferences.globalMemoryEnabled })} />
+      <View style={styles.separator} />
+      <Entry icon="tag" androidIcon="label" label="标签管理" onPress={() => router.push('/tag-management')} />
+    </View>
+  );
 
-      {voiceSupported ? <>
-        <Text style={styles.eyebrow}>VOICE</Text>
-        <View style={styles.group}>
-          <Entry
-            icon="mic"
-            androidIcon="mic"
-            badge={{ label: voiceBadge, active: voiceModel.phase === 'ready' }}
-            hint={voiceHint}
-            label="语音转文字"
-            onPress={() => router.push('/voice-settings' as RelativePathString)}
-          />
-        </View>
-      </> : null}
+  const aiGroup = (
+    <View style={styles.group}>
+      <Entry
+        icon="sparkles"
+        androidIcon="smart_toy"
+        badge={{ label: aiEnabled ? '已启用' : '未启用', active: aiEnabled }}
+        hint={aiEnabled ? (defaultProvider ? defaultProvider.label : '尚未配置服务商') : '可接入自定义 Key'}
+        label="AI 设置"
+        onPress={() => router.push('/ai-settings' as RelativePathString)}
+      />
+    </View>
+  );
 
-      <Text style={styles.eyebrow}>NOTIFICATIONS</Text>
+  const voiceGroup = voiceSupported ? (
+    <View style={styles.group}>
+      <Entry
+        icon="mic"
+        androidIcon="mic"
+        badge={{ label: voiceBadge, active: voiceModel.phase === 'ready' }}
+        hint={voiceHint}
+        label="语音转文字"
+        onPress={() => router.push('/voice-settings' as RelativePathString)}
+      />
+    </View>
+  ) : null;
+
+  const notificationsSection = (
+    <>
       <View style={styles.group}>
         {persistentNotificationSupported ? <>
           <SwitchRow checked={preferences.persistentNotificationEnabled} hint="打卡状态与快捷入口" label="常驻快捷栏" onPress={() => void setPersistentNotificationsEnabled(!preferences.persistentNotificationEnabled).catch((cause: unknown) => feedback.alert('快捷栏设置失败', errorMessage(cause)))} />
@@ -158,32 +169,132 @@ export default function SettingsScreen() {
       {notificationPermission === 'denied' ? <Pressable onPress={() => void openNotificationSettings()} style={styles.inlineButton}><Text style={styles.inlineButtonText}>打开系统通知设置</Text></Pressable> : null}
       {preferences.birthdayNotificationError ? <><Pressable disabled={Boolean(retryingNotification)} onPress={() => void retryNotification('birthday')} style={[styles.inlineButton, retryingNotification && styles.disabled]}><Text style={styles.inlineButtonText}>{retryingNotification === 'birthday' ? '重试中…' : '重试通知调度'}</Text></Pressable><Text style={styles.error}>{preferences.birthdayNotificationError}</Text></> : null}
       {preferences.memoryNotificationError ? <><Pressable disabled={Boolean(retryingNotification)} onPress={() => void retryNotification('memory')} style={[styles.inlineButton, retryingNotification && styles.disabled]}><Text style={styles.inlineButtonText}>{retryingNotification === 'memory' ? '重试中…' : '重试回忆通知'}</Text></Pressable><Text style={styles.error}>{preferences.memoryNotificationError}</Text></> : null}
+    </>
+  );
 
-      {desktop ? (
-        <>
-          <Text style={styles.eyebrow}>DESKTOP</Text>
-          <View style={styles.group}>
-            <DesktopLoginItemSetting />
+  const dataGroup = (
+    <View style={styles.group}>
+      <Entry icon="archivebox" androidIcon="inventory_2" label="数据管理" onPress={() => router.push('/backup')} />
+    </View>
+  );
+
+  const aboutGroup = (
+    <View style={styles.group}>
+      <Entry icon="info.circle" androidIcon="info" label="关于仍在" onPress={() => router.push('/about' as RelativePathString)} />
+    </View>
+  );
+
+  if (desktop) {
+    return <SafeAreaView style={styles.safeArea}>
+      <ToolPageHeader onBack={() => router.back()} title="设置" />
+      <DesktopSplitPane
+        defaultWidth={220}
+        maxWidth={340}
+        minMainWidth={380}
+        minWidth={172}
+        storageKey="settings"
+        sidebar={
+          <View style={styles.desktopRail}>
+            {DESKTOP_SETTINGS_CATEGORIES.map((category) => {
+              const selected = desktopCategory === category.id;
+              return (
+                <Pressable
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected }}
+                  key={category.id}
+                  onPress={() => setDesktopCategory(category.id)}
+                  style={({ pressed }) => [styles.desktopRailItem, selected && styles.desktopRailItemActive, pressed && styles.pressed]}
+                >
+                  <SymbolView
+                    name={{ android: category.androidIcon, ios: category.icon, web: category.androidIcon }}
+                    size={16}
+                    style={{ pointerEvents: 'none' }}
+                    tintColor={selected ? colors.life : colors.inkFaint}
+                    type="hierarchical"
+                  />
+                  <Text numberOfLines={1} style={[styles.desktopRailLabel, selected && styles.desktopRailLabelActive]}>{category.label}</Text>
+                </Pressable>
+              );
+            })}
           </View>
-        </>
-      ) : (
-        <>
-          <Text style={styles.eyebrow}>PERMISSIONS</Text>
-          <View style={styles.group}>
-            <Entry icon="lock.shield" androidIcon="shield" label="系统权限" onPress={() => router.push('/permissions' as RelativePathString)} />
-          </View>
-        </>
-      )}
+        }
+      >
+        <ScrollView contentContainerStyle={styles.desktopContent} showsVerticalScrollIndicator={false}>
+          {desktopCategory === 'general' ? (
+            <>
+              <Text style={[styles.desktopSectionTitle, styles.desktopSectionTitleFirst]}>外观</Text>
+              {appearanceGroup}
+              <Text style={styles.desktopSectionTitle}>内容</Text>
+              {contentGroup}
+              <Text style={styles.desktopSectionTitle}>桌面端</Text>
+              <View style={styles.group}>
+                <DesktopLoginItemSetting />
+              </View>
+            </>
+          ) : null}
+          {desktopCategory === 'notifications' ? (
+            <>
+              <Text style={[styles.desktopSectionTitle, styles.desktopSectionTitleFirst]}>通知与提醒</Text>
+              {notificationsSection}
+            </>
+          ) : null}
+          {desktopCategory === 'ai' ? (
+            <>
+              <Text style={[styles.desktopSectionTitle, styles.desktopSectionTitleFirst]}>AI</Text>
+              {aiGroup}
+              {voiceGroup ? (
+                <>
+                  <Text style={styles.desktopSectionTitle}>语音转文字</Text>
+                  {voiceGroup}
+                </>
+              ) : null}
+            </>
+          ) : null}
+          {desktopCategory === 'data' ? (
+            <>
+              <Text style={[styles.desktopSectionTitle, styles.desktopSectionTitleFirst]}>数据</Text>
+              {dataGroup}
+              <Text style={styles.desktopSectionTitle}>关于</Text>
+              {aboutGroup}
+            </>
+          ) : null}
+        </ScrollView>
+      </DesktopSplitPane>
+      {nameStyleSelection ? <NameStyleCarouselModal desktop name={nameStyleSelection.label} onChange={saveNameStyle} onClose={() => setNameStyleTarget(null)} sample={nameStyleSelection.sample} value={nameStyleSelection.value} /> : null}
+      <Animated.View style={[[StyleSheet.absoluteFill, { backgroundColor: colors.paper, opacity: themeWash }], { pointerEvents: 'none' }]} />
+    </SafeAreaView>;
+  }
+
+  return <SafeAreaView style={styles.safeArea}>
+    <ToolPageHeader onBack={() => router.back()} title="设置" />
+    <ScrollView contentContainerStyle={[styles.content, desktop && desktopFormStyle]} showsVerticalScrollIndicator={false}>
+      <Text style={styles.eyebrow}>APPEARANCE</Text>
+      {appearanceGroup}
+
+      <Text style={styles.eyebrow}>CONTENT</Text>
+      {contentGroup}
+
+      <Text style={styles.eyebrow}>AI</Text>
+      {aiGroup}
+
+      {voiceGroup ? <>
+        <Text style={styles.eyebrow}>VOICE</Text>
+        {voiceGroup}
+      </> : null}
+
+      <Text style={styles.eyebrow}>NOTIFICATIONS</Text>
+      {notificationsSection}
+
+      <Text style={styles.eyebrow}>PERMISSIONS</Text>
+      <View style={styles.group}>
+        <Entry icon="lock.shield" androidIcon="shield" label="系统权限" onPress={() => router.push('/permissions' as RelativePathString)} />
+      </View>
 
       <Text style={styles.eyebrow}>DATA</Text>
-      <View style={styles.group}>
-        <Entry icon="archivebox" androidIcon="inventory_2" label="数据管理" onPress={() => router.push('/backup')} />
-      </View>
+      {dataGroup}
 
       <Text style={styles.eyebrow}>ABOUT</Text>
-      <View style={styles.group}>
-        <Entry icon="info.circle" androidIcon="info" label="关于仍在" onPress={() => router.push('/about' as RelativePathString)} />
-      </View>
+      {aboutGroup}
     </ScrollView>
     {nameStyleSelection ? <NameStyleCarouselModal desktop={desktop} name={nameStyleSelection.label} onChange={saveNameStyle} onClose={() => setNameStyleTarget(null)} sample={nameStyleSelection.sample} value={nameStyleSelection.value} /> : null}
     <Animated.View style={[[StyleSheet.absoluteFill, { backgroundColor: colors.paper, opacity: themeWash }], { pointerEvents: 'none' }]} />
@@ -207,12 +318,23 @@ function NameStylePreview({ label, onPress, sample, value }: { label: string; on
 }
 
 function NameStyleCarouselModal({ desktop, name, onChange, onClose, sample, value }: { desktop: boolean; name: string; onChange(value: NameStyleId): void; onClose(): void; sample: string; value: NameStyleId }) {
+  useEffect(() => {
+    if (!desktop || typeof window === 'undefined') return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [desktop, onClose]);
   return <Modal animationType="fade" onRequestClose={onClose} transparent visible>
     <View style={styles.nameStyleModalBackdrop}>
       <Pressable accessibilityLabel="关闭主题设置" onPress={onClose} style={StyleSheet.absoluteFill} />
       <View accessibilityViewIsModal style={[styles.nameStyleModalCard, desktop && styles.nameStyleModalCardDesktop]}>
         <View style={styles.nameStyleModalHeader}>
-          <View style={styles.nameStyleModalCopy}><Text style={styles.sheetEyebrow}>NAME STYLE</Text><Text style={styles.sheetTitle}>{name}</Text></View>
+          <View style={styles.nameStyleModalCopy}>{desktop ? null : <Text style={styles.sheetEyebrow}>NAME STYLE</Text>}<Text style={styles.sheetTitle}>{name}</Text></View>
           <Pressable accessibilityLabel="关闭主题设置" accessibilityRole="button" onPress={onClose} style={({ pressed }) => [styles.nameStyleClose, pressed && styles.pressed]}><SymbolView name={{ android: 'close', ios: 'xmark', web: 'close' }} size={18} tintColor={colors.inkSoft} type="hierarchical" /></Pressable>
         </View>
         <View style={styles.nameStyleSample}><Text style={styles.nameStyleSampleLabel}>当前预览</Text><StyledName style={styles.nameStyleSampleValue} value={sample} variant={value} /></View>
@@ -282,7 +404,15 @@ const styles = createThemedStyles(() => ({
   switchRow: { minHeight: 72, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center' }, switchRowCompact: { minHeight: 58 }, switchTrack: { width: 44, height: 26, marginLeft: spacing.md, padding: 2, borderRadius: 13, backgroundColor: colors.line }, switchTrackOn: { backgroundColor: colors.life }, switchThumb: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.sheet }, switchThumbOn: { alignSelf: 'flex-end' },
   inlineButton: { minHeight: 44, marginTop: spacing.sm, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet }, inlineButtonText: { color: colors.life, fontSize: typography.size.caption, fontWeight: '700' }, error: { marginTop: spacing.sm, color: colors.danger, fontSize: typography.size.meta, lineHeight: 17 },
   notificationPermission: { minHeight: 46, marginTop: spacing.sm, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet }, notificationPermissionLabel: { color: colors.inkSoft, fontSize: 12, fontWeight: '600' }, notificationPermissionValue: { color: colors.inkFaint, fontSize: typography.size.meta, fontWeight: '700' }, notificationPermissionGranted: { color: colors.life }, notificationPermissionDenied: { color: colors.danger },
-  nameStyleModalCardDesktop: { maxWidth: 560 },
+  nameStyleModalCardDesktop: { maxWidth: 560, borderRadius: 12 },
+  desktopRail: { width: '100%', flex: 1, padding: spacing.sm, gap: 2, borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: colors.line, backgroundColor: colors.sheetSubtle },
+  desktopRailItem: { minHeight: 36, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 9, borderRadius: 8 },
+  desktopRailItemActive: { backgroundColor: colors.lifeLight },
+  desktopRailLabel: { flex: 1, minWidth: 0, color: colors.inkSoft, fontSize: 13, fontWeight: '500' },
+  desktopRailLabelActive: { color: colors.lifeDeep, fontWeight: '700' },
+  desktopContent: { width: '100%', maxWidth: 720, paddingHorizontal: 28, paddingVertical: 20 },
+  desktopSectionTitle: { marginTop: spacing.xl, marginBottom: spacing.sm, color: colors.inkSoft, fontSize: 13, fontWeight: '700' },
+  desktopSectionTitleFirst: { marginTop: 0 },
   nameStyleGrid: { marginTop: spacing.md, padding: spacing.md, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, backgroundColor: colors.paper },
   nameStyleGridItem: { width: '31.5%', minHeight: 86, paddingHorizontal: spacing.xs, paddingVertical: spacing.sm, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 10, backgroundColor: colors.sheet },
   nameStyleGridItemSelected: { borderColor: colors.life, backgroundColor: colors.lifeLight },

@@ -3,14 +3,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, spacing, typography } from '@still-alive/tokens';
 import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { desktopReadingStyle } from '../../shared/theme/desktop-layout';
+import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
 import { ToolPageHeader } from '../../shared/components/tool-page-header';
 
 export default function PrivacyPolicyScreen() {
   const router = useRouter();
+  const desktop = isDesktopShell();
   return <SafeAreaView style={styles.safeArea}>
     <ToolPageHeader onBack={() => router.back()} title="隐私协议" />
-    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      <Text style={styles.eyebrow}>PRIVACY POLICY</Text>
+    <ScrollView contentContainerStyle={[styles.content, desktop && desktopReadingStyle]} showsVerticalScrollIndicator={false}>
+      {desktop ? null : <Text style={styles.eyebrow}>PRIVACY POLICY</Text>}
       <Text style={styles.title}>仍在隐私协议</Text>
       <Text style={styles.updated}>更新日期：2026 年 7 月 31 日</Text>
 

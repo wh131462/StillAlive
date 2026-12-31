@@ -10,12 +10,14 @@ import { AppKeyboardAvoidingView } from '../../shared/components/app-keyboard-av
 import { useAppState } from '../../application/state/app-state';
 import { TabPageHeader } from '../../shared/components/tab-page-header';
 import { createThemedStyles, HERO_BOOK_RADIUS, TABULAR_NUMS } from '../../shared/theme/app-theme';
-import { desktopContentStyle } from '../../shared/theme/desktop-layout';
+import { desktopContentStyle, DESKTOP_SECONDARY_RAIL_WIDTH } from '../../shared/theme/desktop-layout';
 import { InitialAvatar } from '../../shared/components/initial-avatar';
 import { personDisplayName } from './person-profile';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
 import { StyledName } from './styled-name';
 import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
+import { DesktopSplitPane } from '../../application/components/desktop-split-pane';
+import { DesktopPeoplePane } from './desktop-people-pane';
 
 export default function PeopleScreen() {
   const router = useRouter();
@@ -67,20 +69,22 @@ export default function PeopleScreen() {
     }
   };
 
-  return (
-    <SafeAreaView edges={['top']} style={styles.safeArea}>
-      <AppKeyboardAvoidingView style={styles.flex}>
-        <ScrollView contentContainerStyle={[styles.container, desktop && desktopContentStyle]} showsVerticalScrollIndicator={false}>
-        <TabPageHeader
-          action={(
-            <View style={styles.headerActions}>
-              <Pressable accessibilityLabel="导入对方填写的资料" accessibilityRole="button" onPress={() => router.push('/profile-collection/import')} style={({ pressed }) => [styles.addButton, pressed && styles.addButtonPressed]}><SymbolView name={{ android: 'move_to_inbox', ios: 'tray.and.arrow.down.fill', web: 'move_to_inbox' }} style={{ pointerEvents: 'none' }} size={20} tintColor={colors.life} type="hierarchical" /></Pressable>
-              <Pressable accessibilityLabel="添加人物" accessibilityRole="button" onPress={() => setCreating(true)} style={({ pressed }) => [styles.addButton, pressed && styles.addButtonPressed]}><SymbolView name={{ android: 'person_add', ios: 'person.badge.plus', web: 'person_add' }} style={{ pointerEvents: 'none' }} size={20} tintColor={colors.life} type="hierarchical" /></Pressable>
-            </View>
-          )}
-          eyebrow="PEOPLE"
-          title="人物"
-        />
+  const pageHeader = (
+    <TabPageHeader
+      action={(
+        <View style={styles.headerActions}>
+          <Pressable accessibilityLabel="导入对方填写的资料" accessibilityRole="button" onPress={() => router.push('/profile-collection/import')} style={({ pressed }) => [styles.addButton, desktop && styles.desktopAddButton, pressed && styles.addButtonPressed]}><SymbolView name={{ android: 'move_to_inbox', ios: 'tray.and.arrow.down.fill', web: 'move_to_inbox' }} style={{ pointerEvents: 'none' }} size={desktop ? 17 : 20} tintColor={colors.life} type="hierarchical" /></Pressable>
+          <Pressable accessibilityLabel="添加人物" accessibilityRole="button" onPress={() => setCreating(true)} style={({ pressed }) => [styles.addButton, desktop && styles.desktopAddButton, pressed && styles.addButtonPressed]}><SymbolView name={{ android: 'person_add', ios: 'person.badge.plus', web: 'person_add' }} style={{ pointerEvents: 'none' }} size={desktop ? 17 : 20} tintColor={colors.life} type="hierarchical" /></Pressable>
+        </View>
+      )}
+      eyebrow="PEOPLE"
+      title="人物"
+    />
+  );
+
+  const bodyContent = (
+    <ScrollView contentContainerStyle={[styles.container, desktop && styles.desktopContainer]} showsVerticalScrollIndicator={false}>
+      {desktop ? null : pageHeader}
 
         {people.length === 0 ? (
           <Pressable accessibilityRole="button" onPress={() => setCreating(true)} style={styles.emptyCard}>
@@ -171,6 +175,17 @@ export default function PeopleScreen() {
           </>
         )}
         </ScrollView>
+  );
+
+  return (
+    <SafeAreaView edges={['top']} style={styles.safeArea}>
+      {desktop ? pageHeader : null}
+      <AppKeyboardAvoidingView style={styles.flex}>
+        {desktop ? (
+          <DesktopSplitPane defaultWidth={DESKTOP_SECONDARY_RAIL_WIDTH} maxWidth={420} minWidth={188} sidebar={<DesktopPeoplePane />} storageKey="people">
+            {bodyContent}
+          </DesktopSplitPane>
+        ) : bodyContent}
       </AppKeyboardAvoidingView>
 
       <DraggableBottomSheet keyboardAvoiding onClose={() => setCreating(false)} open={creating} sheetStyle={styles.sheet}>
@@ -202,8 +217,10 @@ const styles = createThemedStyles(() => ({
   flex: { flex: 1 },
   safeArea: { flex: 1, backgroundColor: colors.paper },
   container: { padding: spacing.lg, paddingBottom: spacing.xxl },
+  desktopContainer: { ...desktopContentStyle, paddingHorizontal: 24, paddingTop: 20, paddingBottom: spacing.xl },
   headerActions: { flexDirection: 'row', gap: spacing.sm },
   addButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 21, backgroundColor: colors.lifeLight },
+  desktopAddButton: { width: 30, height: 30, borderRadius: 8 },
   addButtonPressed: { opacity: 0.72, transform: [{ scale: 0.94 }] },
   controls: { marginBottom: spacing.md },
   relationshipTreeCard: { minHeight: 152, position: 'relative', marginBottom: spacing.md, padding: spacing.lg, overflow: 'hidden', ...HERO_BOOK_RADIUS, backgroundColor: colors.life },

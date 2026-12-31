@@ -16,6 +16,8 @@ import { openFilePreview } from '../files/open-file-preview';
 import { useAppState } from '../../application/state/app-state';
 import { useAi } from '../../application/ai/ai-provider';
 import { createThemedStyles, editorTheme, floatingShadow, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { desktopReadingStyle } from '../../shared/theme/desktop-layout';
+import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
 import { MusicShareCard } from '../../application/components/music-share-card';
 import { ReadingShareCard } from '../../application/components/reading-share-card';
 import { extractMusicShares, withoutMusicShares } from '../../application/music-share';
@@ -31,6 +33,7 @@ import * as Clipboard from 'expo-clipboard';
 
 export default function PostDetailScreen() {
   const router = useRouter();
+  const desktop = isDesktopShell();
   const ai = useAi();
   const { id, commentId } = useLocalSearchParams<{ id: string; commentId?: string }>();
   const [commentTarget, setCommentTarget] = useState<{ commentId?: string } | null>(null);
@@ -127,7 +130,16 @@ export default function PostDetailScreen() {
     <SafeAreaView ref={pageRef} style={styles.safeArea}>
       <ToolPageHeader
         onBack={() => router.back()}
-        right={post ? <><ToolPageHeaderAction accessibilityLabel="分享记录长图" disabled={!contentReady} onPress={openShare}><SymbolView name={{ android: 'share', ios: 'square.and.arrow.up', web: 'share' }} size={20} tintColor={colors.life} type="hierarchical" /></ToolPageHeaderAction><View collapsable={false} ref={moreButtonRef}><ToolPageHeaderAction accessibilityLabel="更多记录操作" onPress={openMore}><SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} size={20} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction></View></> : undefined}
+        right={post ? <>
+          {desktop ? (
+            <>
+              <ToolPageHeaderAction accessibilityLabel="编辑记录" onPress={editPost}><SymbolView name={{ android: 'edit', ios: 'pencil', web: 'edit' }} size={18} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction>
+              <ToolPageHeaderAction accessibilityLabel={postPinned ? '取消置顶' : '置顶记录'} active={postPinned} onPress={togglePin}><SymbolView name={{ android: 'push_pin', ios: postPinned ? 'pin.slash' : 'pin', web: 'push_pin' }} size={18} tintColor={postPinned ? colors.life : colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction>
+            </>
+          ) : null}
+          <ToolPageHeaderAction accessibilityLabel="分享记录长图" disabled={!contentReady} onPress={openShare}><SymbolView name={{ android: 'share', ios: 'square.and.arrow.up', web: 'share' }} size={desktop ? 18 : 20} tintColor={colors.life} type="hierarchical" /></ToolPageHeaderAction>
+          <View collapsable={false} ref={moreButtonRef}><ToolPageHeaderAction accessibilityLabel="更多记录操作" onPress={openMore}><SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} size={desktop ? 18 : 20} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction></View>
+        </> : undefined}
         title="记录详情"
       />
 
@@ -135,7 +147,7 @@ export default function PostDetailScreen() {
         <DetailLoading />
       ) : post ? (
         <AppKeyboardAvoidingView style={styles.detailContainer}>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}  showsVerticalScrollIndicator={false} style={[!contentReady && styles.contentHidden, { pointerEvents: contentReady ? 'auto' : 'none' }]}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, desktop && styles.desktopContent]}  showsVerticalScrollIndicator={false} style={[!contentReady && styles.contentHidden, { pointerEvents: contentReady ? 'auto' : 'none' }]}>
             <PostBody
               markdown={post.bodyMarkdown}
               mediaById={mediaById}
@@ -263,8 +275,9 @@ function PostMedia({ alt, item, onPress, onReady, sharing = false }: { alt: stri
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const aspectRatio = item.width && item.height ? item.width / item.height : 4 / 3;
+  const desktop = isDesktopShell();
 
-  if (item.mimeType.startsWith('video/')) return sharing ? <ShareVideoPlaceholder aspectRatio={aspectRatio} onReady={onReady} uri={item.localPath} /> : <MediaVideo style={[styles.postImage, { aspectRatio }]} uri={item.localPath} />;
+  if (item.mimeType.startsWith('video/')) return sharing ? <ShareVideoPlaceholder aspectRatio={aspectRatio} onReady={onReady} uri={item.localPath} /> : <MediaVideo style={[styles.postImage, desktop && styles.desktopPostImage, { aspectRatio }]} uri={item.localPath} />;
 
   if (failed) {
     return <ImageFallback aspectRatio={aspectRatio} onRetry={() => { setAttempt((value) => value + 1); setFailed(false); }} />;
@@ -278,7 +291,7 @@ function PostMedia({ alt, item, onPress, onReady, sharing = false }: { alt: stri
       onLoad={onReady}
       resizeMode="contain"
       source={{ uri: item.localPath }}
-     style={[styles.postImage, { aspectRatio }]}
+     style={[styles.postImage, desktop && styles.desktopPostImage, { aspectRatio }]}
     />
   </Pressable>;
 }
@@ -378,6 +391,7 @@ const styles = createThemedStyles(() => ({
   safeArea: { flex: 1, backgroundColor: colors.sheet },
   detailContainer: { flex: 1 },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl + 96 },
+  desktopContent: { ...desktopReadingStyle, paddingHorizontal: 32, paddingTop: 28, paddingBottom: spacing.xxl },
   contentHidden: { opacity: 0 },
   commentBar: { marginTop: spacing.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   detailTime: { flex: 1, color: colors.inkFaint, fontSize: 11, ...TABULAR_NUMS },
@@ -390,6 +404,7 @@ const styles = createThemedStyles(() => ({
   audioMissingText: { color: colors.inkFaint, fontSize: 11 },
   postImagePressable: { width: '100%' },
   postImage: { width: '100%', marginBottom: spacing.lg, borderRadius: 8, backgroundColor: colors.lifeLight },
+  desktopPostImage: { maxHeight: 540, alignSelf: 'center', borderWidth: 1, borderColor: colors.line },
   imageFallback: { width: '100%', marginBottom: spacing.lg, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 8, backgroundColor: colors.paper },
   imageFallbackTitle: { marginTop: spacing.sm, color: colors.inkSoft, fontSize: 12 },
   imageFallbackHint: { marginTop: 4, color: colors.inkFaint, fontSize: 11 },

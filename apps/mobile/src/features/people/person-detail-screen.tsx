@@ -18,6 +18,8 @@ import { genderOption } from './gender-picker';
 import { extractAudioEmbeds } from '../journal/embedded-media';
 import { constellationForBirthday, formatBirthday, nextBirthday, personDisplayName, toLocalDayKey, zodiacForBirthday } from './person-profile';
 import { createThemedStyles, floatingShadow, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { desktopContentStyle } from '../../shared/theme/desktop-layout';
+import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
 import { extractMusicShares, withoutMusicShares } from '../../application/music-share';
 import { readingSourceTitle, withoutReadingSourceQuote } from '../../application/reading-share';
 import { ToolPageHeader, ToolPageHeaderAction } from '../../shared/components/tool-page-header';
@@ -201,7 +203,7 @@ export default function PersonScreen() {
         right={person ? <View collapsable={false} ref={moreButtonRef}><ToolPageHeaderAction accessibilityLabel="人物更多操作" onPress={openMore}><SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} size={20} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction></View> : undefined}
         title="人物详情"
       />
-      <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.container, isDesktopShell() && styles.desktopContainer]} showsVerticalScrollIndicator={false}>
         {person ? (
           <>
             <View style={styles.identityCard}>
@@ -469,6 +471,7 @@ function formatInviteRemaining(value: string): string {
 const styles = createThemedStyles(() => ({
   safeArea: { flex: 1, backgroundColor: colors.paper },
   container: { padding: spacing.lg, paddingBottom: spacing.xxl + 96 },
+  desktopContainer: { ...desktopContentStyle, paddingHorizontal: 28, paddingTop: 20, paddingBottom: spacing.xxl },
   growCard: { marginTop: spacing.md, padding: spacing.md, borderWidth: 1, borderColor: colors.lifeLine, borderRadius: 14, backgroundColor: colors.sheet },
   growLabel: { color: colors.life, fontFamily: typography.mono, fontSize: 11, letterSpacing: 1.1 },
   growQuote: { marginTop: spacing.sm, color: colors.ink, fontFamily: typography.display, fontSize: 15, lineHeight: 24 },

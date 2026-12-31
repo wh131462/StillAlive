@@ -25,6 +25,8 @@ interface MusicPlayerValue {
   playing: boolean;
   currentTime: number;
   duration: number;
+  volume: number;
+  muted: boolean;
   mode: MusicPlaybackMode;
   error: string | null;
   sleepTimerEndsAt: number | null;
@@ -35,6 +37,8 @@ interface MusicPlayerValue {
   next(): Promise<void>;
   previous(): Promise<void>;
   seekTo(seconds: number): Promise<void>;
+  setVolume(volume: number): void;
+  toggleMute(): void;
   setMode(mode: MusicPlaybackMode): Promise<void>;
   setSleepTimer(minutes: number | null): void;
   setSleepAfterTrack(enabled: boolean): void;
@@ -75,6 +79,10 @@ export function MusicPlayerProvider({ children }: PropsWithChildren) {
   const [queuePersonId, setQueuePersonId] = useState<string | null>(null);
   const [queuePlaylistId, setQueuePlaylistId] = useState<string | null>(null);
   const [mode, setModeState] = useState<MusicPlaybackMode>('list');
+  const [volume, setVolumeState] = useState(1);
+  const [muted, setMutedState] = useState(false);
+  const volumeRef = useRef(1);
+  const mutedRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [sleepTimerEndsAt, setSleepTimerEndsAt] = useState<number | null>(null);
   const [sleepAfterTrack, setSleepAfterTrack] = useState(false);
@@ -84,6 +92,7 @@ export function MusicPlayerProvider({ children }: PropsWithChildren) {
   const shuffleRemainingRef = useRef<string[]>([]);
   const shuffleHistoryRef = useRef<string[]>([]);
   const playCountSessionRef = useRef<PlayCountSession | null>(null);
+  const finishHandledRef = useRef(false);
   const playing = Boolean(status.playing);
 
   useEffect(() => {
@@ -164,6 +173,12 @@ export function MusicPlayerProvider({ children }: PropsWithChildren) {
       await ensureAudioMode();
       if (requestId !== loadRequestRef.current) return;
       player.replace(asset.localPath);
+      try {
+        player.volume = volumeRef.current;
+        player.muted = mutedRef.current;
+      } catch {
+        // 部分平台在音频源就绪前可能暂不支持音量写入。
+      }
       player.setActiveForLockScreen(true, {
         title: track.title,
         artist: track.artist || '未知艺术家',
@@ -317,7 +332,12 @@ export function MusicPlayerProvider({ children }: PropsWithChildren) {
   }, [currentTrack, currentTrackId, incrementMusicTrackPlayCount, status.currentTime, status.didJustFinish, status.duration, status.playing]);
 
   useEffect(() => {
-    if (!currentTrackId || !status.didJustFinish) return;
+    if (!status.didJustFinish) {
+      finishHandledRef.current = false;
+      return;
+    }
+    if (!currentTrackId || finishHandledRef.current) return;
+    finishHandledRef.current = true;
     if (sleepAfterTrack) {
       player.pause();
       setSleepAfterTrack(false);
@@ -337,6 +357,35 @@ export function MusicPlayerProvider({ children }: PropsWithChildren) {
     else player.play();
   }, [currentTrackId, player, playing]);
   const seek = useCallback((seconds: number) => player.seekTo(Math.max(0, seconds)), [player]);
+  const setVolume = useCallback((nextVolume: number) => {
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(nextVolume) ? nextVolume : 1));
+    volumeRef.current = clamped;
+    setVolumeState(clamped);
+    const shouldMute = clamped === 0;
+    mutedRef.current = shouldMute;
+    setMutedState(shouldMute);
+    try {
+      player.volume = clamped;
+      player.muted = shouldMute;
+    } catch {
+      // 忽略当前运行环境不支持的属性写入。
+    }
+  }, [player]);
+  const toggleMute = useCallback(() => {
+    const nextMuted = !mutedRef.current;
+    mutedRef.current = nextMuted;
+    setMutedState(nextMuted);
+    try {
+      player.muted = nextMuted;
+      if (!nextMuted && volumeRef.current === 0) {
+        volumeRef.current = 0.7;
+        setVolumeState(0.7);
+        player.volume = 0.7;
+      }
+    } catch {
+      // 忽略当前运行环境不支持的属性写入。
+    }
+  }, [player]);
   const setMode = useCallback(async (value: MusicPlaybackMode) => {
     setModeState(value);
     shuffleRemainingRef.current = value === 'shuffle' ? validQueueTrackIds.filter((id) => id !== currentTrackId) : [];
@@ -355,7 +404,7 @@ export function MusicPlayerProvider({ children }: PropsWithChildren) {
   const expandMiniPlayer = useCallback(() => setMiniPlayerCollapsed(false), []);
   const openMusicPlayer = useCallback(() => router.push('/music-player' as never), [router]);
 
-  const value = useMemo(() => ({ currentTrack, queue, queueSource, queuePersonId, queuePlaylistId, playing, currentTime: status.currentTime, duration: status.duration, mode, error, sleepTimerEndsAt, sleepAfterTrack, playTrack, setQueueSource, toggle, next, previous, seekTo: seek, setMode, setSleepTimer, setSleepAfterTrack: setSleepAfterTrackMode, close }), [close, currentTrack, error, mode, next, playTrack, playing, previous, queue, queuePersonId, queuePlaylistId, queueSource, seek, setMode, setQueueSource, setSleepAfterTrackMode, setSleepTimer, sleepAfterTrack, sleepTimerEndsAt, status.currentTime, status.duration, toggle]);
+  const value = useMemo(() => ({ currentTrack, queue, queueSource, queuePersonId, queuePlaylistId, playing, currentTime: status.currentTime, duration: status.duration, volume, muted, mode, error, sleepTimerEndsAt, sleepAfterTrack, playTrack, setQueueSource, toggle, next, previous, seekTo: seek, setVolume, toggleMute, setMode, setSleepTimer, setSleepAfterTrack: setSleepAfterTrackMode, close }), [close, currentTrack, error, mode, muted, next, playTrack, playing, previous, queue, queuePersonId, queuePlaylistId, queueSource, seek, setMode, setQueueSource, setSleepAfterTrackMode, setSleepTimer, setVolume, sleepAfterTrack, sleepTimerEndsAt, status.currentTime, status.duration, toggle, toggleMute, volume]);
   const showMiniPlayer = Boolean(currentTrackId) && !isDesktopShell() && pathname !== '/music-player' && pathname !== '/reader';
   return <MusicPlayerContext.Provider value={value}>{children}{showMiniPlayer ? <MiniPlayer collapsed={miniPlayerCollapsed} onCollapse={collapseMiniPlayer} onExpand={expandMiniPlayer} onOpen={openMusicPlayer} /> : null}</MusicPlayerContext.Provider>;
 }

@@ -90,7 +90,7 @@ export default function LanSyncScreen() {
       {desktop ? (
         <View style={styles.flex}>
           <ToolPageHeader onBack={() => router.back()} title="互联" />
-          <DesktopSplitPane sidebar={sidebar}>
+          <DesktopSplitPane defaultWidth={268} maxWidth={420} minWidth={210} sidebar={sidebar} storageKey="lan-sync">
             {detail}
           </DesktopSplitPane>
         </View>
@@ -112,7 +112,7 @@ export default function LanSyncScreen() {
 const styles = createThemedStyles(() => ({
   safeArea: { flex: 1, backgroundColor: colors.paper },
   flex: { flex: 1 },
-  desktopSidebar: { width: 320, flex: 1, borderRightWidth: 1, borderRightColor: colors.line },
+  desktopSidebar: { width: '100%', flex: 1, borderRightWidth: 1, borderRightColor: colors.line },
   placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm, backgroundColor: colors.paper },
   placeholderText: { color: colors.inkFaint, fontSize: 13 },
 }));

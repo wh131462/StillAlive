@@ -15,6 +15,9 @@ import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
 import { extractMusicShares } from '../../application/music-share';
 import { readingSourceTitle, withoutReadingSourceQuote } from '../../application/reading-share';
 import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
+import { DesktopContextMenu } from '../../shared/components/desktop-context-menu';
+import { feedback } from '../../shared/feedback';
+import * as Clipboard from 'expo-clipboard';
 
 type CalendarMarkerKind = 'check-in' | 'text' | 'image' | 'audio' | 'ledger';
 
@@ -57,8 +60,9 @@ export default function CalendarScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={styles.safeArea}>
+      {desktop ? <TabPageHeader eyebrow="CALENDAR" title="日历" /> : null}
       <ScrollView contentContainerStyle={[styles.container, desktop && styles.desktopContainer]} showsVerticalScrollIndicator={false}>
-        <TabPageHeader eyebrow="CALENDAR" title="日历" />
+        {desktop ? null : <TabPageHeader eyebrow="CALENDAR" title="日历" />}
         <CalendarView
           activeMonth={activeMonth}
           checkInDays={checkInDays}
@@ -106,7 +110,10 @@ function BirthdayCakeIcon({ size }: { size: number }) {
 }
 
 export function CalendarView({ activeMonth, checkInDays, layout = 'mobile', ledgerTransactions, onChangeMonth, onOpenPost, onSelectDay, onWrite, people, posts, readingNoteSources, selectedCheckIn, selectedDay, selectedPosts, selfBirthday, today }: CalendarViewProps) {
+  const router = useRouter();
+  const { deletePost, setPostPinned } = useAppState();
   const [almanacExpanded, setAlmanacExpanded] = useState(false);
+  const [postMenu, setPostMenu] = useState<{ post: Post; x: number; y: number } | null>(null);
   const desktop = layout === 'desktop';
   const weeks = useMemo(() => {
     const cells = calendarCells(activeMonth);
@@ -268,8 +275,14 @@ export function CalendarView({ activeMonth, checkInDays, layout = 'mobile', ledg
               const attachmentLabel = postAttachmentLabel(post.bodyMarkdown, readingSource);
               const previewText = calendarPostPreview(withoutReadingSourceQuote(withoutEmbeddedAttachments(post.bodyMarkdown), readingSource));
               const markerKind = postMarkerKind(post.bodyMarkdown);
+              const contextProps = desktop ? {
+                onContextMenu: (event: { preventDefault(): void; clientX: number; clientY: number }) => {
+                  event.preventDefault();
+                  setPostMenu({ post, x: event.clientX, y: event.clientY });
+                },
+              } : {};
               return (
-                <Pressable key={post.id} accessibilityLabel={`打开 ${formatTime(post.createdAt)} 的记录`} accessibilityRole="button" onPress={() => onOpenPost(post.id)} style={({ pressed }) => [styles.selectedEntry, pressed && styles.selectedEntryPressed]}>
+                <Pressable key={post.id} accessibilityLabel={`打开 ${formatTime(post.createdAt)} 的记录`} accessibilityRole="button" onPress={() => onOpenPost(post.id)} style={({ pressed }) => [styles.selectedEntry, pressed && styles.selectedEntryPressed]} {...(contextProps as object)}>
                   <View style={styles.selectedEntryRail}><View style={[styles.selectedEntryDot, { backgroundColor: markerColor(markerKind) }]} /></View>
                   <View style={styles.selectedEntryContent}>
                     <Text style={styles.selectedEntryMeta}>{markerLabel(markerKind)} / {post.locationName ? `${post.locationName} / ` : ''}{formatTime(post.createdAt)}{attachmentLabel ? ` / ${attachmentLabel}` : ''}</Text>
@@ -323,6 +336,41 @@ export function CalendarView({ activeMonth, checkInDays, layout = 'mobile', ledg
       ) : null}
       </View>
       </View>
+      {postMenu ? (
+        <DesktopContextMenu
+          items={[
+            { id: 'open', label: '打开详情', onPress: () => onOpenPost(postMenu.post.id) },
+            { id: 'edit', label: '编辑记录', onPress: () => router.push({ pathname: '/editor', params: { postId: postMenu.post.id } }) },
+            {
+              id: 'pin',
+              label: postMenu.post.pinned ? '取消置顶' : '置顶记录',
+              onPress: () => void setPostPinned(postMenu.post.id, !postMenu.post.pinned).catch((cause: unknown) => feedback.alert('操作失败', cause instanceof Error ? cause.message : '请稍后重试。')),
+            },
+            {
+              id: 'copy',
+              label: '复制正文',
+              separatorBefore: true,
+              onPress: () => void Clipboard.setStringAsync(withoutEmbeddedAttachments(postMenu.post.bodyMarkdown).trim()).then(
+                () => feedback.notice('已复制正文'),
+                () => feedback.notice('复制失败'),
+              ),
+            },
+            {
+              id: 'delete',
+              label: '删除记录',
+              destructive: true,
+              separatorBefore: true,
+              onPress: () => feedback.alert('删除这条记录？', '正文、评论、语音、人物关联和不再使用的本地媒体也会一并清理。', [
+                { text: '取消', style: 'cancel' },
+                { text: '删除', style: 'destructive', onPress: () => void deletePost(postMenu.post.id).catch((cause: unknown) => feedback.alert('删除失败', cause instanceof Error ? cause.message : '请稍后重试。')) },
+              ]),
+            },
+          ]}
+          onClose={() => setPostMenu(null)}
+          x={postMenu.x}
+          y={postMenu.y}
+        />
+      ) : null}
     </View>
   );
 }
@@ -493,7 +541,7 @@ function findEchoPost(posts: Post[], selectedDay: DayKey): Post | null {
 const styles = createThemedStyles(() => ({
   safeArea: { flex: 1, backgroundColor: colors.paper },
   container: { padding: spacing.lg, paddingBottom: spacing.xxl + 96 },
-  desktopContainer: { width: '100%', maxWidth: 1120, alignSelf: 'center' },
+  desktopContainer: { width: '100%', maxWidth: 1120, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 20, paddingBottom: spacing.xl },
   desktopCalendarRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.lg },
   desktopCalendarMain: { flex: 1, minWidth: 0 },
   desktopCalendarSide: { width: 320, flexShrink: 0 },

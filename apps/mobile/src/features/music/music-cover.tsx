@@ -27,24 +27,78 @@ export function MusicCover({ media, size, style }: { media?: Media | null; size:
   }
   return (
     <View style={[styles.fallback, { width: size, height: size, borderRadius: radius }, style as StyleProp<ViewStyle>]}>
-      <SymbolView
-        name={{ android: 'music_note', ios: 'music.note', web: 'music_note' }}
-        size={Math.max(15, Math.round(size * 0.44))}
-        tintColor={colors.inkSoft}
-        type="hierarchical"
+      <View
+        style={[
+          styles.grooveOuter,
+          {
+            width: Math.round(size * 0.82),
+            height: Math.round(size * 0.82),
+            borderRadius: Math.round(size * 0.41),
+            pointerEvents: 'none',
+          },
+        ]}
       />
+      <View
+        style={[
+          styles.grooveInner,
+          {
+            width: Math.round(size * 0.62),
+            height: Math.round(size * 0.62),
+            borderRadius: Math.round(size * 0.31),
+            pointerEvents: 'none',
+          },
+        ]}
+      />
+      <View
+        style={[
+          styles.centerLabel,
+          {
+            width: Math.max(20, Math.round(size * 0.4)),
+            height: Math.max(20, Math.round(size * 0.4)),
+            borderRadius: Math.round(size * 0.2),
+            pointerEvents: 'none',
+          },
+        ]}
+      >
+        <SymbolView
+          name={{ android: 'music_note', ios: 'music.note', web: 'music_note' }}
+          size={Math.max(12, Math.round(size * 0.24))}
+          tintColor={colors.life}
+          type="hierarchical"
+        />
+      </View>
     </View>
   );
 }
 
 const styles = createThemedStyles(() => ({
   fallback: {
+    position: 'relative',
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: colors.line,
     backgroundColor: colors.sheetSubtle,
+  },
+  grooveOuter: {
+    position: 'absolute',
+    borderWidth: 1,
+    borderColor: colors.line,
+    opacity: 0.72,
+  },
+  grooveInner: {
+    position: 'absolute',
+    borderWidth: 1,
+    borderColor: colors.lifeLine,
+    opacity: 0.55,
+  },
+  centerLabel: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.lifeLight,
+    borderWidth: 1,
+    borderColor: colors.lifeLine,
   },
 }));
 

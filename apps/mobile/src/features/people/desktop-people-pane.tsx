@@ -25,10 +25,7 @@ export function DesktopPeoplePane({ activePersonId }: { activePersonId?: string 
   return (
     <View style={styles.pane}>
       <View style={styles.header}>
-        <View style={styles.headerText}>
-          <Text style={styles.eyebrow}>PEOPLE</Text>
-          <Text style={styles.title}>人物</Text>
-        </View>
+        <Text style={styles.title}>人物</Text>
         <Text style={styles.count}>{people.length} 人</Text>
       </View>
       <TextInput
@@ -80,27 +77,25 @@ export function DesktopPeoplePane({ activePersonId }: { activePersonId?: string 
 
 const styles = createThemedStyles(() => StyleSheet.create({
   pane: {
-    width: 264,
-    flexShrink: 0,
+    width: '100%',
+    flex: 1,
     minHeight: 0,
-    paddingTop: spacing.lg,
-    paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
+    paddingHorizontal: spacing.sm + 2,
     borderRightWidth: 1,
     borderRightColor: colors.line,
     backgroundColor: colors.sheet
   },
-  header: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
-  headerText: { flex: 1 },
-  eyebrow: { color: colors.inkFaint, fontSize: typography.size.meta, letterSpacing: 1.2, fontWeight: '600' },
-  title: { marginTop: 2, color: colors.ink, fontSize: 22, fontWeight: '700' },
+  header: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 4 },
+  title: { color: colors.ink, fontFamily: typography.display, fontSize: 16, fontWeight: '600' },
   count: { color: colors.inkFaint, fontSize: typography.size.meta, ...TABULAR_NUMS },
   search: {
-    height: 34,
-    marginTop: spacing.md,
+    height: 32,
+    marginTop: spacing.sm,
     paddingHorizontal: spacing.sm,
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: radius.md,
+    borderRadius: 8,
     backgroundColor: colors.paper,
     color: colors.ink,
     fontSize: typography.size.caption
@@ -108,13 +103,13 @@ const styles = createThemedStyles(() => StyleSheet.create({
   list: { paddingTop: spacing.sm, paddingBottom: spacing.md, gap: 2 },
   empty: { paddingVertical: spacing.lg, color: colors.inkFaint, fontSize: typography.size.caption, textAlign: 'center' },
   row: {
-    minHeight: 42,
+    minHeight: 40,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: 8,
     paddingVertical: 5,
-    borderRadius: radius.md
+    borderRadius: 8
   },
   rowActive: { backgroundColor: colors.lifeLight },
   rowPressed: { opacity: 0.7 },

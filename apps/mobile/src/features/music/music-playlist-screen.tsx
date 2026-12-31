@@ -1,6 +1,7 @@
-import { memo, useCallback, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentProps } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { File } from 'expo-file-system';
 import { feedback } from '../../shared/feedback';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -8,14 +9,16 @@ import { SymbolView } from 'expo-symbols';
 import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import type { Media, MusicQuality, MusicTrack } from '@still-alive/types';
 import { useAppState } from '../../application/state/app-state';
-import { pickLocalAudioAssetsWithFailures } from '../../infrastructure/files/local-assets';
+import { isSupportedAudioName, persistLocalAssetFromUri, pickLocalAudioAssetsWithFailures } from '../../infrastructure/files/local-assets';
 import { persistPickedImage } from '../../infrastructure/files/local-media';
 import { pickMediaFromLibrary } from '../../infrastructure/platform/media-picker';
-import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { createThemedStyles, TABULAR_NUMS, withAlpha } from '../../shared/theme/app-theme';
+import { DesktopContextMenu } from '../../shared/components/desktop-context-menu';
 import { ToolPageHeader, ToolPageHeaderAction } from '../../shared/components/tool-page-header';
 import { orderMusicTracksByCollectionEntries } from './music-library';
 import { useMusicPlayer } from './music-player-state';
 import { MusicCover } from './music-cover';
+import { AmbientCoverBackdrop, AudioEqualizer, VinylSleeveArt } from './music-visuals';
 import { MusicPlayCount } from './music-play-count';
 import { MusicQualityBadge } from './music-quality';
 import { QUALITY_OPTIONS } from './music-quality';
@@ -24,7 +27,7 @@ import { readEmbeddedMusicMetadata } from '../../infrastructure/files/music-cove
 import { saveMusicCopy } from './music-downloads';
 import { reportMusicImportFailure, reportMusicImportFailures, type MusicImportFailure } from './music-import-coordinator';
 import { DraggableBottomSheet } from '../../shared/components/draggable-bottom-sheet';
-import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
+import { isDesktopShell, requireDesktopBridge } from '../../infrastructure/platform/desktop/desktop-bridge';
 import { desktopContentStyle } from '../../shared/theme/desktop-layout';
 
 export default function MusicPlaylistScreen() {
@@ -53,6 +56,12 @@ export function MusicPlaylistDetail({ embedded = false, onClose, playlistId }: {
   const [editingQuality, setEditingQuality] = useState<MusicQuality | null>(null);
   const [pendingCover, setPendingCover] = useState<Media | null>(null);
   const [readingMetadata, setReadingMetadata] = useState(false);
+  const [search, setSearch] = useState('');
+  const [coverHovered, setCoverHovered] = useState(false);
+  const [trackContextMenu, setTrackContextMenu] = useState<{ track: MusicTrack; x: number; y: number } | null>(null);
+  const [manageMenuPos, setManageMenuPos] = useState<{ x: number; y: number } | null>(null);
+  const [dragActive, setDragActive] = useState(false);
+  const dragDepthRef = useRef(0);
   const importingRef = useRef(false);
   const playlist = musicPlaylists.find((item) => item.id === playlistId);
   const tracks = useMemo(() => {
@@ -62,6 +71,21 @@ export function MusicPlaylistDetail({ embedded = false, onClose, playlistId }: {
       .map((entry) => byId.get(entry.trackId))
       .filter((track): track is MusicTrack => Boolean(track));
   }, [musicPlaylistEntries, musicTracks, playlistId]);
+  const visibleTracks = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase();
+    if (!desktop || !query) return tracks;
+    return tracks.filter((track) => `${track.title} ${track.artist ?? ''} ${track.album ?? ''}`.toLocaleLowerCase().includes(query));
+  }, [desktop, search, tracks]);
+  const totalDurationMs = useMemo(() => tracks.reduce((sum, track) => sum + (track.durationMs && track.durationMs > 0 ? track.durationMs : 0), 0), [tracks]);
+  const playlistHeroMedia = useMemo(() => {
+    if (playlist?.coverMediaId) {
+      const own = media.find((item) => item.id === playlist.coverMediaId);
+      if (own) return own;
+    }
+    const firstCoverId = tracks.find((track) => track.coverMediaId)?.coverMediaId;
+    return firstCoverId ? media.find((item) => item.id === firstCoverId) ?? null : null;
+  }, [media, playlist?.coverMediaId, tracks]);
+  const isPlayingThisPlaylist = Boolean(player.playing && player.queueSource === 'playlist' && player.queuePlaylistId === playlistId);
   const selfTracks = useMemo(() => orderMusicTracksByCollectionEntries(musicTracks, musicCollectionEntries.filter((entry) => entry.targetType === 'self')), [musicCollectionEntries, musicTracks]);
   const trackIds = useMemo(() => new Set(tracks.map((track) => track.id)), [tracks]);
   const availableTracks = useMemo(() => selfTracks.filter((track) => !trackIds.has(track.id)), [selfTracks, trackIds]);
@@ -69,13 +93,106 @@ export function MusicPlaylistDetail({ embedded = false, onClose, playlistId }: {
 
   const playTrack = useCallback(async (track: MusicTrack) => {
     if (!playlist) return;
+    if (desktop) {
+      if (player.currentTrack?.id === track.id) {
+        if (!player.playing) player.toggle();
+      } else {
+        await player.playTrack(track.id, tracks.map((item) => item.id), 'playlist', playlist.id);
+      }
+      return;
+    }
     if (player.currentTrack?.id === track.id) {
       if (!player.playing) player.toggle();
     } else {
       await player.playTrack(track.id, tracks.map((item) => item.id), 'playlist', playlist.id);
     }
-    router.push('/music-player' as never);
-  }, [playlist, player.currentTrack?.id, player.playing, player.playTrack, player.toggle, router, tracks]);
+    if (!embedded) router.push('/music-player' as never);
+  }, [desktop, embedded, playlist, player.currentTrack?.id, player.playing, player.playTrack, player.toggle, router, tracks]);
+
+  const toggleOrPlayTrack = useCallback((track: MusicTrack) => {
+    if (!playlist) return;
+    if (player.currentTrack?.id === track.id) {
+      player.toggle();
+      return;
+    }
+    void player.playTrack(track.id, tracks.map((item) => item.id), 'playlist', playlist.id);
+  }, [playlist, player.currentTrack?.id, player.playTrack, player.toggle, tracks]);
+
+  useEffect(() => {
+    if (!desktop || !playlist) return;
+    const hasFiles = (event: DragEvent) => Array.from(event.dataTransfer?.types ?? []).includes('Files');
+    const onDragEnter = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      dragDepthRef.current += 1;
+      setDragActive(true);
+    };
+    const onDragOver = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+    };
+    const onDragLeave = () => {
+      dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+      if (dragDepthRef.current === 0) setDragActive(false);
+    };
+    const onDrop = (event: DragEvent) => {
+      dragDepthRef.current = 0;
+      setDragActive(false);
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      if (importingRef.current) return;
+      const files = Array.from(event.dataTransfer?.files ?? []).filter((file) => isSupportedAudioName(file.name));
+      if (!files.length) return;
+      void (async () => {
+        importingRef.current = true;
+        setImporting(true);
+        const bridge = requireDesktopBridge();
+        const tempUris: string[] = [];
+        const failures: MusicImportFailure[] = [];
+        const importedTrackIds: string[] = [];
+        try {
+          for (const [index, file] of files.entries()) {
+            const ext = file.name.toLowerCase().match(/\.[a-z0-9]+$/)?.[0] ?? '.audio';
+            const uri = `${bridge.paths.cache}dropped-playlist-${Date.now()}-${index}${ext}`;
+            tempUris.push(uri);
+            let asset: Media | null = null;
+            try {
+              await bridge.fs.write(uri, new Uint8Array(await file.arrayBuffer()));
+              asset = await persistLocalAssetFromUri('audio', uri, file.name, file.type || null);
+              const track = await importMusicTrack(asset);
+              importedTrackIds.push(track.id);
+            } catch (cause) {
+              failures.push({ cause, sourceName: file.name });
+              if (asset) await discardMedia(asset).catch(() => undefined);
+            }
+          }
+          if (importedTrackIds.length) {
+            await addMusicTracksToPlaylist(playlist.id, importedTrackIds);
+          }
+          if (failures.length) {
+            const failure = reportMusicImportFailures(failures, { importedCount: importedTrackIds.length, joinedPlaylist: true });
+            feedback.alert(failure.title, failure.message);
+          }
+        } finally {
+          for (const uri of tempUris) {
+            try { const temp = new File(uri); if (temp.exists) temp.delete(); } catch { /* ignore */ }
+          }
+          importingRef.current = false;
+          setImporting(false);
+        }
+      })();
+    };
+    window.addEventListener('dragenter', onDragEnter);
+    window.addEventListener('dragover', onDragOver);
+    window.addEventListener('dragleave', onDragLeave);
+    window.addEventListener('drop', onDrop);
+    return () => {
+      window.removeEventListener('dragenter', onDragEnter);
+      window.removeEventListener('dragover', onDragOver);
+      window.removeEventListener('dragleave', onDragLeave);
+      window.removeEventListener('drop', onDrop);
+    };
+  }, [addMusicTracksToPlaylist, desktop, discardMedia, importMusicTrack, playlist]);
 
   const playAll = () => {
     if (!playlist || !tracks[0]) return;
@@ -273,18 +390,116 @@ export function MusicPlaylistDetail({ embedded = false, onClose, playlistId }: {
     <>
       {embedded ? null : <ToolPageHeader onBack={leave} right={<ToolPageHeaderAction accessibilityLabel="管理歌单" onPress={() => setManageVisible(true)}><VerticalMoreIcon /></ToolPageHeaderAction>} title={playlist.name} />}
 
-      <ScrollView contentContainerStyle={[styles.content, desktop && desktopContentStyle, player.currentTrack && styles.contentPlaying]}>
-        {embedded ? (
-          <View style={[styles.desktopPlaylistHead, { borderBottomColor: colors.line }]}>
-            <MusicCover media={media.find((item) => item.id === playlist.coverMediaId)} size={54} style={styles.summaryCover} />
-            <View style={styles.summaryCopy}>
-              <Text style={styles.desktopPlaylistKicker}>歌单</Text>
-              <Text numberOfLines={1} style={styles.desktopPlaylistTitle}>{playlist.name}</Text>
-              <Text style={styles.summaryMeta}>{tracks.length} 首歌曲</Text>
+      {desktop ? (
+        <View style={styles.desktopRoot}>
+          <View style={styles.desktopHero}>
+            <AmbientCoverBackdrop media={playlistHeroMedia} variant="hero" />
+            <View style={styles.desktopHeroInner}>
+              <Pressable
+                accessibilityLabel="管理歌单封面"
+                accessibilityRole="button"
+                onHoverIn={() => setCoverHovered(true)}
+                onHoverOut={() => setCoverHovered(false)}
+                onPress={showPlaylistCoverActions}
+                style={styles.desktopHeroCoverBtn}
+                testID="vinyl-sleeve-card"
+              >
+                <VinylSleeveArt media={playlistHeroMedia} playing={isPlayingThisPlaylist} size={96} />
+                {coverHovered ? (
+                  <View style={[styles.desktopHeroCoverMask, { pointerEvents: 'none' }]}>
+                    <SymbolView name={{ android: 'image', ios: 'photo', web: 'image' }} size={20} tintColor="rgba(255,255,255,0.95)" type="hierarchical" />
+                  </View>
+                ) : null}
+              </Pressable>
+              <View style={styles.desktopHeroInfo}>
+                <Text numberOfLines={1} style={styles.desktopHeroTitle}>{playlist.name}</Text>
+                <Text style={styles.desktopHeroMeta}>{tracks.length} 首{totalDurationMs > 0 ? ` · ${formatDuration(totalDurationMs)}` : ''}</Text>
+                <View style={styles.desktopHeroActions}>
+                  <Pressable accessibilityRole="button" disabled={!tracks.length} onPress={playAll} style={({ pressed }) => [styles.desktopPrimaryBtn, !tracks.length && styles.disabled, pressed && styles.pressed]}>
+                    <SymbolView name={{ android: 'play_arrow', ios: 'play.fill', web: 'play_arrow' }} size={16} tintColor={colors.onLife} type="hierarchical" />
+                    <Text style={styles.desktopPrimaryBtnText}>播放全部</Text>
+                  </Pressable>
+                  <Pressable accessibilityLabel="随机播放" accessibilityRole="button" disabled={!tracks.length} onPress={() => void shuffleAll()} style={({ pressed }) => [styles.desktopIconBtnRound, !tracks.length && styles.disabled, pressed && styles.pressed]}>
+                    <SymbolView name={{ android: 'shuffle', ios: 'shuffle', web: 'shuffle' }} size={15} tintColor={colors.life} type="hierarchical" />
+                  </Pressable>
+                  <Pressable accessibilityLabel="添加歌曲" accessibilityRole="button" onPress={openPicker} style={({ pressed }) => [styles.desktopIconBtnRound, pressed && styles.pressed]}>
+                    <SymbolView name={{ android: 'playlist_add', ios: 'text.badge.plus', web: 'playlist_add' }} size={16} tintColor={colors.life} type="hierarchical" />
+                  </Pressable>
+                  <Pressable
+                    accessibilityLabel="管理歌单"
+                    accessibilityRole="button"
+                    onPress={(event) => {
+                      const native = event.nativeEvent as { pageX?: number; pageY?: number };
+                      setManageMenuPos({ x: native.pageX ?? 360, y: (native.pageY ?? 120) + 8 });
+                    }}
+                    style={({ pressed }) => [styles.desktopIconBtnRound, pressed && styles.pressed]}
+                  >
+                    <VerticalMoreIcon />
+                  </Pressable>
+                </View>
+              </View>
             </View>
-            <Pressable accessibilityLabel="管理歌单" accessibilityRole="button" onPress={() => setManageVisible(true)} style={({ pressed }) => [styles.desktopPlaylistManage, { borderColor: colors.line }, pressed && styles.pressed]}><VerticalMoreIcon /></Pressable>
           </View>
-        ) : <View style={styles.summary}><MusicCover media={media.find((item) => item.id === playlist.coverMediaId)} size={82} style={styles.summaryCover} /><View style={styles.summaryCopy}><Text style={styles.summaryMeta}>{tracks.length} 首歌曲</Text></View></View>}
+
+          {tracks.length > 0 ? (
+            <View style={styles.desktopToolbar}>
+              <View accessibilityRole="search" style={styles.desktopSearch}>
+                <SymbolView name={{ android: 'search', ios: 'magnifyingglass', web: 'search' }} size={15} tintColor={colors.inkFaint} type="hierarchical" />
+                <TextInput onChangeText={setSearch} placeholder="筛选歌单内歌曲" placeholderTextColor={colors.inkFaint} style={styles.desktopSearchInput} value={search} />
+                {search ? <Pressable accessibilityLabel="清除搜索" accessibilityRole="button" onPress={() => setSearch('')} style={styles.desktopSearchClear}><SymbolView name={{ android: 'cancel', ios: 'xmark.circle.fill', web: 'cancel' }} size={14} tintColor={colors.inkFaint} type="hierarchical" /></Pressable> : null}
+              </View>
+            </View>
+          ) : null}
+
+          <View style={styles.desktopTable}>
+            {visibleTracks.length ? (
+              <View style={styles.desktopTableHead}>
+                <Text style={[styles.desktopColHead, styles.desktopIndexCol]}>#</Text>
+                <Text style={[styles.desktopColHead, styles.desktopTitleCol]}>标题</Text>
+                <Text style={[styles.desktopColHead, styles.desktopAlbumCol]}>专辑</Text>
+                <Text style={[styles.desktopColHead, styles.desktopQualityCol]}>音质</Text>
+                <Text style={[styles.desktopColHead, styles.desktopPlayCol]}>播放</Text>
+                <Text style={[styles.desktopColHead, styles.desktopDurationCol]}>时长</Text>
+                <View style={styles.desktopMoreCol} />
+              </View>
+            ) : null}
+            <ScrollView contentContainerStyle={styles.desktopTableScroll} showsVerticalScrollIndicator={false}>
+              {visibleTracks.length ? visibleTracks.map((track, index) => (
+                <DesktopPlaylistTrackRow
+                  key={track.id}
+                  index={index}
+                  media={media}
+                  onContextMenu={(x, y) => setTrackContextMenu({ track, x, y })}
+                  onMore={() => setActionTrack(track)}
+                  onPlay={() => void playTrack(track)}
+                  onTogglePlay={() => toggleOrPlayTrack(track)}
+                  playing={player.currentTrack?.id === track.id && player.playing}
+                  selected={player.currentTrack?.id === track.id}
+                  track={track}
+                />
+              )) : (
+                <View style={styles.empty}>
+                  <Text style={styles.emptyTitle}>{tracks.length ? '没有找到匹配歌曲' : '歌单还没有歌曲'}</Text>
+                  <Pressable accessibilityRole="button" onPress={tracks.length ? () => setSearch('') : openPicker} style={({ pressed }) => [styles.emptyAction, pressed && styles.emptyActionPressed]}>
+                    <SymbolView name={{ android: tracks.length ? 'close' : 'playlist_add', ios: tracks.length ? 'xmark' : 'text.badge.plus', web: tracks.length ? 'close' : 'playlist_add' }} size={16} tintColor={colors.life} type="hierarchical" />
+                    <Text style={styles.emptyActionText}>{tracks.length ? '清除搜索' : '添加或拖入歌曲'}</Text>
+                  </Pressable>
+                </View>
+              )}
+            </ScrollView>
+          </View>
+          {dragActive ? (
+            <View style={[styles.dropOverlay, { pointerEvents: 'none' }]}>
+              <View style={styles.dropBox}>
+                <SymbolView name={{ android: 'library_music', ios: 'music.note.list', web: 'library_music' }} size={30} tintColor={colors.life} type="hierarchical" />
+                <Text style={styles.dropText}>松开以导入并加入“{playlist.name}”</Text>
+              </View>
+            </View>
+          ) : null}
+        </View>
+      ) : (
+      <ScrollView contentContainerStyle={[styles.content, player.currentTrack && styles.contentPlaying]}>
+        <View style={styles.summary}><MusicCover media={media.find((item) => item.id === playlist.coverMediaId)} size={82} style={styles.summaryCover} /><View style={styles.summaryCopy}><Text style={styles.summaryMeta}>{tracks.length} 首歌曲</Text></View></View>
         <View style={styles.primaryActions}>
           <Pressable disabled={!tracks.length} onPress={playAll} style={({ pressed }) => [styles.playAll, !tracks.length && styles.disabled, pressed && styles.pressed]}><SymbolView name={{ android: 'play_arrow', ios: 'play.fill', web: 'play_arrow' }} size={19} tintColor={colors.onLife} type="hierarchical" /><Text style={styles.playAllText}>播放全部</Text></Pressable>
           <Pressable disabled={!tracks.length} onPress={() => void shuffleAll()} style={({ pressed }) => [styles.shuffle, !tracks.length && styles.disabled, pressed && styles.pressed]}><SymbolView name={{ android: 'shuffle', ios: 'shuffle', web: 'shuffle' }} size={18} tintColor={colors.life} type="hierarchical" /><Text style={styles.shuffleText}>随机播放</Text></Pressable>
@@ -292,6 +507,35 @@ export function MusicPlaylistDetail({ embedded = false, onClose, playlistId }: {
         <View style={styles.listHeader}><View style={styles.listTitleRow}><Text style={styles.listTitle}>歌曲</Text></View><Pressable accessibilityLabel="添加歌曲" onPress={openPicker} style={styles.addButton}><SymbolView name={{ android: 'playlist_add', ios: 'text.badge.plus', web: 'playlist_add' }} size={21} tintColor={colors.life} type="hierarchical" /></Pressable></View>
         {tracks.length ? tracks.map((track) => <TrackRow key={track.id} media={media} selected={player.currentTrack?.id === track.id} track={track} onPlay={playTrack} onMore={showTrackActions} />) : <View style={styles.empty}><Text style={styles.emptyTitle}>歌单还没有歌曲</Text><Pressable accessibilityRole="button" onPress={openPicker} style={({ pressed }) => [styles.emptyAction, pressed && styles.emptyActionPressed]}><SymbolView name={{ android: 'playlist_add', ios: 'text.badge.plus', web: 'playlist_add' }} size={18} tintColor={colors.life} type="hierarchical" /><Text style={styles.emptyActionText}>添加歌曲</Text></Pressable></View>}
       </ScrollView>
+      )}
+      {manageMenuPos ? (
+        <DesktopContextMenu
+          items={[
+            { id: 'cover', label: '管理歌单封面', onPress: showPlaylistCoverActions },
+            { id: 'rename', label: '重命名歌单', onPress: openRename },
+            { id: 'delete', label: '删除歌单', destructive: true, separatorBefore: true, onPress: confirmDeletePlaylist },
+          ]}
+          onClose={() => setManageMenuPos(null)}
+          x={manageMenuPos.x}
+          y={manageMenuPos.y}
+        />
+      ) : null}
+      {trackContextMenu ? (
+        <DesktopContextMenu
+          items={[
+            { id: 'toggle', label: player.currentTrack?.id === trackContextMenu.track.id && player.playing ? '暂停' : '播放', onPress: () => toggleOrPlayTrack(trackContextMenu.track) },
+            { id: 'detail', label: '打开播放详情', onPress: () => { if (player.currentTrack?.id !== trackContextMenu.track.id) void player.playTrack(trackContextMenu.track.id, tracks.map((item) => item.id), 'playlist', playlist.id); router.push('/music-player' as never); } },
+            { id: 'edit', label: '编辑歌曲信息', separatorBefore: true, onPress: () => editTrack(trackContextMenu.track) },
+            { id: 'info', label: '文件信息', onPress: () => feedback.alert('文件信息', `歌曲：${trackContextMenu.track.title}\n时长：${formatDuration(trackContextMenu.track.durationMs)}`) },
+            { id: 'download', label: '下载', onPress: () => { const track = trackContextMenu.track; const source = media.find((item) => item.id === track.mediaId); if (source) void saveMusicCopy(source, track.title).then((result) => result && feedback.alert('下载完成', `已另存为“${result.fileName}”。`)).catch((cause) => feedback.alert('下载失败', cause instanceof Error ? cause.message : '请稍后重试。')); } },
+            { id: 'cover', label: '管理歌曲封面', onPress: () => showTrackCoverActions(trackContextMenu.track) },
+            { id: 'remove', label: '移出歌单', destructive: true, separatorBefore: true, onPress: () => confirmRemoveTrack(trackContextMenu.track) },
+          ]}
+          onClose={() => setTrackContextMenu(null)}
+          x={trackContextMenu.x}
+          y={trackContextMenu.y}
+        />
+      ) : null}
 
       <DraggableBottomSheet accessibilityRole="menu" onClose={() => setActionTrack(null)} open={Boolean(actionTrack)} sheetStyle={styles.actionSheet}>
         <View style={styles.actionPreview}><MusicCover media={media.find((item) => item.id === actionTrack?.coverMediaId)} size={56} /><View style={styles.previewCopy}><Text numberOfLines={1} style={styles.previewTitle}>{actionTrack?.title}</Text><Text numberOfLines={1} style={styles.previewMeta}>{actionTrack?.artist || '未知艺术家'}{actionTrack?.album ? ` / ${actionTrack.album}` : ''}</Text></View></View>
@@ -336,6 +580,66 @@ export function MusicPlaylistDetail({ embedded = false, onClose, playlistId }: {
   return <SafeAreaView style={styles.safe}>{content}</SafeAreaView>;
 }
 
+function DesktopPlaylistTrackRow({ index, media, onContextMenu, onMore, onPlay, onTogglePlay, playing, selected, track }: { index: number; media: Media[]; onContextMenu(x: number, y: number): void; onMore(): void; onPlay(): void; onTogglePlay(): void; playing: boolean; selected: boolean; track: MusicTrack }) {
+  const [hovered, setHovered] = useState(false);
+  return (
+    <View
+      onPointerEnter={() => setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
+      style={[styles.desktopTrackRow, selected && styles.desktopTrackRowSelected, hovered && !selected && styles.desktopTrackRowHover]}
+      {...({
+        onContextMenu: (event: { preventDefault(): void; clientX: number; clientY: number }) => {
+          event.preventDefault();
+          onContextMenu(event.clientX, event.clientY);
+        },
+      } as object)}
+    >
+      {selected ? <View style={styles.desktopPlayingRail} /> : null}
+      {hovered || selected ? (
+        <Pressable accessibilityLabel={playing ? `暂停 ${track.title}` : `播放 ${track.title}`} accessibilityRole="button" onPress={onTogglePlay} style={styles.desktopIndexPlay}>
+          {playing && !hovered ? (
+            <AudioEqualizer playing size="sm" />
+          ) : (
+            <SymbolView
+              name={playing
+                ? { android: 'pause', ios: 'pause.fill', web: 'pause' }
+                : { android: 'play_arrow', ios: 'play.fill', web: 'play_arrow' }}
+              size={15}
+              tintColor={selected ? colors.life : colors.inkSoft}
+              type="hierarchical"
+            />
+          )}
+        </Pressable>
+      ) : <Text style={[styles.desktopIndexCol, styles.desktopTrackIndex]}>{String(index + 1).padStart(2, '0')}</Text>}
+      <Pressable accessibilityRole="button" onPress={onPlay} style={({ pressed }) => [styles.desktopTrackMain, pressed && styles.pressed]}>
+        <View style={[styles.desktopTitleCol, styles.desktopTitleCell]}>
+          <View style={styles.desktopCoverWrap}>
+            <MusicCover media={media.find((item) => item.id === track.coverMediaId)} size={36} style={styles.desktopTrackCover} />
+            {hovered || playing ? (
+              <View style={[styles.desktopCoverOverlay, { pointerEvents: 'none' }]}>
+                <SymbolView name={{ android: playing ? 'pause' : 'play_arrow', ios: playing ? 'pause.fill' : 'play.fill', web: playing ? 'pause' : 'play_arrow' }} size={15} tintColor="rgba(255,255,255,0.96)" type="hierarchical" />
+              </View>
+            ) : null}
+          </View>
+          <View style={styles.trackCopy}>
+            <Text numberOfLines={1} style={[styles.desktopTrackTitle, selected && styles.trackTitleActive]}>{track.title}</Text>
+            <Text numberOfLines={1} style={styles.desktopTrackArtist}>{track.artist || '未知艺术家'}</Text>
+          </View>
+        </View>
+        <Text numberOfLines={1} style={[styles.desktopAlbumCol, styles.desktopTrackAlbum]}>{track.album || ''}</Text>
+        <View style={styles.desktopQualityCol}>{track.quality ? <MusicQualityBadge quality={track.quality} /> : null}</View>
+        <View style={styles.desktopPlayCol}>{track.playCount ? <MusicPlayCount count={track.playCount} /> : null}</View>
+        <Text style={[styles.desktopDurationCol, styles.desktopTrackMuted]}>{formatDuration(track.durationMs)}</Text>
+      </Pressable>
+      <View style={styles.desktopMoreCol}>
+        <Pressable accessibilityLabel={`管理 ${track.title}`} accessibilityRole="button" onPress={onMore} style={[styles.desktopRowMore, !hovered && styles.desktopRowMoreHidden]}>
+          <VerticalMoreIcon />
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 const TrackRow = memo(function TrackRow({ media, onMore, onPlay, selected, track }: { media: Media[]; onMore(track: MusicTrack): void; onPlay(track: MusicTrack): void; selected: boolean; track: MusicTrack }) {
   return <View style={styles.trackRow}><Pressable accessibilityRole="button" onPress={() => onPlay(track)} style={({ pressed }) => [styles.trackMain, pressed && styles.pressed]}><MusicCover media={media.find((item) => item.id === track.coverMediaId)} size={44} style={styles.trackCover} /><View style={styles.trackCopy}><View style={styles.trackTitleRow}><Text numberOfLines={1} style={[styles.trackTitle, selected && styles.trackTitleActive]}>{track.title}</Text><MusicQualityBadge quality={track.quality} /></View><View style={styles.trackMetaRow}><Text numberOfLines={1} style={styles.trackMeta}>{track.artist || '未知艺术家'}{track.album ? ` / ${track.album}` : ''}</Text><MusicPlayCount count={track.playCount} /></View></View></Pressable><Pressable accessibilityLabel={`管理 ${track.title}`} onPress={() => onMore(track)} style={styles.moreButton}><VerticalMoreIcon /></Pressable></View>;
 });
@@ -363,6 +667,53 @@ const styles = createThemedStyles(() => ({
   safe: { flex: 1, backgroundColor: colors.paper },
   embeddedRoot: { flex: 1, minHeight: 0, backgroundColor: colors.paper },
   content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl },
+  desktopRoot: { flex: 1, minHeight: 0, position: 'relative' },
+  desktopHero: { position: 'relative', overflow: 'hidden', marginHorizontal: 24, marginTop: spacing.md, marginBottom: spacing.md, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.sheet },
+  desktopHeroInner: { paddingHorizontal: 22, paddingVertical: 20, flexDirection: 'row', alignItems: 'center', gap: 26 },
+  desktopHeroCoverBtn: { position: 'relative' },
+  desktopHeroCoverMask: { position: 'absolute', top: 0, left: 0, width: 96, height: 96, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(12, 16, 14, 0.45)', zIndex: 10 },
+  desktopHeroInfo: { flex: 1, minWidth: 0 },
+  desktopHeroTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 24, lineHeight: 30 },
+  desktopHeroMeta: { marginTop: 3, color: colors.inkFaint, fontSize: typography.size.meta, ...TABULAR_NUMS },
+  desktopHeroActions: { marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  desktopPrimaryBtn: { minHeight: 34, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 17, backgroundColor: colors.life, boxShadow: `0 6px 14px ${withAlpha(colors.life, 0.25)}` },
+  desktopPrimaryBtnText: { color: colors.onLife, fontSize: typography.size.caption, fontWeight: '700' },
+  desktopIconBtnRound: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 17, backgroundColor: withAlpha(colors.sheet, 0.88) },
+  desktopCoverWrap: { position: 'relative', width: 36, height: 36, borderRadius: 6, overflow: 'hidden' },
+  desktopCoverOverlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(12, 16, 14, 0.44)' },
+  desktopToolbar: { minHeight: 32, marginHorizontal: 24, marginBottom: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  desktopSearch: { width: 260, height: 32, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, borderWidth: 1, borderColor: colors.line, borderRadius: 8, backgroundColor: colors.sheet },
+  desktopSearchInput: { flex: 1, minWidth: 0, height: 30, padding: 0, color: colors.ink, fontSize: typography.size.caption },
+  desktopSearchClear: { padding: 2 },
+  desktopTable: { flex: 1, minHeight: 0, marginHorizontal: 24, marginBottom: 16, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.sheet, overflow: 'hidden' },
+  desktopTableHead: { minHeight: 34, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.sheetSubtle, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  desktopTableScroll: { paddingBottom: 24 },
+  desktopColHead: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: 10, letterSpacing: 1 },
+  desktopIndexCol: { width: 26, textAlign: 'center' },
+  desktopIndexPlay: { width: 26, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 6 },
+  desktopTitleCol: { flex: 2, minWidth: 0 },
+  desktopAlbumCol: { flex: 1, minWidth: 0 },
+  desktopQualityCol: { width: 48, alignItems: 'flex-start' },
+  desktopPlayCol: { width: 58, alignItems: 'flex-start' },
+  desktopDurationCol: { width: 52, textAlign: 'right' },
+  desktopMoreCol: { width: 32, alignItems: 'flex-end', justifyContent: 'center' },
+  desktopTrackRow: { position: 'relative', minHeight: 52, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.lineSoft },
+  desktopTrackRowHover: { backgroundColor: colors.sheetSubtle },
+  desktopTrackRowSelected: { backgroundColor: colors.lifeLight },
+  desktopPlayingRail: { position: 'absolute', top: spacing.sm, bottom: spacing.sm, left: 4, width: 3, borderRadius: 2, backgroundColor: colors.life },
+  desktopTrackIndex: { color: colors.inkFaint, fontFamily: typography.mono, fontSize: typography.size.meta, ...TABULAR_NUMS },
+  desktopTrackMain: { flex: 1, minWidth: 0, minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  desktopTitleCell: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  desktopTrackCover: { borderRadius: 6 },
+  desktopTrackTitle: { color: colors.ink, fontSize: typography.size.caption, fontWeight: '600' },
+  desktopTrackArtist: { marginTop: 2, color: colors.inkFaint, fontSize: typography.size.meta },
+  desktopTrackAlbum: { color: colors.inkSoft, fontSize: typography.size.caption },
+  desktopTrackMuted: { color: colors.inkFaint, fontSize: typography.size.meta, ...TABULAR_NUMS },
+  desktopRowMore: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 6 },
+  desktopRowMoreHidden: { opacity: 0 },
+  dropOverlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 40, padding: spacing.xl, alignItems: 'center', justifyContent: 'center', backgroundColor: withAlpha(colors.paper, 0.84) },
+  dropBox: { width: '100%', maxWidth: 420, paddingVertical: spacing.xxl, alignItems: 'center', gap: spacing.sm, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.life, borderRadius: 14, backgroundColor: colors.sheet },
+  dropText: { color: colors.ink, fontSize: 14, fontWeight: '600' },
   desktopPlaylistHead: { paddingTop: spacing.lg, paddingBottom: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth },
   desktopPlaylistKicker: { color: colors.life, fontFamily: typography.mono, fontSize: 10, letterSpacing: 1.1 },
   desktopPlaylistTitle: { marginTop: 3, color: colors.ink, fontFamily: typography.display, fontSize: 26, lineHeight: 32 },

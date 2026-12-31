@@ -1758,8 +1758,8 @@ const editorCss = (theme: EditorTheme, desktop: boolean) => `
   * { box-sizing: border-box; }
   html, body, #root { min-height: 100%; margin: 0; background: transparent; }
   body { overflow-y: auto; color: ${theme.ink}; -webkit-font-smoothing: antialiased; }
-  .editor-shell { width: 100%; min-height: 100%; padding: 10px 22px 44px;${desktop ? ' height: 100%; overflow-y: auto; overscroll-behavior: contain;' : ''} }
-  .editor { position: relative; min-height: ${desktop ? '100%' : 'calc(100vh - 54px)'}; outline: none; caret-color: ${theme.life}; }
+  .editor-shell { width: 100%; min-height: 100%; padding: ${desktop ? '24px 32px 64px' : '10px 22px 44px'};${desktop ? ' height: 100%; overflow-y: auto; overscroll-behavior: contain;' : ''} }
+  .editor { position: relative; min-height: ${desktop ? '100%' : 'calc(100vh - 54px)'};${desktop ? ' max-width: 740px; margin: 0 auto;' : ''} outline: none; caret-color: ${theme.life}; }
   .editor[aria-disabled="true"] { opacity: 0.72; }
   .editor:empty::before { position: absolute; inset: 0 auto auto 0; content: attr(data-placeholder); color: ${theme.inkFaint}; line-height: inherit; white-space: pre-line; pointer-events: none; }
   ${richTextSurfaceCss(theme)}

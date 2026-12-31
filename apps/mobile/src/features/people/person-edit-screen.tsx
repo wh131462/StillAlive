@@ -323,7 +323,7 @@ export default function EditPersonScreen() {
         <ToolPageHeader backDisabled={saving} onBack={() => router.back()} right={<ToolPageHeaderTextAction disabled={saving} label={saving ? '保存中' : '保存'} onPress={() => void handleSave()} />} title="编辑人物" />
         <ScrollView contentContainerStyle={[styles.content, isDesktopShell() && desktopFormStyle]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <View style={styles.avatarCard}>
-            <Pressable accessibilityLabel={avatarUri ? '更换头像' : '添加头像'} accessibilityRole="button" onPress={() => setAvatarSourcePickerOpen(true)} style={({ pressed }) => [styles.avatarButton, pressed && styles.avatarPressed]}><View><InitialAvatar imageLabel="人物头像预览" label={nickname.trim() || name.trim() || '人'} seed={person?.id ?? id ?? 'person'} size={86} uri={avatarUri} /><View style={styles.cameraBadge}><SymbolView name={{ android: 'photo_camera', ios: 'camera.fill', web: 'photo_camera' }} size={14} tintColor={colors.onLife} type="hierarchical" /></View></View></Pressable>
+            <Pressable accessibilityLabel={avatarUri ? '更换头像' : '添加头像'} accessibilityRole="button" onPress={() => { if (isDesktopShell()) void pickAvatarPhoto(); else setAvatarSourcePickerOpen(true); }} style={({ pressed }) => [styles.avatarButton, pressed && styles.avatarPressed]}><View><InitialAvatar imageLabel="人物头像预览" label={nickname.trim() || name.trim() || '人'} seed={person?.id ?? id ?? 'person'} size={86} uri={avatarUri} /><View style={styles.cameraBadge}><SymbolView name={{ android: 'photo_camera', ios: 'camera.fill', web: 'photo_camera' }} size={14} tintColor={colors.onLife} type="hierarchical" /></View></View></Pressable>
           </View>
 
           <SectionHeader index="01" title="基本资料" />

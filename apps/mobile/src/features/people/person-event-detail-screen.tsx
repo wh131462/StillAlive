@@ -9,6 +9,8 @@ import { colors, radius, spacing, typography } from '@still-alive/tokens';
 import { useAppState } from '../../application/state/app-state';
 import { personDisplayName } from './person-profile';
 import { createThemedStyles, floatingShadow, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { desktopFormStyle } from '../../shared/theme/desktop-layout';
+import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
 import { StyledName } from './styled-name';
 import { ToolPageHeader, ToolPageHeaderAction } from '../../shared/components/tool-page-header';
 import { anchoredMenuPosition } from '../../shared/components/anchored-menu';
@@ -40,7 +42,7 @@ export default function PersonEventDetailScreen() {
 
   return <SafeAreaView ref={pageRef} style={styles.safeArea}>
     <ToolPageHeader onBack={() => router.back()} right={<View collapsable={false} ref={moreButtonRef}><ToolPageHeaderAction accessibilityLabel="经历更多操作" onPress={openMore}><SymbolView name={{ android: 'more_vert', ios: 'ellipsis', web: 'more_vert' }} size={20} tintColor={colors.inkSoft} type="hierarchical" /></ToolPageHeaderAction></View>} title="经历详情" />
-    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <ScrollView contentContainerStyle={[styles.content, isDesktopShell() && desktopFormStyle]} showsVerticalScrollIndicator={false}>
       <View style={styles.headerBlock}>
         <View style={styles.eyebrowRow}>
           <Text style={styles.eyebrow}>经历</Text>

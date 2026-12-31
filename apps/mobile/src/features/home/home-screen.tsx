@@ -28,7 +28,10 @@ import { birthdayForCalendar, birthdayFromDateString, nextBirthday } from '../pe
 import { resolveDeviceLocation, warmDeviceLocation } from '../../infrastructure/platform/device-location';
 import { ensureAppPermission } from '../../infrastructure/platform/app-permissions';
 import { writePersistentError } from '../../infrastructure/platform/persistent-log';
-import { createThemedStyles, editorTheme, HERO_BOOK_RADIUS, PRESS_BUTTON, PRESS_ROW, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { createThemedStyles, editorTheme, floatingShadow, HERO_BOOK_RADIUS, PRESS_BUTTON, PRESS_ROW, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { DesktopSplitPane } from '../../application/components/desktop-split-pane';
+import { DesktopContextMenu } from '../../shared/components/desktop-context-menu';
+import * as Clipboard from 'expo-clipboard';
 import { MusicShareCard } from '../../application/components/music-share-card';
 import { ReadingShareCard } from '../../application/components/reading-share-card';
 import { extractMusicShares, withoutMusicShares } from '../../application/music-share';
@@ -61,8 +64,9 @@ export default function SpaceScreen() {
   const router = useRouter();
   const { width: windowWidth } = useWindowDimensions();
   const desktop = isDesktopShell();
-  const showDesktopCalendar = desktop && windowWidth >= 1180;
-  const { checkInToday, checkIns, dismissBackupReminder, error, homeMemory, media, people, posts, preferences, readingNoteSources, ready, refreshHomeMemory, shouldShowBackupReminder, today, todayCheckIn, updateCheckInCity, updatePreferences } = useAppState();
+  const showDesktopCalendar = desktop && windowWidth >= 980;
+  const { checkInToday, checkIns, deletePost, dismissBackupReminder, error, homeMemory, media, people, posts, preferences, readingNoteSources, ready, refreshHomeMemory, setPostPinned, shouldShowBackupReminder, today, todayCheckIn, updateCheckInCity, updatePreferences } = useAppState();
+  const [postMenu, setPostMenu] = useState<{ post: Post; x: number; y: number } | null>(null);
   const [commentTarget, setCommentTarget] = useState<{ postId: string; commentId?: string } | null>(null);
   const commentPost = posts.find((post) => post.id === commentTarget?.postId);
   const openComment = (postId: string, comment?: PostComment) => {
@@ -210,13 +214,17 @@ export default function SpaceScreen() {
   const displayDateText = `${nowDate.getFullYear()}.${String(nowDate.getMonth() + 1).padStart(2, '0')}.${String(nowDate.getDate()).padStart(2, '0')}`;
   const displayWeekday = weekdayLabel(toDayKey(nowDate));
 
+  const pageHeader = (
+    <TabPageHeader
+      action={<View style={[styles.dateWrap, desktop && styles.dateWrapDesktop]}><Text style={styles.date}>{displayDateText}</Text><Text style={styles.weekday}>{displayWeekday}</Text></View>}
+      eyebrow="DAILY LOG"
+      title="空间"
+    />
+  );
+
   const listHeader = (
     <View>
-      <TabPageHeader
-        action={<View style={styles.dateWrap}><Text style={styles.date}>{displayDateText}</Text><Text style={styles.weekday}>{displayWeekday}</Text></View>}
-        eyebrow="DAILY LOG"
-        title="空间"
-      />
+      {desktop ? null : pageHeader}
 
       {!ready ? <Text style={styles.stateMessage}>正在打开你的本地记录…</Text> : null}
       {error ? <Text style={styles.errorMessage}>本地记录暂时无法打开：{error}</Text> : null}
@@ -288,15 +296,17 @@ export default function SpaceScreen() {
                 {checkingIn ? '正在打卡…' : !todayCheckIn ? '打卡' : '写一条记录'}
               </Text>
             </Pressable>
-            <Pressable
-              accessibilityLabel="快速拍照或图文记录"
-              accessibilityRole="button"
-              disabled={!ready || Boolean(error)}
-              onPress={(event) => { event.stopPropagation(); handleQuickPhoto(); }}
-             style={({ pressed }) => [styles.quickSubButton, (!ready || Boolean(error)) && styles.disabled, pressed && styles.pressed]}
-            >
-              <SymbolView name={{ android: 'photo_camera', ios: 'camera', web: 'photo_camera' }} size={18} tintColor={colors.life} type="hierarchical" />
-            </Pressable>
+            {desktop ? null : (
+              <Pressable
+                accessibilityLabel="快速拍照或图文记录"
+                accessibilityRole="button"
+                disabled={!ready || Boolean(error)}
+                onPress={(event) => { event.stopPropagation(); handleQuickPhoto(); }}
+               style={({ pressed }) => [styles.quickSubButton, (!ready || Boolean(error)) && styles.disabled, pressed && styles.pressed]}
+              >
+                <SymbolView name={{ android: 'photo_camera', ios: 'camera', web: 'photo_camera' }} size={18} tintColor={colors.life} type="hierarchical" />
+              </Pressable>
+            )}
             <Pressable
               accessibilityLabel="留下今日坐标"
               accessibilityRole="button"
@@ -358,15 +368,23 @@ export default function SpaceScreen() {
     </View>
   );
 
-  return (
-    <SafeAreaView edges={['top']} style={styles.safeArea}>
-      <View style={[styles.feed, showDesktopCalendar && styles.desktopRow]}>
+  const openPostWithSelectionCheck = (postId: string) => {
+    if (desktop && typeof window !== 'undefined' && window.getSelection()?.toString().trim()) return;
+    router.push(`/post/${postId}`);
+  };
+
+  const openPostContextMenu = (post: Post, x: number, y: number) => {
+    if (!desktop) return;
+    setPostMenu({ post, x, y });
+  };
+
+  const feedArea = (
       <AppKeyboardAvoidingView style={styles.feed}>
       <SectionList<TimelineItem, TimelineSection>
         ref={listRef}
         keyboardShouldPersistTaps="handled"
        style={styles.feed}
-        contentContainerStyle={[styles.container, showDesktopCalendar && styles.desktopFeedContainer]}
+        contentContainerStyle={[styles.container, desktop && styles.desktopContainer, showDesktopCalendar && styles.desktopFeedContainer]}
         keyExtractor={(item) => item.kind === 'post' ? item.post.id : item.checkIn.id}
         ListEmptyComponent={<Text style={styles.empty}>还没有记录。今天，可以从一个小小的坐标开始。</Text>}
         ListHeaderComponent={listHeader}
@@ -377,14 +395,16 @@ export default function SpaceScreen() {
           return item.kind === 'post' ? (
             <PostCard
               authorName={preferences.nickname || preferences.profileName || '我'}
+              desktop={desktop}
               highlighted={item.post.id === highlightedPostId}
               isFirst={isFirst}
               isLast={isLast}
               mediaById={mediaById}
               nameStyle={preferences.selfNameStyle}
               onComment={(comment) => openComment(item.post.id, comment)}
+              onContextMenu={(x, y) => openPostContextMenu(item.post, x, y)}
               onImagePress={(imageIndex, images) => openFilePreview(router, images.map(toSelectedPreviewFile), imageIndex)}
-              onPress={() => router.push(`/post/${item.post.id}`)}
+              onPress={() => openPostWithSelectionCheck(item.post.id)}
               post={item.post}
               readingSource={readingNoteSources.find((source) => source.postId === item.post.id) ?? null}
             />
@@ -397,8 +417,63 @@ export default function SpaceScreen() {
       />
       {commentPost && commentTarget ? <PostCommentComposer key={`${commentPost.id}:${commentTarget.commentId ?? 'new'}`} post={commentPost} comment={commentPost.comments.find((comment) => comment.id === commentTarget.commentId)} onClose={() => setCommentTarget(null)} /> : null}
       </AppKeyboardAvoidingView>
-      {showDesktopCalendar ? <DesktopCalendarPanel /> : null}
-      </View>
+  );
+
+  return (
+    <SafeAreaView edges={['top']} style={styles.safeArea}>
+      {desktop ? pageHeader : null}
+      {desktop ? (
+        <DesktopSplitPane
+          defaultWidth={windowWidth < 1240 ? 296 : 332}
+          maxWidth={480}
+          minMainWidth={420}
+          minWidth={260}
+          side="right"
+          sidebar={<DesktopCalendarPanel />}
+          sidebarHidden={!showDesktopCalendar}
+          storageKey="home-calendar"
+        >
+          {feedArea}
+        </DesktopSplitPane>
+      ) : (
+        <View style={styles.feed}>{feedArea}</View>
+      )}
+
+      {postMenu ? (
+        <DesktopContextMenu
+          items={[
+            { id: 'open', label: '打开详情', onPress: () => router.push(`/post/${postMenu.post.id}`) },
+            { id: 'edit', label: '编辑记录', onPress: () => router.push({ pathname: '/editor', params: { postId: postMenu.post.id } }) },
+            {
+              id: 'pin',
+              label: postMenu.post.pinned ? '取消置顶' : '置顶记录',
+              onPress: () => void setPostPinned(postMenu.post.id, !postMenu.post.pinned).catch((cause: unknown) => feedback.alert('操作失败', cause instanceof Error ? cause.message : '请稍后重试。')),
+            },
+            {
+              id: 'copy',
+              label: '复制正文',
+              separatorBefore: true,
+              onPress: () => void Clipboard.setStringAsync(markdownToPlainText(postMenu.post.bodyMarkdown)).then(
+                () => feedback.notice('已复制正文'),
+                () => feedback.notice('复制失败'),
+              ),
+            },
+            {
+              id: 'delete',
+              label: '删除记录',
+              destructive: true,
+              separatorBefore: true,
+              onPress: () => feedback.alert('删除这条记录？', '正文、评论、语音、人物关联和不再使用的本地媒体也会一并清理。', [
+                { text: '取消', style: 'cancel' },
+                { text: '删除', style: 'destructive', onPress: () => void deletePost(postMenu.post.id).catch((cause: unknown) => feedback.alert('删除失败', cause instanceof Error ? cause.message : '请稍后重试。')) },
+              ]),
+            },
+          ]}
+          onClose={() => setPostMenu(null)}
+          x={postMenu.x}
+          y={postMenu.y}
+        />
+      ) : null}
 
       <DraggableBottomSheet accessibilityLabel="首次设置" backdropStyle={styles.onboardingBackdrop} dismissDisabled keyboardAvoiding onClose={() => undefined} open={ready && !preferences.onboardingCompleted} sheetStyle={styles.onboardingSheet}>
             <ScrollView contentContainerStyle={styles.onboardingContent} keyboardShouldPersistTaps="handled" nestedScrollEnabled showsVerticalScrollIndicator={false} style={styles.onboardingScroll}>
@@ -526,7 +601,7 @@ function CheckInRow({ checkIn, isFirst, isLast }: { checkIn: CheckIn; isFirst: b
   );
 }
 
-function PostCard({ authorName, highlighted, isFirst, isLast, mediaById, nameStyle, onComment, onImagePress, onPress, post, readingSource }: { authorName: string; highlighted?: boolean; isFirst: boolean; isLast: boolean; mediaById: Map<string, Media>; nameStyle: NameStyleId; onComment(comment?: PostComment): void; onImagePress(index: number, images: Media[]): void; onPress(): void; post: Post; readingSource: ReturnType<typeof useAppState>['readingNoteSources'][number] | null }) {
+function PostCard({ authorName, desktop, highlighted, isFirst, isLast, mediaById, nameStyle, onComment, onContextMenu, onImagePress, onPress, post, readingSource }: { authorName: string; desktop: boolean; highlighted?: boolean; isFirst: boolean; isLast: boolean; mediaById: Map<string, Media>; nameStyle: NameStyleId; onComment(comment?: PostComment): void; onContextMenu(x: number, y: number): void; onImagePress(index: number, images: Media[]): void; onPress(): void; post: Post; readingSource: ReturnType<typeof useAppState>['readingNoteSources'][number] | null }) {
   const [bodyOverflowed, setBodyOverflowed] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const mediaIds = extractMediaIds(post.bodyMarkdown);
@@ -546,8 +621,15 @@ function PostCard({ authorName, highlighted, isFirst, isLast, mediaById, nameSty
     setExpanded((value) => !value);
   };
 
+  const contextMenuProps = desktop ? {
+    onContextMenu: (event: { preventDefault(): void; clientX: number; clientY: number }) => {
+      event.preventDefault();
+      onContextMenu(event.clientX, event.clientY);
+    },
+  } : {};
+
   return (
-    <View style={[styles.timelineItem, highlighted && styles.postCardHighlighted]}>
+    <View style={[styles.timelineItem, highlighted && styles.postCardHighlighted]} {...(contextMenuProps as object)}>
       <TimelineRail createdAt={post.createdAt} isFirst={isFirst} isLast={isLast} />
       <View style={styles.timelineRight}>
         <Pressable accessibilityLabel={`打开 ${post.dayKey} ${formatTime(post.createdAt)} 的记录${post.liked ? '，已喜欢' : ''}`} accessibilityRole="button" onPress={onPress} style={({ pressed }) => pressed && styles.feedPressed}>
@@ -556,7 +638,7 @@ function PostCard({ authorName, highlighted, isFirst, isLast, mediaById, nameSty
             {post.pinned ? <View style={styles.postPinnedBadge}><Text style={styles.postPinned}>置顶</Text></View> : null}
           </View>
         </Pressable>
-        {renderPostPreviewSegments({ displayMarkdown: orderedMarkdown, expanded, mediaById, onImagePress, onOpen: onPress, onOverflowChange: setBodyOverflowed })}
+        {renderPostPreviewSegments({ desktop, displayMarkdown: orderedMarkdown, expanded, mediaById, onImagePress, onOpen: onPress, onOverflowChange: setBodyOverflowed })}
         {hasOverflow && !expanded ? (
           <Pressable accessibilityRole="button" hitSlop={6} onPress={(event) => { event.stopPropagation(); toggleExpanded(); }} style={({ pressed }) => [styles.expandButton, pressed && styles.rowPressed]}>
             <Text style={styles.expandButtonText}>展开全文</Text>
@@ -618,13 +700,13 @@ function groupPreviewSegments(segments: PreviewSegment[]): RenderSegment[] {
   return grouped;
 }
 
-function renderPostPreviewSegments({ displayMarkdown, expanded, mediaById, onImagePress, onOpen, onOverflowChange }: { displayMarkdown: string; expanded: boolean; mediaById: Map<string, Media>; onImagePress(index: number, images: Media[]): void; onOpen(): void; onOverflowChange(overflowed: boolean): void }) {
+function renderPostPreviewSegments({ desktop, displayMarkdown, expanded, mediaById, onImagePress, onOpen, onOverflowChange }: { desktop: boolean; displayMarkdown: string; expanded: boolean; mediaById: Map<string, Media>; onImagePress(index: number, images: Media[]): void; onOpen(): void; onOverflowChange(overflowed: boolean): void }) {
   const segments = groupPreviewSegments(splitPreviewSegments(displayMarkdown));
   const images = segments.flatMap((segment) => segment.type === 'image-group' ? segment.items : []).map((segment) => mediaById.get(segment.id)).filter((item): item is Media => Boolean(item));
   const imageIndexes = new Map(images.map((item, index) => [item.id, index]));
   return <>{segments.map((segment, index) => {
     if (segment.type === 'markdown') {
-      return <Pressable key={`markdown_${index}`} accessibilityRole="button" onPress={onOpen} style={({ pressed }) => pressed && styles.feedPressed}><View style={[styles.postMarkdownFrame, { pointerEvents: 'none' }]}><MarkdownView dom={{ containerStyle: styles.postMarkdown, matchContents: true, scrollEnabled: false, style: styles.postMarkdown }} markdown={segment.value.trim()} maxHeight={expanded ? undefined : POST_PREVIEW_MAX_HEIGHT} media={[]} onOverflowChange={onOverflowChange} preview theme={editorTheme()} variant="feed" /></View></Pressable>;
+      return <Pressable key={`markdown_${index}`} accessibilityRole="button" onPress={onOpen} style={({ pressed }) => !desktop && pressed && styles.feedPressed}><View style={[styles.postMarkdownFrame, !desktop && { pointerEvents: 'none' }]}><MarkdownView dom={{ containerStyle: styles.postMarkdown, matchContents: true, scrollEnabled: false, style: styles.postMarkdown }} markdown={segment.value.trim()} maxHeight={expanded ? undefined : POST_PREVIEW_MAX_HEIGHT} media={[]} onOverflowChange={onOverflowChange} preview theme={editorTheme()} variant="feed" /></View></Pressable>;
     }
     if (segment.type === 'image-group') {
       const resolved = segment.items
@@ -832,17 +914,18 @@ function memoryLabel(memory: NonNullable<ReturnType<typeof useAppState>['homeMem
 const styles = createThemedStyles(() => ({
   safeArea: { flex: 1, backgroundColor: colors.paper },
   container: { padding: spacing.lg, paddingBottom: spacing.xxl + 96 },
-  desktopRow: { flexDirection: 'row', minHeight: 0 },
-  desktopFeedContainer: { width: '100%', maxWidth: 920, alignSelf: 'center' },
-  desktopCalendarPane: { width: 380, flexShrink: 0, minHeight: 0, borderLeftWidth: 1, borderLeftColor: colors.line, backgroundColor: colors.sheet },
-  desktopCalendarContent: { padding: spacing.md, paddingBottom: spacing.xxl },
+  desktopContainer: { paddingHorizontal: 24, paddingTop: 20, paddingBottom: spacing.xl },
+  desktopFeedContainer: { width: '100%', maxWidth: 880, alignSelf: 'center' },
+  desktopCalendarPane: { width: '100%', flex: 1, minHeight: 0, borderLeftWidth: 1, borderLeftColor: colors.line, backgroundColor: colors.sheet },
+  desktopCalendarContent: { padding: spacing.md, paddingBottom: spacing.xl },
   dateWrap: { alignItems: 'flex-end' },
-  date: { color: colors.inkSoft, fontFamily: typography.mono, fontSize: 13, lineHeight: 18, textAlign: 'right', ...TABULAR_NUMS },
+  dateWrapDesktop: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
+  date: { color: colors.inkSoft, fontFamily: typography.mono, fontSize: 12.5, lineHeight: 18, textAlign: 'right', ...TABULAR_NUMS },
   weekday: { color: colors.inkFaint, fontSize: 12, lineHeight: 16, textAlign: 'right' },
   stateMessage: { marginBottom: spacing.sm, color: colors.inkFaint, fontSize: typography.size.caption },
   errorMessage: { marginBottom: spacing.sm, color: colors.danger, fontSize: typography.size.caption, lineHeight: 18 },
   checkCard: { padding: 20, overflow: 'hidden', borderWidth: 1, borderColor: colors.line, ...HERO_BOOK_RADIUS, backgroundColor: colors.sheet },
-  checkCardDesktop: { padding: 24, boxShadow: '0 24px 52px rgba(23, 61, 48, 0.08)' },
+  checkCardDesktop: { padding: 22, borderRadius: 12, borderTopLeftRadius: 12, borderTopRightRadius: 12, borderBottomLeftRadius: 12, borderBottomRightRadius: 12, ...floatingShadow() },
   checkCardWatermark: { position: 'absolute', top: -18, right: 22, color: colors.life, fontFamily: typography.display, fontSize: 152, lineHeight: 152, opacity: 0.06 },
   checkCardDone: { borderColor: colors.lifeLine },
   memoryTraceCard: { borderColor: colors.lifeLine },

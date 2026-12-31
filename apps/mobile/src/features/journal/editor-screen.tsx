@@ -55,6 +55,8 @@ import { ToolPageHeader, ToolPageHeaderTextAction } from '../../shared/component
 import { DatePickerField, TimePickerField } from '../people/date-time-picker';
 import type { DateParts } from '../people/date-time-picker';
 import { isDesktopShell, requireDesktopBridge } from '../../infrastructure/platform/desktop/desktop-bridge';
+import { DesktopSplitPane } from '../../application/components/desktop-split-pane';
+import { DESKTOP_SECONDARY_RAIL_WIDTH } from '../../shared/theme/desktop-layout';
 import { DesktopEditorSidebar } from './desktop-editor-sidebar';
 import { classifyEditorClipboardFile, fileFromEmbeddedImage } from './editor-clipboard';
 import type { EditorClipboardFileInfo } from './editor-clipboard';
@@ -868,6 +870,10 @@ export default function EditorScreen() {
   const openImageSourcePicker = () => {
     if (editorBusy || !remainingMediaSlots()) return;
     Keyboard.dismiss();
+    if (desktop) {
+      void handlePickImages();
+      return;
+    }
     setImageSourcePickerOpen(true);
   };
 
@@ -907,12 +913,16 @@ export default function EditorScreen() {
 
   const handleReplaceImage = (mediaId: string) => {
     if (editorBusy) return;
+    if (desktop) {
+      void replaceImageFromSource('photos', 'images', mediaId);
+      return;
+    }
     setReplaceImageId(mediaId);
     setReplaceImageSourcePickerOpen(true);
   };
 
-  const replaceImageFromSource = async (source: 'camera' | 'photos', mediaType: 'images' | 'videos' = 'images') => {
-    const mediaId = replaceImageId;
+  const replaceImageFromSource = async (source: 'camera' | 'photos', mediaType: 'images' | 'videos' = 'images', directMediaId?: string) => {
+    const mediaId = directMediaId ?? replaceImageId;
     setReplaceImageSourcePickerOpen(false);
     setReplaceImageId(null);
     if (!mediaId || editorBusy) return;
@@ -1107,18 +1117,59 @@ export default function EditorScreen() {
     };
   }, [desktop, editorBusy, media]);
 
-  return (
-    <SafeAreaView style={styles.safeArea}>
-      <AppKeyboardAvoidingView style={styles.flex}>
-        <View style={[styles.flex, desktop && styles.desktopWorkspace]}>
-          <View style={[styles.flex, desktop && styles.desktopMain]}>
+  const desktopToolbarContent = (
+    <View collapsable={false} style={[styles.desktopToolbarStage, editorBusy && styles.disabledControl, voiceActive && styles.hidden, { pointerEvents: editorBusy ? 'none' : 'auto' }]}>
+      <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.desktopToolbarContent}>
+        <ToolButton androidIcon="undo" desktop icon="arrow.uturn.backward" iconSize={17} label="撤销" onPress={() => sendCommand('undo')} />
+        <ToolButton androidIcon="redo" desktop icon="arrow.uturn.forward" iconSize={17} label="重做" onPress={() => sendCommand('redo')} />
+        <View style={styles.desktopToolbarDivider} />
+        <ToolButton active={activeFormats.includes('heading1')} androidIcon="format_h1" desktop icon="textformat.size.larger" iconSize={17} label="标题 1" onPress={() => setTextSize(activeFormats.includes('heading1') ? 'paragraph' : 'heading1')} />
+        <ToolButton active={activeFormats.includes('heading2')} androidIcon="format_h2" desktop icon="textformat.size" iconSize={17} label="标题 2" onPress={() => setTextSize(activeFormats.includes('heading2') ? 'paragraph' : 'heading2')} />
+        <ToolButton active={activeFormats.includes('bold')} androidIcon="format_bold" desktop icon="bold" iconSize={17} label="粗体" onPress={() => sendCommand('bold')} />
+        <ToolButton active={activeFormats.includes('italic')} androidIcon="format_italic" desktop icon="italic" iconSize={17} label="斜体" onPress={() => sendCommand('italic')} />
+        <ToolButton active={activeFormats.includes('strikethrough')} androidIcon="format_strikethrough" desktop icon="strikethrough" iconSize={17} label="删除线" onPress={() => sendCommand('strikethrough')} />
+        <View style={styles.desktopToolbarDivider} />
+        <ToolButton active={activeFormats.includes('bulletList')} androidIcon="format_list_bulleted" desktop icon="list.bullet" iconSize={17} label="无序列表" onPress={() => sendCommand('bulletList')} />
+        <ToolButton active={activeFormats.includes('orderedList')} androidIcon="format_list_numbered" desktop icon="list.number" iconSize={17} label="有序列表" onPress={() => sendCommand('orderedList')} />
+        <ToolButton active={activeFormats.includes('taskList')} androidIcon="checklist" desktop icon="checklist" iconSize={17} label={activeFormats.includes('taskList') ? '取消工作事项' : '工作事项'} onPress={() => sendCommand('taskList')} />
+        <ToolButton active={activeFormats.includes('quote')} androidIcon="format_quote" desktop icon="text.quote" iconSize={17} label="引用" onPress={() => sendCommand('quote')} />
+        <ToolButton active={activeFormats.includes('inlineCode')} androidIcon="code" desktop icon="chevron.left.forwardslash.chevron.right" iconSize={17} label="行内代码" onPress={() => sendCommand('inlineCode')} />
+        <ToolButton active={activeFormats.includes('codeBlock')} androidIcon="data_object" desktop icon="curlybraces" iconSize={17} label="代码块" onPress={() => sendCommand('codeBlock')} />
+        <ToolButton androidIcon="horizontal_rule" desktop icon="minus" iconSize={17} label="分隔线" onPress={() => sendCommand('horizontalRule')} />
+        <ToolButton androidIcon="table" desktop icon="tablecells" iconSize={17} label="表格" onPress={() => sendCommand('table')} />
+        <View style={styles.desktopToolbarDivider} />
+        <ToolButton active={activeFormats.includes('link')} androidIcon="link" desktop icon="link" iconSize={17} label={activeFormats.includes('link') ? '编辑链接' : '链接'} onPress={openLinkPicker} />
+        <ToolButton androidIcon="alternate_email" desktop icon="at" iconSize={17} label="提及人物" onPress={openPersonPicker} />
+        <ToolButton androidIcon="perm_media" desktop icon="photo.on.rectangle" iconSize={17} label="插入图片或视频" onPress={openImageSourcePicker} />
+        <ToolButton active={recorderState.isRecording} androidIcon="mic" desktop icon="mic" iconSize={17} label={recorderState.isRecording ? '停止录音' : '插入语音'} onPress={handleRecordPress} />
+        <ToolButton active={voiceModelDownloading} androidIcon="speech_to_text" desktop icon="waveform.and.mic" iconSize={17} label={voiceModelDownloading ? `语音转文字，模型下载中${voiceModel.progress === null ? '' : ` ${Math.round(voiceModel.progress * 100)}%`}` : '语音转文字'} onPress={handleVoicePress} progress={voiceModelDownloading ? voiceModel.progress : undefined} />
+        {ai.enabled ? <ToolButton active={Boolean(aiRunningAction)} androidIcon="auto_awesome" desktop icon="sparkles" iconSize={17} label={aiRunningAction ? 'AI 生成中' : 'AI 写作'} onPress={openAiActions} /> : null}
+      </ScrollView>
+      {activeFormats.includes('table') ? (
+        <View accessibilityLabel="表格操作" style={styles.desktopTableContextBar}>
+          <TableActionButton androidIcon="add_row_below" icon="rectangle.split.1x2" label="添加行" text="+ 行" onPress={() => sendCommand('tableAddRow')} />
+          <TableActionButton androidIcon="remove" icon="minus" label="删除当前行" text="- 行" onPress={() => sendCommand('tableDeleteRow')} />
+          <TableActionButton androidIcon="add_column_right" icon="rectangle.split.2x1" label="添加列" text="+ 列" onPress={() => sendCommand('tableAddColumn')} />
+          <TableActionButton androidIcon="remove" icon="minus" label="删除当前列" text="- 列" onPress={() => sendCommand('tableDeleteColumn')} />
+          <TableActionButton androidIcon="delete" destructive icon="trash" label="删除整个表格" text="删除表格" onPress={confirmDeleteTable} />
+        </View>
+      ) : null}
+    </View>
+  );
+
+  const editorMain = (
+            <View style={[styles.flex, desktop && styles.desktopMain]}>
         <ToolPageHeader
           backDisabled={editorBusy}
           onBack={() => router.back()}
-          right={<ToolPageHeaderTextAction disabled={editorBusy || recorderState.isRecording} emphasized label={saved ? '已记下' : saving ? '保存中' : mediaSaving ? '处理媒体' : audioSaving ? '保存语音' : relationsLoading ? '加载中' : '完成'} onPress={() => void handleSave()} />}
-          subtitle={headerSubtitle}
+          right={desktop ? (
+            draftSaveFailed ? <Pressable accessibilityRole="button" onPress={retryDraftSave} style={({ pressed }) => [styles.draftRetry, pressed && styles.draftRetryPressed]}><Text style={styles.draftRetryText}>重试保存草稿</Text></Pressable> : undefined
+          ) : <ToolPageHeaderTextAction disabled={editorBusy || recorderState.isRecording} emphasized label={saved ? '已记下' : saving ? '保存中' : mediaSaving ? '处理媒体' : audioSaving ? '保存语音' : relationsLoading ? '加载中' : '完成'} onPress={() => void handleSave()} />}
+          subtitle={desktop ? undefined : headerSubtitle}
           title={postId ? '编辑记录' : isPastEntry ? '补写记录' : '新建记录'}
         />
+
+        {desktop ? desktopToolbarContent : null}
 
         {initialized && readingSource ? <View style={styles.readingShare}><ReadingShareCard compact={keyboardVisible} onRemove={removeReadingSource} source={readingSource} variant="composer" /></View> : null}
         {initialized && musicShare ? <View style={styles.musicShare}><MusicShareCard onRemove={removeMusicShare} share={musicShare} variant="composer" /></View> : null}
@@ -1148,16 +1199,18 @@ export default function EditorScreen() {
           </View>
         ) : <View style={styles.editorArea} />}
 
-        <View collapsable={false} style={[styles.meta, editorBusy && styles.disabledControl, voiceActive && styles.hidden, { pointerEvents: editorBusy ? 'none' : 'auto' }]}>
-          <Pressable accessibilityLabel={locationName ? `地点：${locationName}` : '添加地点'} accessibilityRole="button" onPress={openLocationPicker} style={({ pressed }) => [styles.locationButton, pressed && styles.locationButtonPressed]}>
-            <SymbolView name={{ android: 'location_on', ios: 'mappin.and.ellipse', web: 'location_on' }} size={14} tintColor={locationName ? colors.life : colors.inkFaint} type="hierarchical" />
-            <Text numberOfLines={1} style={[styles.locationButtonText, locationName && styles.locationButtonTextActive]}>{locationName ?? '所在位置'}</Text>
-          </Pressable>
-          <View style={styles.metaRight}>
-            {draftSaveFailed ? <Pressable accessibilityRole="button" onPress={retryDraftSave} style={({ pressed }) => [styles.draftRetry, pressed && styles.draftRetryPressed]}><Text style={styles.draftRetryText}>重试保存草稿</Text></Pressable> : null}
-            <Text style={styles.metaText}>{markdownTextLength(body)} 字</Text>
+        {desktop ? null : (
+          <View collapsable={false} style={[styles.meta, editorBusy && styles.disabledControl, voiceActive && styles.hidden, { pointerEvents: editorBusy ? 'none' : 'auto' }]}>
+            <Pressable accessibilityLabel={locationName ? `地点：${locationName}` : '添加地点'} accessibilityRole="button" onPress={openLocationPicker} style={({ pressed }) => [styles.locationButton, pressed && styles.locationButtonPressed]}>
+              <SymbolView name={{ android: 'location_on', ios: 'mappin.and.ellipse', web: 'location_on' }} size={14} tintColor={locationName ? colors.life : colors.inkFaint} type="hierarchical" />
+              <Text numberOfLines={1} style={[styles.locationButtonText, locationName && styles.locationButtonTextActive]}>{locationName ?? '所在位置'}</Text>
+            </Pressable>
+            <View style={styles.metaRight}>
+              {draftSaveFailed ? <Pressable accessibilityRole="button" onPress={retryDraftSave} style={({ pressed }) => [styles.draftRetry, pressed && styles.draftRetryPressed]}><Text style={styles.draftRetryText}>重试保存草稿</Text></Pressable> : null}
+              <Text style={styles.metaText}>{markdownTextLength(body)} 字</Text>
+            </View>
           </View>
-        </View>
+        )}
 
         {voiceActive ? (
           <View style={styles.voiceBarStage}>
@@ -1165,6 +1218,7 @@ export default function EditorScreen() {
           </View>
         ) : null}
 
+        {desktop ? null : (
         <View collapsable={false} style={[styles.toolbarStage, editorBusy && styles.disabledControl, voiceActive && styles.hidden, { pointerEvents: editorBusy ? 'none' : 'auto' }]}>
           {activeFormats.includes('table') ? (
             <View accessibilityLabel="表格操作" style={styles.tableContextBar}>
@@ -1217,22 +1271,39 @@ export default function EditorScreen() {
             <ToolButton active={showMore} androidIcon="more_horiz" icon="ellipsis" label="更多格式" onPress={() => { setShowMore((value) => !value); setShowTextSize(false); }} />
           </ScrollView>
         </View>
+        )}
 
           </View>
-          {desktop ? (
-            <DesktopEditorSidebar
-              bodyLength={markdownTextLength(body)}
-              disabled={editorBusy}
-              headerSubtitle={headerSubtitle}
-              locationName={locationName}
-              onOpenLocationPicker={openLocationPicker}
-              onOpenPersonPicker={openPersonPicker}
-              onSave={() => void handleSave()}
-              selectedPeople={selectedPeople}
-              targetDay={targetDay}
-            />
-          ) : null}
-        </View>
+  );
+
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <AppKeyboardAvoidingView style={styles.flex}>
+        {desktop ? (
+          <DesktopSplitPane
+            defaultWidth={DESKTOP_SECONDARY_RAIL_WIDTH}
+            maxWidth={380}
+            minMainWidth={420}
+            minWidth={200}
+            side="right"
+            sidebar={(
+              <DesktopEditorSidebar
+                bodyLength={markdownTextLength(body)}
+                disabled={editorBusy}
+                headerSubtitle={headerSubtitle}
+                locationName={locationName}
+                onOpenLocationPicker={openLocationPicker}
+                onOpenPersonPicker={openPersonPicker}
+                onSave={() => void handleSave()}
+                selectedPeople={selectedPeople}
+                targetDay={targetDay}
+              />
+            )}
+            storageKey="editor-sidebar"
+          >
+            {editorMain}
+          </DesktopSplitPane>
+        ) : editorMain}
 
         <DraggableBottomSheet accessibilityLabel="选择媒体来源，向下拖动关闭" accessibilityRole="menu" onClose={() => setImageSourcePickerOpen(false)} open={imageSourcePickerOpen} sheetStyle={styles.imageSourceSheet}>
               {desktop ? (
@@ -1421,10 +1492,10 @@ function TableActionButton({ active = false, androidIcon, destructive = false, i
   );
 }
 
-function ToolButton({ active = false, androidIcon, destructive = false, icon, iconSize = 21, label, onPress, progress }: { active?: boolean; androidIcon: AndroidSymbol; destructive?: boolean; icon: SFSymbol; iconSize?: number; label: string; onPress(): void; progress?: number | null }) {
+function ToolButton({ active = false, androidIcon, desktop = false, destructive = false, icon, iconSize = 21, label, onPress, progress }: { active?: boolean; androidIcon: AndroidSymbol; desktop?: boolean; destructive?: boolean; icon: SFSymbol; iconSize?: number; label: string; onPress(): void; progress?: number | null }) {
   const progressPercent = progress === undefined || progress === null ? null : Math.round(progress * 100);
   return (
-    <Pressable accessibilityLabel={label} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.toolButton, active && styles.toolButtonActive, pressed && styles.toolButtonPressed]}>
+    <Pressable accessibilityLabel={label} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.toolButton, desktop && styles.desktopToolButton, active && styles.toolButtonActive, pressed && styles.toolButtonPressed]}>
       {progress !== undefined ? (
         <View style={styles.toolProgress}>
           <Text style={styles.toolProgressText}>{progressPercent === null ? '…' : `${progressPercent}%`}</Text>
@@ -1563,7 +1634,6 @@ function formatClockTime(): string {
 const styles = createThemedStyles(() => ({
   flex: { flex: 1 },
   safeArea: { flex: 1, backgroundColor: colors.sheet },
-  desktopWorkspace: { flexDirection: 'row', minHeight: 0 },
   desktopMain: { minWidth: 0, minHeight: 0 },
   disabledControl: { opacity: 0.55 },
   saveButtonDisabled: { opacity: 0.6 },
@@ -1583,6 +1653,11 @@ const styles = createThemedStyles(() => ({
   locationButtonTextActive: { color: colors.life, fontWeight: '700' },
   hidden: { display: 'none' },
   toolbarStage: { paddingHorizontal: spacing.md, paddingTop: 5, paddingBottom: spacing.sm, gap: 8, backgroundColor: colors.sheet },
+  desktopToolbarStage: { borderBottomWidth: 1, borderBottomColor: colors.line, backgroundColor: colors.sheet, flexShrink: 0 },
+  desktopToolbarContent: { height: 40, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 2 },
+  desktopToolbarDivider: { width: 1, height: 18, marginHorizontal: 6, backgroundColor: colors.line },
+  desktopToolButton: { width: 30, height: 30, borderRadius: 7 },
+  desktopTableContextBar: { height: 36, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 4, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, backgroundColor: colors.paper },
   voiceBarStage: { paddingHorizontal: spacing.md, paddingTop: 5, paddingBottom: spacing.sm, backgroundColor: colors.sheet },
   toolbar: { height: 56, flexGrow: 0, borderWidth: 1, borderColor: colors.line, borderRadius: 28, backgroundColor: colors.toolbar, ...floatingShadow() },
   toolbarContent: { minWidth: '100%', paddingHorizontal: 7, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', gap: 2 },

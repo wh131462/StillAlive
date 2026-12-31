@@ -53,25 +53,54 @@ export default function LedgerSummaryScreen() {
       <View style={styles.rangeTabs}>{RANGE_OPTIONS.map((option) => <Pressable accessibilityRole="button" accessibilityState={{ selected: preset === option.key }} key={option.key} onPress={() => setPreset(option.key)} style={[styles.rangeTab, preset === option.key && styles.rangeTabActive]}><Text style={[styles.rangeTabText, preset === option.key && styles.rangeTabTextActive]}>{option.label}</Text></Pressable>)}</View>
       {preset === 'custom' ? <View style={styles.customDates}><DatePickerField fieldStyle={styles.customDateField} label="开始日期" maximumDate={new Date()} onChange={setCustomStart} value={customStart} /><DatePickerField fieldStyle={styles.customDateField} label="结束日期" maximumDate={new Date()} onChange={setCustomEnd} value={customEnd} /></View> : null}
 
-      <View style={styles.summaryCard}>
-        <Text style={styles.summaryLabel}>本期结余</Text>
-        <Text style={styles.summaryTotal}>{formatMoney(income - expense)}</Text>
-        <View style={styles.summaryStats}><SummaryStat label="支出" value={expense} /><View style={styles.summaryDivider} /><SummaryStat label="收入" value={income} /></View>
-      </View>
+      {desktop ? (
+        <View style={styles.desktopGrid}>
+          <View style={styles.desktopColLeft}>
+            <View style={styles.summaryCard}>
+              <Text style={styles.summaryLabel}>本期结余</Text>
+              <Text style={styles.summaryTotal}>{formatMoney(income - expense)}</Text>
+              <View style={styles.summaryStats}><SummaryStat label="支出" value={expense} /><View style={styles.summaryDivider} /><SummaryStat label="收入" value={income} /></View>
+            </View>
 
-      <View style={styles.typeTabs}>{(['expense', 'income'] as const).map((type) => <Pressable accessibilityRole="button" accessibilityState={{ selected: summaryType === type }} key={type} onPress={() => setSummaryType(type)} style={[styles.typeTab, summaryType === type && styles.typeTabActive]}><Text style={[styles.typeTabText, summaryType === type && styles.typeTabTextActive]}>{type === 'expense' ? '支出汇总' : '收入汇总'}</Text></Pressable>)}</View>
+            <View style={styles.typeTabs}>{(['expense', 'income'] as const).map((type) => <Pressable accessibilityRole="button" accessibilityState={{ selected: summaryType === type }} key={type} onPress={() => setSummaryType(type)} style={[styles.typeTab, summaryType === type && styles.typeTabActive]}><Text style={[styles.typeTabText, summaryType === type && styles.typeTabTextActive]}>{type === 'expense' ? '支出汇总' : '收入汇总'}</Text></Pressable>)}</View>
 
-      <View style={styles.typeSummary}>
-        <Text style={styles.typeSummaryLabel}>本期{summaryLabel}</Text>
-        <Text style={styles.typeSummaryAmount}>{formatMoney(summaryTotal)}</Text>
-        <View style={styles.metricGrid}><Metric label="记录笔数" value={`${summaryTransactions.length} 笔`} /><Metric label="平均每笔" value={formatMoney(average)} /><Metric label="主要分类" value={segments[0]?.name ?? '—'} /></View>
-      </View>
+            <View style={styles.typeSummary}>
+              <Text style={styles.typeSummaryLabel}>本期{summaryLabel}</Text>
+              <Text style={styles.typeSummaryAmount}>{formatMoney(summaryTotal)}</Text>
+              <View style={styles.metricGrid}><Metric label="记录笔数" value={`${summaryTransactions.length} 笔`} /><Metric label="平均每笔" value={formatMoney(average)} /><Metric label="主要分类" value={segments[0]?.name ?? '—'} /></View>
+            </View>
+          </View>
+          <View style={styles.desktopColRight}>
+            {segments.length ? <View style={[styles.chartCard, styles.desktopChartCard]}>
+              <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>{summaryLabel}分类</Text><Text style={styles.sectionMeta}>{segments.length} 类</Text></View>
+              <PieChart label={summaryLabel} segments={segments} total={summaryTotal} />
+              <View style={styles.categoryList}>{segments.map((segment) => <View key={segment.name} style={styles.categoryRow}><View style={styles.categoryMeta}><View style={[styles.categoryDot, { backgroundColor: segment.color }]} /><Text numberOfLines={1} style={styles.categoryName}>{segment.name}</Text><Text style={styles.categoryPercent}>{Math.round(segment.percent * 100)}%</Text><Text style={styles.categoryValue}>{formatMoney(segment.value)}</Text></View><View style={styles.categoryBar}><View style={[styles.categoryBarFill, { backgroundColor: segment.color, width: `${Math.max(4, segment.percent * 100)}%` }]} /></View></View>)}</View>
+            </View> : <View style={[styles.empty, styles.desktopChartCard]}><Text style={styles.emptyTitle}>这段时间还没有{summaryLabel}</Text><Text style={styles.emptyText}>换个日期范围，或开始记下一笔。</Text></View>}
+          </View>
+        </View>
+      ) : (
+        <>
+          <View style={styles.summaryCard}>
+            <Text style={styles.summaryLabel}>本期结余</Text>
+            <Text style={styles.summaryTotal}>{formatMoney(income - expense)}</Text>
+            <View style={styles.summaryStats}><SummaryStat label="支出" value={expense} /><View style={styles.summaryDivider} /><SummaryStat label="收入" value={income} /></View>
+          </View>
 
-      {segments.length ? <View style={styles.chartCard}>
-        <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>{summaryLabel}分类</Text><Text style={styles.sectionMeta}>{segments.length} 类</Text></View>
-        <PieChart label={summaryLabel} segments={segments} total={summaryTotal} />
-        <View style={styles.categoryList}>{segments.map((segment) => <View key={segment.name} style={styles.categoryRow}><View style={styles.categoryMeta}><View style={[styles.categoryDot, { backgroundColor: segment.color }]} /><Text numberOfLines={1} style={styles.categoryName}>{segment.name}</Text><Text style={styles.categoryPercent}>{Math.round(segment.percent * 100)}%</Text><Text style={styles.categoryValue}>{formatMoney(segment.value)}</Text></View><View style={styles.categoryBar}><View style={[styles.categoryBarFill, { backgroundColor: segment.color, width: `${Math.max(4, segment.percent * 100)}%` }]} /></View></View>)}</View>
-      </View> : <View style={styles.empty}><Text style={styles.emptyTitle}>这段时间还没有{summaryLabel}</Text><Text style={styles.emptyText}>换个日期范围，或开始记下一笔。</Text></View>}
+          <View style={styles.typeTabs}>{(['expense', 'income'] as const).map((type) => <Pressable accessibilityRole="button" accessibilityState={{ selected: summaryType === type }} key={type} onPress={() => setSummaryType(type)} style={[styles.typeTab, summaryType === type && styles.typeTabActive]}><Text style={[styles.typeTabText, summaryType === type && styles.typeTabTextActive]}>{type === 'expense' ? '支出汇总' : '收入汇总'}</Text></Pressable>)}</View>
+
+          <View style={styles.typeSummary}>
+            <Text style={styles.typeSummaryLabel}>本期{summaryLabel}</Text>
+            <Text style={styles.typeSummaryAmount}>{formatMoney(summaryTotal)}</Text>
+            <View style={styles.metricGrid}><Metric label="记录笔数" value={`${summaryTransactions.length} 笔`} /><Metric label="平均每笔" value={formatMoney(average)} /><Metric label="主要分类" value={segments[0]?.name ?? '—'} /></View>
+          </View>
+
+          {segments.length ? <View style={styles.chartCard}>
+            <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>{summaryLabel}分类</Text><Text style={styles.sectionMeta}>{segments.length} 类</Text></View>
+            <PieChart label={summaryLabel} segments={segments} total={summaryTotal} />
+            <View style={styles.categoryList}>{segments.map((segment) => <View key={segment.name} style={styles.categoryRow}><View style={styles.categoryMeta}><View style={[styles.categoryDot, { backgroundColor: segment.color }]} /><Text numberOfLines={1} style={styles.categoryName}>{segment.name}</Text><Text style={styles.categoryPercent}>{Math.round(segment.percent * 100)}%</Text><Text style={styles.categoryValue}>{formatMoney(segment.value)}</Text></View><View style={styles.categoryBar}><View style={[styles.categoryBarFill, { backgroundColor: segment.color, width: `${Math.max(4, segment.percent * 100)}%` }]} /></View></View>)}</View>
+          </View> : <View style={styles.empty}><Text style={styles.emptyTitle}>这段时间还没有{summaryLabel}</Text><Text style={styles.emptyText}>换个日期范围，或开始记下一笔。</Text></View>}
+        </>
+      )}
     </ScrollView>
   </SafeAreaView>;
 }
@@ -190,4 +219,8 @@ const styles = createThemedStyles(() => ({
   empty: { marginTop: spacing.lg, padding: spacing.xl, alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.sheet },
   emptyTitle: { color: colors.ink, fontFamily: typography.display, fontSize: 18 },
   emptyText: { marginTop: spacing.sm, color: colors.inkFaint, fontSize: 11 },
+  desktopGrid: { marginTop: spacing.lg, flexDirection: 'row', alignItems: 'flex-start', gap: 20 },
+  desktopColLeft: { flex: 1, minWidth: 0 },
+  desktopColRight: { flex: 1.15, minWidth: 0 },
+  desktopChartCard: { marginTop: 0 },
 }));

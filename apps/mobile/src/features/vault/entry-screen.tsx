@@ -10,6 +10,8 @@ import { AppKeyboardAvoidingView } from '../../shared/components/app-keyboard-av
 import { copyPasswordToClipboard } from './password-vault-clipboard';
 import { usePasswordVaultState } from './password-vault-state';
 import { createThemedStyles, TABULAR_NUMS } from '../../shared/theme/app-theme';
+import { desktopFormStyle } from '../../shared/theme/desktop-layout';
+import { isDesktopShell } from '../../infrastructure/platform/desktop/desktop-bridge';
 import { ToolPageHeader, ToolPageHeaderTextAction } from '../../shared/components/tool-page-header';
 
 export default function PasswordVaultEntryScreen() {
@@ -75,7 +77,7 @@ export default function PasswordVaultEntryScreen() {
   return <SafeAreaView style={styles.safeArea}>
     <ToolPageHeader backAccessibilityLabel="返回密码本" onBack={() => router.back()} right={<ToolPageHeaderTextAction accessibilityLabel="保存密码记录" disabled={busy} label={busy ? '保存中' : '保存'} onPress={() => void save()} />} showBackOnDesktop title={entry ? '编辑密码记录' : '新建密码记录'} />
     <AppKeyboardAvoidingView style={styles.flex}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.content, isDesktopShell() && desktopFormStyle]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={styles.archiveHeader}><View style={styles.archiveNumber}><Text style={styles.archiveNumberText}>{entry ? 'EDIT' : 'NEW'}</Text></View><View style={styles.archiveCopy}><Text style={styles.archiveEyebrow}>PASSWORD ENTRY</Text><Text style={styles.archiveTitle}>密码记录</Text></View></View>
         <View style={styles.formCard}>
           <Field label="名称（必填）"><TextInput autoCorrect={false} maxLength={256} onChangeText={setName} placeholder="例如：邮箱、社交账号" placeholderTextColor={colors.inkFaint} style={styles.input} value={name} /></Field>
