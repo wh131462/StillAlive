@@ -105,7 +105,6 @@ try {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [source] });
   }, pickedImage);
   await page.getByRole('button', { name: '插入图片或视频' }).click();
-  await page.getByText('从电脑选择图片或视频', { exact: true }).click();
   await page.waitForFunction(() => [...document.images].some((image) => image.src.startsWith('stillalive-data:') && image.complete && image.naturalWidth > 0), undefined, { timeout: 15_000 });
 
   await page.evaluate(async ({ data, name }) => {
